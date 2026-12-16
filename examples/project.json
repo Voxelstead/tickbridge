@@ -1,0 +1,11 @@
+{
+  "shop": false,
+  "plugins": [
+    {
+      "name": "Example",
+      "file": "../local/Example.jar",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+    }
+  ],
+  "commands": ["/example"]
+}

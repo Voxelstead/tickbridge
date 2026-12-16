@@ -1,0 +1,9 @@
+name: AgentObserver
+version: '1.0.0'
+main: mcp.Observer
+api-version: '26.1.2'
+description: Read-only player observations for a local Paper test environment
+permissions:
+  mcp.observe:
+    default: false
+    description: Read your own test state using the MCP plugin messaging channel

@@ -1,0 +1,36 @@
+{
+  "name": "@voxelstead/tickbridge",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "start": "node server.mjs",
+    "doctor": "node cli.mjs doctor",
+    "paper": "node cli.mjs",
+    "test": "node --test test/*.test.mjs",
+    "test:live": "node test/live.mjs",
+    "test:project": "node test/project.mjs"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "1.32.2",
+    "minecraft-data": "https://codeload.github.com/lantern-eight/node-minecraft-data/tar.gz/500546874f9ebc3ac1c1a324591c726f34a6ea5f",
+    "minecraft-protocol": "https://codeload.github.com/lantern-eight/node-minecraft-protocol/tar.gz/3473413d32ee09af55aa77579000391be3bb9753",
+    "mineflayer": "https://codeload.github.com/lantern-eight/mineflayer/tar.gz/dcb626c1657fbee8cd7090a43ddde2ae6c8c2064",
+    "mineflayer-pathfinder": "2.4.5",
+    "prismarine-chunk": "https://codeload.github.com/lantern-eight/prismarine-chunk/tar.gz/a96fd7050163b5ae3cbce240deab453a03cd3bc2",
+    "prismarine-physics": "https://codeload.github.com/lantern-eight/prismarine-physics/tar.gz/e641ceb574e42e8a3cdc8cecbcf2c0d2bf5d729b",
+    "vec3": "0.1.10",
+    "zod": "3.25.76"
+  },
+  "overrides": {
+    "minecraft-data": "$minecraft-data",
+    "mineflayer": "$mineflayer",
+    "minecraft-protocol": "$minecraft-protocol",
+    "prismarine-chunk": "$prismarine-chunk",
+    "prismarine-physics": "$prismarine-physics"
+  },
+  "description": "Local Minecraft Java MCP server, Mineflayer bot control and a reproducible Paper development environment"
+}

@@ -1,0 +1,11 @@
+name: LabShop
+version: '1.0.0'
+main: lab.LabShop
+api-version: '26.1.2'
+commands:
+  labshop:
+    description: Open the isolated shop fixture
+  labbalance:
+    description: Inspect the fixture state
+  labhome:
+    description: Return to the test spawn

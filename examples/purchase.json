@@ -1,0 +1,11 @@
+{
+  "requestId": "shop-case-001",
+  "steps": [
+    {"player": "LabAlice", "action": {"op": "shop"}},
+    {"player": "LabAlice", "expect": {"op": "menu", "item": "poplar_planks", "slot": 4}},
+    {"player": "LabAlice", "action": {"op": "buy", "ref": "$menu"}},
+    {"player": "LabAlice", "expect": {"op": "closed"}},
+    {"player": "LabAlice", "expect": {"op": "inventory", "item": "poplar_planks", "count": 4}},
+    {"player": "LabAlice", "expect": {"op": "paper_inventory", "item": "poplar_planks", "count": 4}}
+  ]
+}
