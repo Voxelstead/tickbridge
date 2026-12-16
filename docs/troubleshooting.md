@@ -1,29 +1,31 @@
-# Fehlerdiagnose
+# Troubleshooting
 
-## Start und Installation
+## Installation and startup
 
-| Meldung | Prüfung |
+| Message | What to check |
 | --- | --- |
-| `JDK_25_REQUIRED` oder `ENOENT` für javac | `JAVA_HOME` muss auf ein JDK 25 zeigen. Auch der vom MCP-Client gestartete Prozess benötigt diese Variable |
-| `MISSING_DRIVER` oder `DRIVER_MISMATCH` | Im Projektstamm und in `drivers/261` jeweils `npm ci --ignore-scripts` ausführen. `node cli.mjs doctor --profile 261` prüft die zweite Installation |
-| `NOT_PREPARED` | Nach Zustimmung zur EULA das ausgewählte Profil mit `prepare` einrichten. Nach Änderungen des Java-Codes `build` ausführen |
-| `PROFILE_BUSY` | Den laufenden Server mit `mc_lab stop` oder im CLI-Fenster mit Enter beenden. `runtime/paper<ID>/owner.lock` enthält die Prozess-ID. Erst nach Prüfung, dass weder der Launcher noch seine Java-Instanz laufen, eine verwaiste Sperrdatei umbenennen |
-| `HASH_MISMATCH` | Quelle und Prüfsumme der genannten Datei vergleichen. Bei einem beabsichtigten Plugin-Update den neuen Build prüfen, die lokale Konfiguration aktualisieren und den MCP-Prozess neu starten |
-| `START_FAILED`, `START_TIMEOUT` | Belegung des Ports, Arbeitsspeicher, Internetzugang beim ersten Start und `runtime/paper<ID>/logs/latest.log` prüfen |
-| `PLUGIN_NOT_ENABLED` | Mit `mc_logs` nach `Inactive plugins`, `ERROR` und dem Plugin-Namen suchen. Name im Manifest, API-Version und Abhängigkeiten prüfen |
-| `WRONG_PROTOCOL` oder `WRONG_TEST_SERVER` | Zieladresse und Versionsprofil vergleichen. Ein anderer Prozess oder ein Proxy kann auf dem Port antworten |
-| `OBSERVER_UNAVAILABLE` | Version des Observer-Plugins, erlaubten Spielernamen, Berechtigung und Freigabe des Plugin-Kanals prüfen |
+| `JDK_25_REQUIRED` or `ENOENT` for `javac` | Set `JAVA_HOME` to a JDK 25 installation. Make sure the process launched by your MCP client receives the same environment variable. |
+| `MISSING_DRIVER` or `DRIVER_MISMATCH` | Run `npm ci --ignore-scripts` in both the repository root and `drivers/261`. Check the second installation with `node cli.mjs doctor --profile 261`. |
+| `NOT_PREPARED` | If you accept the Minecraft EULA, run `prepare` for the selected profile. Run `build` after editing the Java source of the bundled plugins. |
+| `PROFILE_BUSY` | Stop the server through `mc_lab` with `stop` or press Enter in the CLI window. Check the process ID in `runtime/paper<ID>/owner.lock`. Rename a stale lock file only after confirming that both the launcher and its Java process have stopped. |
+| `HASH_MISMATCH` | Verify the source and checksum of the named file. For an intentional plugin update, review the new build, update the local configuration, and restart the MCP process. |
+| `START_FAILED` or `START_TIMEOUT` | Check port availability, free memory, internet access on first launch, and `runtime/paper<ID>/logs/latest.log`. |
+| `PLUGIN_NOT_ENABLED` | Search `mc_logs` for `Inactive plugins`, `ERROR`, and the plugin name. Check the name in the manifest, the API version, and any dependencies. |
+| `WRONG_PROTOCOL` or `WRONG_TEST_SERVER` | Check the target address and version profile. Another process or a proxy may be answering on that port. |
+| `OBSERVER_UNAVAILABLE` | Check the Observer version, the permitted player name, the player's permission, and whether the plugin messaging channel is available. |
 
-Die standardmäßigen Laborports sind 45263 und 45261. Der erste Start kann länger dauern, wenn Paper weitere Dateien lädt. Für MCP-Werkzeuge mit einem Serverstart empfiehlt sich ein Timeout von mindestens 180 Sekunden. Bei mehreren langen Aktionen in einem Szenario die Frist entsprechend verlängern.
+The default lab ports are 45263 for profile `263` and 45261 for profile `261`. The first launch can take longer while Paper downloads additional files. Allow at least 180 seconds for MCP calls that start the server. Increase the timeout for scenarios that combine several long-running actions.
 
-## Laufende Tests
+## During a test
 
-Bei `STALE_VIEW` zuerst `mc_observe` erneut lesen. Vergewissere dich anhand von Slot und Artikel, dass das Menü noch zur geplanten Aktion passt. Bei `CONDITION_TIMEOUT` enthält `detail.actual` den zuletzt gesehenen Wert. Vergleiche ihn mit `mc_inspect` und den Ereignissen nach der ursprünglichen Marke. Bei `NOT_ALLOWED` prüfe die in `mc_status` sichtbaren Freigaben.
+- If you receive `STALE_VIEW`, call `mc_observe` again. Verify the slot and item in the current menu before using the new reference.
+- For `CONDITION_TIMEOUT`, check `detail.actual` for the last observed value. Compare it with `mc_inspect` and the events recorded after the original marker.
+- If a call returns `NOT_ALLOWED`, review the permissions and commands listed by `mc_status`.
 
-Die Ausgabe von `npm start` ist für das npm-Terminal gedacht. In einer MCP-Konfiguration startet `node` die Datei `server.mjs` direkt, damit nur JSON-RPC über stdout läuft. Ein Server ohne Terminalausgabe wartet auf die Initialisierung durch den Client.
+For an interactive terminal, you can use `npm start`. In your MCP client configuration, launch `server.mjs` directly with `node` to keep stdout reserved for JSON-RPC. A quiet server may simply be waiting for the client to initialize the connection.
 
-## Reproduzierbarkeit
+## Reproduce a test
 
-`node test/live.mjs 263` und `node test/project.mjs 263` legen nach Erfolg kompakte Berichte unter `runtime/proof-263.json` und `runtime/project-263.json` ab. Für 26.1.2 ersetze `263` durch `261`. Die Projektprüfung lädt die Beispiel-JAR über den normalen Projektmodus, öffnet den Shop per erlaubtem Befehl und verwendet allgemeine GUI-Aktionen.
+After a successful run, `node test/live.mjs 263` writes a report to `runtime/proof-263.json`, and `node test/project.mjs 263` writes one to `runtime/project-263.json`. For Paper 26.1.2, replace `263` with `261` in the commands and paths. The project test loads the example JAR through the standard project configuration, opens the shop with an approved command, and interacts with the menu using generic actions.
 
-Jeder neue Lauf belegt Speicherplatz unter `runtime/paper<ID>/runs/`. Sichere benötigte Welten und entferne nur eigene abgeschlossene Testläufe bei gestopptem Server. Bei einem plötzlichen Prozessabbruch zuerst den Status der Java-Instanz prüfen.
+Each new run uses disk space under `runtime/paper<ID>/runs/`. Back up any worlds you need and stop the server before removing your completed test runs. If a process ends unexpectedly, check whether its Java process is still running first.

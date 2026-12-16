@@ -1,23 +1,23 @@
-# Quellen und Abhängigkeiten
+# Dependencies and sources
 
-## Minecraft und Paper
+## Minecraft and Paper
 
-Die Java-Server, ihre Bibliotheken und alle erzeugten Welten bleiben lokal. `prepare` lädt die in [profiles.json](profiles.json) bezeichneten Serverdateien. Es gelten die [Minecraft-EULA](https://www.minecraft.net/eula) und die jeweiligen Bedingungen der Abhängigkeiten.
+The Java servers, their libraries, and all generated worlds stay on your machine. The `prepare` command downloads the server files listed in [profiles.json](profiles.json). The [Minecraft EULA](https://www.minecraft.net/eula) and the terms of each dependency apply.
 
-| Zweck | Quelle |
+| Purpose | Source |
 | --- | --- |
-| Standardprofil | [Paper 26.3 Build 277](https://fill.papermc.io/v3/projects/paper/versions/26.3/builds/277) |
-| Vergleichsprofil | [Paper 26.1.2 Build 74](https://fill.papermc.io/v3/projects/paper/versions/26.1.2/builds/74) |
-| Auswahl von 26.1.2 für den Client 26.1 | [PaperMC-Diskussion zum fehlenden 26.1-Build](https://github.com/PaperMC/Paper/issues/13767) und [VitaminMCP-Testmatrix](https://github.com/Backas03/VitaminMCP/blob/master/versions.yaml) |
-| Startparameter und Beobachtung | [Paper-CLI](https://docs.papermc.io/paper/reference/cli-arguments/) und [Plugin Messaging](https://docs.papermc.io/paper/dev/plugin-messaging/) |
+| Default profile | [Paper 26.3 build 277](https://fill.papermc.io/v3/projects/paper/versions/26.3/builds/277) |
+| Compatibility profile | [Paper 26.1.2 build 74](https://fill.papermc.io/v3/projects/paper/versions/26.1.2/builds/74) |
+| Why the 26.1 client uses Paper 26.1.2 | [PaperMC discussion of the missing 26.1 build](https://github.com/PaperMC/Paper/issues/13767) and [VitaminMCP test matrix](https://github.com/Backas03/VitaminMCP/blob/master/versions.yaml) |
+| Launch options and server observations | [Paper CLI](https://docs.papermc.io/paper/reference/cli-arguments/) and [Plugin Messaging](https://docs.papermc.io/paper/dev/plugin-messaging/) |
 
 ## Mineflayer
 
-Das Profil `261` verwendet die npm-Pakete des PrismarineJS-Ökosystems, darunter [Mineflayer](https://github.com/PrismarineJS/mineflayer) 4.39.1. Die Abhängigkeiten sind in [drivers/261/package-lock.json](drivers/261/package-lock.json) festgelegt.
+Profile `261` uses npm packages from the PrismarineJS ecosystem, including [Mineflayer](https://github.com/PrismarineJS/mineflayer) 4.39.1. The [26.1 driver lockfile](drivers/261/package-lock.json) pins the dependency versions.
 
-Für `263` orientiert sich die Auswahl der zusammengehörigen Forks an [Mineflayer PR 4206](https://github.com/PrismarineJS/mineflayer/pull/4206) und [Mindcraft CE PR 7](https://github.com/lantern-eight/mindcraft-ce/pull/7). Das Projekt verwendet diese fünf Pakete direkt. Die HTTP-Archive sind in [package.json](package.json) an Commit-IDs gebunden und in [package-lock.json](package-lock.json) mit Integritätswerten hinterlegt.
+For profile `263`, Tickbridge uses five compatible forks selected with reference to [Mineflayer PR 4206](https://github.com/PrismarineJS/mineflayer/pull/4206) and [Mindcraft CE PR 7](https://github.com/lantern-eight/mindcraft-ce/pull/7). Tickbridge depends on these packages directly. Each archive URL in [package.json](package.json) points to a specific commit. The [root lockfile](package-lock.json) records the integrity hashes.
 
-| Abhängigkeit | Verwendeter Stand |
+| Dependency | Pinned commit |
 | --- | --- |
 | mineflayer | [lantern-eight/mineflayer · dcb626c165](https://github.com/lantern-eight/mineflayer/tree/dcb626c1657fbee8cd7090a43ddde2ae6c8c2064) |
 | minecraft-data | [lantern-eight/node-minecraft-data · 500546874f](https://github.com/lantern-eight/node-minecraft-data/tree/500546874f9ebc3ac1c1a324591c726f34a6ea5f) |
@@ -25,6 +25,8 @@ Für `263` orientiert sich die Auswahl der zusammengehörigen Forks an [Mineflay
 | prismarine-chunk | [lantern-eight/prismarine-chunk · a96fd70501](https://github.com/lantern-eight/prismarine-chunk/tree/a96fd7050163b5ae3cbce240deab453a03cd3bc2) |
 | prismarine-physics | [lantern-eight/prismarine-physics · e641ceb574](https://github.com/lantern-eight/prismarine-physics/tree/e641ceb574e42e8a3cdc8cecbcf2c0d2bf5d729b) |
 
-Weitere direkte Abhängigkeiten sind [mineflayer-pathfinder](https://github.com/PrismarineJS/mineflayer-pathfinder), [vec3](https://github.com/PrismarineJS/node-vec3), [Zod](https://github.com/colinhacks/zod) und das [MCP TypeScript SDK](https://github.com/modelcontextprotocol/typescript-sdk). Die Schnittstelle folgt den MCP-Spezifikationen für [Werkzeuge](https://modelcontextprotocol.io/specification/2025-11-25/server/tools) und [stdio](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports).
+Other direct dependencies include [mineflayer-pathfinder](https://github.com/PrismarineJS/mineflayer-pathfinder), [vec3](https://github.com/PrismarineJS/node-vec3), [Zod](https://github.com/colinhacks/zod), and the [MCP TypeScript SDK](https://github.com/modelcontextprotocol/typescript-sdk). Tickbridge follows the MCP specifications for [tools](https://modelcontextprotocol.io/specification/2025-11-25/server/tools) and [stdio](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports).
 
-Die Lizenzen und Hinweise der verwendeten Pakete befinden sich in ihren Quellprojekten und lokalen Installationen. Das private Repository enthält die eigenen Quellen und die Paketverweise. Für eine Veröffentlichung von Tickbridge wurde noch keine Lizenz festgelegt.
+## Licenses
+
+See the upstream repositories and installed packages for their licenses and notices. This private repository contains Tickbridge’s source code and dependency references. The project has yet to select a license for public distribution.

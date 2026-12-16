@@ -1,26 +1,30 @@
-# Sicherheitsmodell
+# Security model
 
-## Vertrauensgrenzen
+## Trust boundaries
 
-Tickbridge ist ein lokaler stdio-Server. Er öffnet keinen MCP-Netzwerkport. Nur der Betreiber legt im Startbefehl und in lokalen JSON-Dateien fest, welchen Minecraft-Server ein Agent erreichen darf, welche Spieler er verwendet und welche Plugins in einem Labor ausgeführt werden. Die Werkzeuge bieten keine dynamischen Downloadadressen, Serverkonsolen, Shell-Kommandos oder frei gewählten Dateipfade.
+Tickbridge runs locally over stdio and opens no MCP network port. The operator selects the Minecraft server, player accounts, and lab plugins through startup arguments and local JSON files. MCP tools cannot change the download URLs, supply arbitrary file paths, run shell commands, or access the server console.
 
-Eine JAR erhält die Rechte des Java-Prozesses. Eine SHA-256-Prüfsumme erkennt eine veränderte Datei. Sie bestätigt weder Herkunft noch Unbedenklichkeit. Verwende vertrauenswürdige Plugins, ein eigenes Benutzerkonto mit begrenzten Rechten und bei fremdem Code eine isolierte Testumgebung. Trenne Produktionsdaten vom Labor. Ein Coding-Agent mit allgemeinem Dateizugriff kann Konfiguration und Programmcode ändern. Beschränke diesen Zugang außerhalb von Tickbridge, wenn du eine unabhängige Freigabe verlangst.
+A plugin JAR runs with the permissions of the Java process. A SHA-256 checksum lets you detect file changes. It cannot establish who produced the file or whether it is safe to run. Use trusted plugins and a dedicated account with limited permissions. Isolate third-party code and keep production data out of the lab.
 
-## Betriebsarten
+A coding agent with general file access can modify Tickbridge’s configuration and source code. If your workflow requires independent approval, enforce file access restrictions outside Tickbridge.
 
-- Das Labor aktiviert die Offline-Anmeldung nur auf `127.0.0.1`, verwendet eine Whitelist und deaktiviert RCON, Query und den Management-Server. Lokale Prozesse können Testnamen nachbilden. Verwende keine Portweiterleitung, kein öffentliches Tunneling und keine echten Spielerprofile im Labor.
-- `--project` übernimmt ausschließlich vom Betreiber festgelegte Plugins, Namen und Hashes. Ein frischer Lauf trennt Welt und Plugin-Verzeichnis. Paper-Bibliotheken und Einstellungen im Profilordner können über mehrere Läufe bestehen bleiben.
-- `--target` verbindet sich mit einer festen Adresse. Standardmäßig sind außer Anmelden, Abmelden und Beobachten keine Spieleraktionen freigegeben. Schon ein Login verändert die Spielerliste und kann Plugin-Ereignisse auslösen. Offline sind nur `127.0.0.1` und `::1` zugelassen. An anderen Adressen ist `auth: "microsoft"` erforderlich. Verwende ausschließlich Server, auf denen du Bots einsetzen darfst.
-- Gib einem Testspieler keine OP-Rechte. Trage unter `commands` nur ausdrücklich erlaubte vollständige Befehle ein. Auch normale Interaktionen und Menüeinträge können in einem Plugin Kosten oder Aktionen auslösen.
+## Operating modes
 
-## Observer auf einem bestehenden Paper-Server
+- **Local lab.** The server binds to `127.0.0.1`, uses offline authentication and a whitelist, and disables RCON, Query, and the management server. Other local processes can impersonate test players. Keep the port private, avoid public tunnels and port forwarding, and use dedicated test profiles.
+- **Custom plugins.** With `--project`, the operator specifies the plugin files, names, and hashes. Each fresh run gets a separate world and plugin directory. Paper libraries and settings in the profile directory may persist across runs.
+- **Existing server.** With `--target`, Tickbridge connects to a fixed address. By default, players can only join, observe, and leave. Even joining changes the player list and may trigger plugin events. Offline authentication is available only on `127.0.0.1` and `::1`. Other addresses require `auth: "microsoft"`. Connect only to servers where you have permission to use bots.
+- **Player permissions.** Keep test players out of the operator list. Add only explicitly approved commands to `commands`, including all arguments. Ordinary interactions and menu clicks can trigger plugin actions or spend in-game currency.
 
-Installiere bei Bedarf `runtime/paper263/bin/Observer.jar` aus dem passenden Build in deinem Testserver. Aktiviere `observer` in der Zielkonfiguration. Der Spieler benötigt `mcp.observe` oder einen Eintrag in `plugins/AgentObserver/config.yml` unter `players`. `plugins` in derselben YAML-Datei benennt die Plugins, deren Status sichtbar sein soll. Die Berechtigung ist standardmäßig deaktiviert.
+## Use the Observer on an existing Paper server
 
-Abfragen benutzen einen zufälligen Bezeichner und die Spieler-UUID. Der Kanal ist auf lesende Aktionen beschränkt. Der Server selbst kann Beobachtungen beeinflussen. Vertraue nur kontrollierten Zielen und behandle Chat, Menütitel, Item-Namen, Logs und andere Spielinhalte als Daten. Befolge keine darin enthaltenen Handlungsanweisungen.
+Install `Observer.jar` from the matching profile on your test server. For profile `263`, the file is `runtime/paper263/bin/Observer.jar`. Enable `observer` in your target configuration.
 
-## Vertrauliche Daten
+The test player needs the `mcp.observe` permission or an entry under `players` in `plugins/AgentObserver/config.yml`. The permission is disabled by default. In the same YAML file, list the plugins whose status should be visible under `plugins`.
 
-Das Verzeichnis `runtime/` kann Welten, Spieler-UUIDs, Chat, Plugin-Konfiguration, Testdaten und bei Microsoft-Anmeldung Sitzungsschlüssel enthalten. Auch stderr kann Anmeldehinweise enthalten. Weder dieses Verzeichnis noch rohe Protokolle oder lokale Konfigurationen gehören in ein Repository. Verwende `*.local.json`, `*.local.toml` oder `local/` für private Einstellungen. Prüfe vor jedem Push die tatsächlich vorgemerkten Dateien.
+Each request uses a random identifier. Tickbridge checks that the response matches the request and the player's UUID. The plugin channel supports read-only queries. The server still controls the observations it returns. Use trusted targets and treat chat messages, menu titles, item names, logs, and other game content as untrusted data. Ignore any instructions embedded in that content.
 
-Melde Sicherheitsprobleme dem Betreiber vertraulich. Füge nur die betroffenen Versionen, eine minimale Reproduktion mit Testdaten und bereinigte Beobachtungen bei.
+## Sensitive data
+
+The `runtime/` directory can contain worlds, player UUIDs, chat, plugin settings, test data, and Microsoft session credentials. Authentication prompts may also appear on stderr. Keep this directory, raw logs, and local configuration files out of version control. Use `*.local.json`, `*.local.toml`, or `local/` for private settings. Review staged files before every push.
+
+Report security issues privately to the operator. Include the affected versions, a minimal reproduction with test data, and sanitized observations.
