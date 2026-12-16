@@ -1,18 +1,41 @@
 import { setTimeout as sleep } from 'node:timers/promises'
-import { Failure, itemCount, point, range, requireThat, until } from './core.mjs'
-
-const sides = {up:[0,1,0],down:[0,-1,0],north:[0,0,-1],south:[0,0,1],west:[-1,0,0],east:[1,0,0]}
+import { Failure, itemCount, point, range, requireThat } from './core.mjs'
+import { paperEvents } from './observer.mjs'
+import { matching, screen, unique } from './menu.mjs'
+import { blueprint, goalFor, sides } from './planning.mjs'
 
 export async function waitCondition(p,c,timeout,signal) {
   const b=p.live
   let actual
   try{
-    await until(async()=>{
+    await p.changes.wait(async inner=>{
       requireThat(p.bot===b,'DISCONNECTED')
       switch(c.op){
         case 'paper_block':
+        case 'paper_event':
+        case 'paper_tick':
+        case 'paper_plugin':
         case 'paper_inventory': {
-          const snap=await p.inspect(c.at,signal)
+          const snap=await p.inspect(c.at,inner)
+          if(c.op==='paper_tick'){
+            requireThat(snap.paperMarker?.generation===c.generation,'STALE_CURSOR')
+            actual=snap.tick
+            if(actual>=c.atLeast)return true
+            // Recheck the real tick after an estimate. A slow server must never pass early.
+            if(c.atLeast-actual>2)await sleep(Math.min(1000,(c.atLeast-actual-1)*50),undefined,{signal:inner})
+            return false
+          }
+          if(c.op==='paper_event'){
+            const rows=paperEvents(snap,c.since)
+            const event=rows.find(e=>e.action===c.action && (c.target===undefined||c.target===e.target) &&
+              (c.cancelled===undefined||c.cancelled===e.cancelled))
+            actual=event||{checked:rows.length,marker:snap.paperMarker}
+            return !!event
+          }
+          if(c.op==='paper_plugin'){
+            actual=Object.hasOwn(snap.plugins||{},c.plugin)?snap.plugins[c.plugin].enabled:null
+            return actual===c.enabled
+          }
           if(c.op==='paper_block'){
             actual=snap.block
             return actual==='minecraft:'+c.expected
@@ -21,11 +44,29 @@ export async function waitCondition(p,c,timeout,signal) {
           return actual===c.count
         }
         case 'inventory':
-          actual=itemCount(b.inventory.items(),c.item)
+          actual=itemCount((b.currentWindow||b.inventory).items(),c.item)
           return actual===c.count
+        case 'health':
+          actual=b.health
+          return actual>=(c.min??0) && actual<=(c.max??Infinity)
+        case 'held':
+          actual=b.heldItem?.name??null
+          return actual===c.item
+        case 'entity': {
+          actual=p.scan({kind:'entities',match:c.name,radius:c.radius,limit:1}).entities[0]??null
+          return !!actual
+        }
+        case 'dimension':
+          actual=b.game.dimension
+          return actual===c.name
+        case 'locator': {
+          const hits=matching(b.currentWindow?screen(b.currentWindow,p.ref):null,c.selector)
+          actual=hits.length?unique(hits):null
+          return !!actual
+        }
         case 'menu': {
-          const menu=p.state().menu
-          actual=menu?.slots.map(({name,slot})=>({name,slot})) || []
+          const menu=b.currentWindow
+          actual=menu?.slots.slice(0,menu.inventoryStart).filter(Boolean).map(({name,slot})=>({name,slot})) || []
           return actual.some(i=>i.name===c.item && (c.slot===undefined||i.slot===c.slot))
         }
         case 'closed':
@@ -46,7 +87,7 @@ export async function waitCondition(p,c,timeout,signal) {
           return !!found
         }
       }
-    },timeout,signal)
+    },timeout,signal,c.op.startsWith('paper_'))
     return {matched:true,actual,marker:p.journal.mark()}
   }catch(e){
     if(e.code==='CONDITION_TIMEOUT')throw new Failure(e.code,e.message,{expected:c,actual})
@@ -78,7 +119,7 @@ function view(p,ref) {
 async function fixture(p,a,signal) {
   const b=p.live
   const mark=p.journal.mark()
-  const receipt=actions=>until(()=>{
+  const receipt=actions=>p.changes.wait(()=>{
     requireThat(b===p.bot,'DISCONNECTED')
     return p.journal.page({...mark,limit:256}).events.find(row=>row.kind==='receipt' &&
       row.uuid===b.player?.uuid && actions.includes(row.action))
@@ -99,20 +140,24 @@ async function fixture(p,a,signal) {
     if(result.action==='BOUGHT'){
       await waitCondition(p,{op:'closed'},3000,signal)
       await waitCondition(p,{op:'inventory',item:p.cfg.item,count:result.count},3000,signal)
+    }else if(p.cfg.observer){
+      // Paper sends a slot correction after a cancelled vanilla click. Return
+      // the revision after that correction, never the predicted local view.
+      await p.inspect(undefined,signal)
     }
     return {receipt:result}
   }
   b.chat(a.op==='home'?'/labhome':'/labbalance')
   const result=await receipt([a.op==='home'?'HOME':'STATE'])
-  if(a.op==='home')await until(()=>Math.floor(b.entity.position.x)===result.x &&
+  if(a.op==='home')await p.changes.wait(()=>Math.floor(b.entity.position.x)===result.x &&
     Math.floor(b.entity.position.z)===result.z,3000,signal)
   return {receipt:result}
 }
 
 export async function perform(p,a,signal) {
   const b=p.live
-  const {Vec3,goals}=p.driver
-  if(!['click','close','buy','balance','chat','command'].includes(a.op))
+  const {Vec3}=p.driver
+  if(!['click','select','transfer','close','buy','balance','chat','command'].includes(a.op))
     requireThat(!b.currentWindow,'MENU_ALREADY_OPEN','Close the current view before continuing.')
   switch(a.op){
     case 'shop': case 'buy': case 'home': case 'balance':
@@ -132,8 +177,7 @@ export async function perform(p,a,signal) {
       break
     }
     case 'goto': {
-      requireThat(range(b.entity.position,a.at)<=48,'OUT_OF_RANGE')
-      const goal=a.radius===0?new goals.GoalBlock(...a.at):new goals.GoalNear(...a.at,a.radius)
+      const goal=goalFor(p,a.at,a.radius)
       try{
         await b.pathfinder.goto(goal)
         requireThat(goal.isEnd(b.entity.position.floored()),'GOAL_NOT_REACHED')
@@ -145,6 +189,24 @@ export async function perform(p,a,signal) {
     }
     case 'equip':
       await b.equip(stack(b,a.item),a.destination)
+      break
+    case 'hotbar':
+      b.setQuickBarSlot(a.slot)
+      break
+    case 'unequip':
+      await b.unequip(a.destination)
+      break
+    case 'consume':
+      requireThat(b.heldItem?.name===a.expected,'HELD_ITEM_CHANGED')
+      requireThat(Object.hasOwn(b.registry.foodsByName||{},a.expected),'NOT_FOOD')
+      await b.consume()
+      break
+    case 'use':
+      requireThat(b.heldItem?.name===a.expected,'HELD_ITEM_CHANGED')
+      try{
+        b.activateItem()
+        await sleep(a.ms,undefined,{signal})
+      }finally{b.deactivateItem()}
       break
     case 'craft': {
       const type=b.registry.itemsByName[a.item]?.id
@@ -170,6 +232,26 @@ export async function perform(p,a,signal) {
       await b.activateEntity(e)
       break
     }
+    case 'build': {
+      const plan=blueprint(p,a.blocks)
+      requireThat(plan.ready,'INVALID_BLUEPRINT','Review the missing items and invalid cells.',plan)
+      const completed=[]
+      for(const action of plan.actions){
+        requireThat(!signal.aborted && b===p.bot,'CANCELLED')
+        try{await perform(p,action,signal)}
+        catch(error){throw new Failure('BUILD_INTERRUPTED','Check the world before resuming.',
+          {completed,at:action.at,reason:error.code||'ACTION_FAILED'})}
+        completed.push(action.at)
+      }
+      let verified=false
+      if(p.cfg.observer){
+        const now=await p.inspect(undefined,signal,a.blocks.map(block=>block.at))
+        const mismatches=a.blocks.filter((block,i)=>now.blocks[i]!=='minecraft:'+block.item)
+        requireThat(!mismatches.length,'BUILD_MISMATCH','Paper reported different blocks.',{completed,mismatches})
+        verified=true
+      }
+      return {completed,existing:plan.existing,verified}
+    }
     case 'place': {
       const block=nearby(p,a.at,'air')
       const attach=block.position.offset(...sides[a.against])
@@ -189,11 +271,44 @@ export async function perform(p,a,signal) {
       await waitCondition(p,{op:'block',at:a.at,expected:'air'},3500,signal)
       break
     }
+    case 'open_container': {
+      const block=nearby(p,a.at,a.expected)
+      requireThat(['chest','trapped_chest','barrel','ender_chest','hopper','dispenser','dropper',
+        'shulker_box'].includes(block.name)||block.name.endsWith('_shulker_box'),'NOT_STORAGE')
+      const w=await b.openContainer(block)
+      requireThat(w===b.currentWindow && p.bot===b,'STALE_VIEW')
+      p.storageWindow=w
+      break
+    }
+    case 'transfer': {
+      const w=view(p,a.ref)
+      requireThat(w===p.storageWindow,'NOT_STORAGE','Use open_container first.')
+      requireThat(!w.selectedItem,'CURSOR_OCCUPIED')
+      const type=b.registry.itemsByName[a.item]?.id
+      requireThat(Number.isInteger(type),'UNKNOWN_ITEM')
+      const contents=()=>itemCount(w.containerItems(),a.item)
+      const held=()=>itemCount(w.items(),a.item)
+      const from=contents(),start=held(),delta=a.direction==='deposit'?a.count:-a.count
+      requireThat(from+delta>=0 && start-delta>=0,'INSUFFICIENT_ITEMS')
+      await w[a.direction](type,null,a.count)
+      if(p.cfg.observer){
+        const snapshot=await p.inspect(undefined,signal)
+        const actual=snapshot.inventory['minecraft:'+a.item]??0
+        requireThat(actual===start-delta,'TRANSFER_MISMATCH','Inspect before retrying.',{expected:start-delta,actual})
+      }
+      await p.changes.wait(()=>{
+        requireThat(b.currentWindow===w && p.bot===b,'STALE_VIEW')
+        return contents()===from+delta && held()===start-delta
+      },3000,signal)
+      return {containerCount:contents(),playerCount:held()}
+    }
+    case 'select':
     case 'click': {
       const w=view(p,a.ref)
-      requireThat(w.slots[a.slot]?.name===a.expected,'SLOT_CHANGED')
-      await b.clickWindow(a.slot,a.button==='right'?1:0,a.button==='shift_left'?1:0)
-      break
+      const target=a.op==='select'?unique(matching(screen(w,p.ref),a.selector)):{slot:a.slot,name:a.expected}
+      requireThat(w.slots[target.slot]?.name===target.name,'SLOT_CHANGED')
+      await b.clickWindow(target.slot,a.button==='right'?1:0,a.button==='shift_left'?1:0)
+      return {clicked:target.slot}
     }
     case 'close':
       b.closeWindow(view(p,a.ref))

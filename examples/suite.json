@@ -1,0 +1,45 @@
+{
+  "cases": [
+    {
+      "id": "shop-purchase",
+      "start": "fresh",
+      "steps": [
+        {"player":"LabAlice","checkpoint":true},
+        {"player":"LabAlice","action":{"op":"shop"}},
+        {"player":"LabAlice","expect":{"op":"locator","selector":{"item":"$product","slot":4,"title":"Lab Shop"}}},
+        {"player":"LabAlice","action":{"op":"select","selector":{"item":"$product","slot":4},"ref":"$menu"}},
+        {"player":"LabAlice","expect":{"op":"closed"}},
+        {"player":"LabAlice","expect":{"op":"since_checkpoint","action":"click","target":"4:LEFT","cancelled":true}},
+        {"player":"LabAlice","expect":{"op":"paper_inventory","item":"$product","count":4}}
+      ]
+    },
+    {
+      "id": "parallel-balances",
+      "start": "reuse",
+      "steps": [
+        {"player":"LabAlice","together":"read","action":{"op":"command","text":"/labbalance"}},
+        {"player":"LabBob","together":"read","action":{"op":"command","text":"/labbalance"}},
+        {"player":"LabAlice","together":"check","expect":{"op":"response","contains":"LAB STATE balance=80 count=4"}},
+        {"player":"LabBob","together":"check","expect":{"op":"response","contains":"LAB STATE balance=100 count=0"}}
+      ]
+    },
+    {
+      "id": "warm-inventory",
+      "start": "reuse",
+      "steps": [
+        {"player":"LabAlice","together":"holdings","expect":{"op":"paper_inventory","item":"$product","count":4}},
+        {"player":"LabBob","together":"holdings","expect":{"op":"paper_inventory","item":"$product","count":0}}
+      ]
+    },
+    {
+      "id": "restart-persistence",
+      "start": "restart",
+      "steps": [
+        {"player":"LabAlice","action":{"op":"command","text":"/labbalance"}},
+        {"player":"LabAlice","expect":{"op":"response","contains":"LAB STATE balance=80 count=4"}},
+        {"player":"LabAlice","expect":{"op":"inventory","item":"$product","count":4}},
+        {"player":"LabAlice","expect":{"op":"paper_inventory","item":"$product","count":4}}
+      ]
+    }
+  ]
+}

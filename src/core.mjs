@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto'
-import { setTimeout as sleep } from 'node:timers/promises'
+import { performance } from 'node:perf_hooks'
 
 export class Failure extends Error {
   constructor(code, message = code, detail) {
@@ -28,6 +28,7 @@ export const sha = data => createHash('sha256').update(data).digest('hex')
 export class Journal {
   constructor(capacity = 256) {
     this.capacity = capacity
+    this.updates = new Changes()
     this.reset()
   }
 
@@ -35,6 +36,7 @@ export class Journal {
     this.session = randomUUID()
     this.cursor = 0
     this.rows = []
+    this.updates.notify()
   }
 
   mark() {
@@ -45,15 +47,39 @@ export class Journal {
     const row = { ...fields, kind, seq: ++this.cursor, time: Date.now() }
     this.rows.push(row)
     if (this.rows.length > this.capacity) this.rows.shift()
+    this.updates.notify()
     return row
   }
 
   page({ session, after, limit = 32 }) {
     requireThat(this.session === session && after <= this.cursor, 'STALE_CURSOR', 'Observe again after reconnect.')
     requireThat(after >= this.cursor - this.rows.length, 'TRACE_GAP', 'The event ring wrapped. Take a new snapshot.')
-    const events = this.rows.filter(row => row.seq > after).slice(0, limit)
+    const start = after - (this.cursor - this.rows.length)
+    const events = this.rows.slice(start, start + limit)
     const cursor = events.at(-1)?.seq ?? after
     return { session, cursor, more: cursor < this.cursor, events }
+  }
+
+  async read({session,after,limit=32,waitMs=0},filter,signal){
+    let result
+    const collect=()=>{
+      const page=this.page({session,after,limit:this.capacity})
+      const hits=filter?page.events.filter(filter):page.events
+      const events=hits.slice(0,limit)
+      const more=hits.length>limit
+      const cursor=more?events.at(-1).seq:this.cursor
+      result={session,cursor,more,events}
+      // Skip unrelated events already inspected during this long poll.
+      after=cursor
+      return events.length>0
+    }
+    if(collect()||!waitMs)return result
+    try{await this.updates.wait(collect,waitMs,signal)}
+    catch(e){
+      if(e.code!=='CONDITION_TIMEOUT')throw e
+      collect()
+    }
+    return result
   }
 }
 
@@ -79,15 +105,57 @@ export class Requests {
   }
 }
 
-export async function until(check, timeout = 5000, signal) {
-  const end = Date.now() + timeout
-  do {
-    if (signal?.aborted) throw new Failure('CANCELLED')
-    const result = await check()
-    if (result) return result
-    await sleep(40)
-  } while (Date.now() < end)
-  throw new Failure('CONDITION_TIMEOUT', 'The requested observation did not arrive within the time limit.')
+// Register before reading state, remember changes during async reads and
+// coalesce bursts of slot or movement notifications into one microtask.
+export class Changes {
+  listeners=new Set()
+
+  notify(){
+    for(const wake of this.listeners)wake()
+  }
+
+  wait(check,timeout=5000,signal,repeat=false){
+    return new Promise((resolve,reject)=>{
+      const deadline=performance.now()+timeout
+      const inner=new AbortController()
+      let running=false,dirty=false,finished=false
+      const finish=(fn,value)=>{
+        if(finished)return
+        finished=true
+        clearTimeout(timer)
+        this.listeners.delete(wake)
+        signal?.removeEventListener('abort',cancel)
+        inner.abort()
+        fn(value)
+      }
+      const cancel=()=>finish(reject,new Failure('CANCELLED'))
+      const expire=()=>finish(reject,new Failure('CONDITION_TIMEOUT','The requested observation did not arrive within the time limit.'))
+      const timer=setTimeout(expire,timeout)
+      const run=async()=>{
+        if(finished)return
+        if(performance.now()>=deadline)return expire()
+        dirty=false
+        try {
+          const value=await check(inner.signal)
+          if(performance.now()>=deadline)return expire()
+          if(value)return finish(resolve,value)
+        }catch(error){return finish(reject,error)}
+        running=false
+        if(repeat)setImmediate(wake)
+        else if(dirty)wake()
+      }
+      function wake(){
+        if(finished)return
+        if(running){dirty=true;return}
+        running=true
+        queueMicrotask(run)
+      }
+      if(signal?.aborted)return cancel()
+      signal?.addEventListener('abort',cancel,{once:true})
+      this.listeners.add(wake)
+      wake()
+    })
+  }
 }
 
 export async function bounded(work, ms, signal, cancel) {

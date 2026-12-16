@@ -4,6 +4,8 @@
 
 Tickbridge lets an AI agent play Minecraft and test Paper plugins. Mineflayer reports what the player sees, and a small Paper plugin reports what the server recorded. An agent can open a shop, click an item, compare the two inventories, and check whether the purchase survives a restart.
 
+The local lab exposes **24 MCP tools** and **26 player actions**. Load a suite to enable a 25th tool for named tests. The agent can inspect up to 32 blocks in one Paper tick, find items by their visible labels, preview routes and builds, move items through a chest, or coordinate several players in one scenario.
+
 | Profile | Paper | Mineflayer | Protocol | Local port |
 | --- | --- | --- | --- | --- |
 | `263` · default | 26.3 build 277 | 26.3 via pinned community forks | 777 | 45263 |
@@ -32,9 +34,22 @@ Read the [Minecraft EULA](https://www.minecraft.net/eula). Use `--accept-eula` o
 node cli.mjs prepare --profile 263 --accept-eula
 node test/live.mjs 263
 node test/project.mjs 263
+node test/features.mjs 263
 ```
 
-For the second profile, repeat those three commands with `261`. If you edit the bundled Java plugins, stop Paper and run `node cli.mjs build --profile 263` for the default profile. The lab binds to `127.0.0.1`. Keep the port private and use isolated test data.
+For the second profile, repeat those four commands with `261`. If you edit the bundled Java plugins, stop Paper and run `node cli.mjs build --profile 263` for the default profile. The build reuses verified JARs when the source, manifest, compiler version, Paper profile, and library hashes match. The lab binds to `127.0.0.1`. Keep the port private and use isolated test data.
+
+**Upgrading from 1.0** — Run `node cli.mjs build --profile 263` and repeat with `261` for each prepared profile. The new Observer supports batch reads and event markers. If you installed it on another server, replace its JAR there as well and restart that server.
+
+## Run a test suite
+
+After preparing both profiles, run the [example suite](examples/suite.json) on both versions.
+
+```sh
+node suite.mjs examples/suite.json --profile both --parallel
+```
+
+The suite buys an item, checks two balances concurrently, verifies both inventories on the running server, then restarts Paper to check persistence. Each profile gets a separate process, port, and world. Omit `--parallel` to reduce peak memory. The runner writes JSON and JUnit XML under `runtime/suites/`. See the [suite guide](docs/suites.md) for custom projects.
 
 ## Connect an AI agent
 
@@ -76,6 +91,13 @@ On a fresh 26.3 run, LabAlice should receive four `poplar_planks` and her balanc
 
 The coding agent edits and builds your plugin in its usual workspace. Tickbridge runs the in-game tests and reports what happened. Its MCP tools expose no shell, arbitrary file access, or server console.
 
+## Keep agent requests small
+
+- Add `--compact` to the MCP arguments to load short tool descriptions. Call `mc_describe` for the exact fields of an operation.
+- Use `mc_act` with `brief: true` for a position, menu reference, and event marker. Request `mc_observe` when you need the full inventory.
+- Use `mc_snapshot` to read several blocks or compare selected client and server fields in one call. Use `mc_events` or `mc_logs` with `waitMs` to receive changes without repeatedly polling.
+- Add `--suite` and an absolute JSON path to expose preconfigured tests through `mc_case`. Use `mc_metrics` to check latency, reply size, and Observer traffic.
+
 ## Connect to a running server
 
 Run `node server.mjs --profile 263 --target examples/target.json` to connect to a server you already operate. The [sample target](examples/target.json) lets a test player join, observe, and leave at `127.0.0.1:25565`. Grant further permissions individually. Remote connections require Microsoft authentication. The automated tests cover local offline sessions.
@@ -83,6 +105,9 @@ Run `node server.mjs --profile 263 --target examples/target.json` to connect to 
 ## Further reading
 
 - [Tools, events, and limits](docs/agent.md)
+- [Reusable scenarios and test reports](docs/suites.md)
+- [Benchmarks and measurement method](docs/performance.md)
+- [Source review and implementation decisions](docs/research.md)
 - [Security model and operating modes](SECURITY.md)
 - [Troubleshooting](docs/troubleshooting.md)
 - [Dependencies and sources](THIRD_PARTY.md)

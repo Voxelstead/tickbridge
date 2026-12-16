@@ -26,6 +26,8 @@ public final class LabShop extends JavaPlugin implements Listener {
         getServer().getPluginManager().registerEvents(this, this);
         Location table = Bukkit.getWorlds().getFirst().getSpawnLocation().add(-2, 0, 0);
         if (table.getBlock().getType().isAir()) table.getBlock().setType(Material.CRAFTING_TABLE);
+        Location storage = Bukkit.getWorlds().getFirst().getSpawnLocation().add(0, 0, 2);
+        if (storage.getBlock().getType().isAir()) storage.getBlock().setType(Material.CHEST);
         getLogger().info("LAB_READY " + Bukkit.getMinecraftVersion() + " " + product);
     }
     private int balance(Player player) {

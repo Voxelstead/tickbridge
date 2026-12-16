@@ -1,6 +1,6 @@
 {
   "name": "@voxelstead/tickbridge",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "type": "module",
   "engines": {
@@ -12,7 +12,10 @@
     "paper": "node cli.mjs",
     "test": "node --test test/*.test.mjs",
     "test:live": "node test/live.mjs",
-    "test:project": "node test/project.mjs"
+    "test:project": "node test/project.mjs",
+    "test:features": "node test/features.mjs",
+    "benchmark": "node test/benchmark.mjs",
+    "suite": "node suite.mjs"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "1.32.2",
@@ -23,7 +26,8 @@
     "prismarine-chunk": "https://codeload.github.com/lantern-eight/prismarine-chunk/tar.gz/a96fd7050163b5ae3cbce240deab453a03cd3bc2",
     "prismarine-physics": "https://codeload.github.com/lantern-eight/prismarine-physics/tar.gz/e641ceb574e42e8a3cdc8cecbcf2c0d2bf5d729b",
     "vec3": "0.1.10",
-    "zod": "3.25.76"
+    "zod": "3.25.76",
+    "zod-to-json-schema": "3.25.2"
   },
   "overrides": {
     "minecraft-data": "$minecraft-data",

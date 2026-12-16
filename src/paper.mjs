@@ -3,7 +3,6 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, unlinkS
 import { join, delimiter, relative } from 'node:path'
 import { spawn, execFileSync } from 'node:child_process'
 import { createInterface } from 'node:readline'
-import { setTimeout as sleep } from 'node:timers/promises'
 import { root } from './config.mjs'
 import { Failure, requireThat, Journal, safeText, sha } from './core.mjs'
 
@@ -42,9 +41,10 @@ export function settings(c) {
 }
 
 export class Paper {
-  constructor(config) {
+  constructor(config,warmup) {
     requireThat(config.managed, 'NOT_MANAGED')
     this.cfg = config
+    this.warmup=warmup
     this.log = new Journal(600)
     this.boots = 0
     this.phase = 'stopped'
@@ -60,7 +60,7 @@ export class Paper {
     return {
       phase:this.phase, runId:this.runId, boot:this.boots, log:this.log.mark(),
       prepared:this.jars.every(([name])=>existsSync(this.file(name))) && existsSync(this.file('bin/Observer.jar')),
-      artifacts:this.artifacts, readyMs:this.readyMs
+      artifacts:this.artifacts, readyMs:this.readyMs, compilation:this.compilation
     }
   }
 
@@ -89,7 +89,7 @@ export class Paper {
     for (const [name,url,expected] of this.jars) {
       if (existsSync(this.file(name))) continue
       const response = await fetch(url, {
-        headers:{'User-Agent':'Tickbridge/1.0 (local Paper development)'}, signal:AbortSignal.timeout(180000)
+        headers:{'User-Agent':'Tickbridge/1.1 (local Paper development)'}, signal:AbortSignal.timeout(180000)
       })
       requireThat(response.ok,'DOWNLOAD_FAILED',name+' HTTP '+response.status)
       const bytes = Buffer.from(await response.arrayBuffer())
@@ -103,22 +103,39 @@ export class Paper {
   }
 
   build() {
-    javaInfo()
+    const compiler=javaInfo()
     this.lock()
     requireThat(!this.proc, 'STOP_SERVER_FIRST')
     const libraries = this.file('libraries')
     requireThat(existsSync(libraries),'NOT_PREPARED','Run the prepare command first.')
-    const cp = readdirSync(libraries,{recursive:true}).filter(x=>x.endsWith('.jar')).map(x=>join('libraries',x)).join(delimiter)
+    const libs = readdirSync(libraries,{recursive:true}).filter(x=>x.endsWith('.jar')).sort()
+    const cp = libs.map(x=>join('libraries',x)).join(delimiter)
+    // Hash the full compilation inputs, including the actual dependency bytes.
+    // A corrupted output or changed library always triggers a rebuild.
+    const environment=sha(JSON.stringify([1,compiler,this.cfg.sha256,libs.map(x=>[x,digest(join(libraries,x))])]))
+    this.compilation={}
     const bin = this.file('bin')
     mkdirSync(bin,{recursive:true})
     for(const plugin of ['Observer','LabShop']){
       const folder = join(root,'plugins',plugin)
+      const jar=join(bin,plugin+'.jar'), manifest=join(bin,plugin+'.build.json')
+      const inputs=sha(JSON.stringify([environment,digest(join(folder,plugin+'.java')),digest(join(folder,'plugin.yml'))]))
+      if(existsSync(jar)&&existsSync(manifest)){
+        let cached
+        try{cached=JSON.parse(readFileSync(manifest,'utf8'))}catch{}
+        if(cached?.inputs===inputs && digest(jar)===cached?.output){
+          this.compilation[plugin]='cached'
+          continue
+        }
+      }
       const dest = this.file('classes/'+randomUUID())
       mkdirSync(dest,{recursive:true})
       const opts = {...options,cwd:this.cfg.home}
       execFileSync(jdk('javac'),['-proc:none','-encoding','UTF-8','-d',dest,'-cp',cp,join(folder,plugin+'.java')],opts)
-      execFileSync(jdk('jar'),['--create','--file',join(bin,plugin+'.jar'),'--date=2026-01-01T00:00:00Z',
+      execFileSync(jdk('jar'),['--create','--file',jar,'--date=2026-01-01T00:00:00Z',
         '-C',dest,'.','-C',folder,'plugin.yml'],opts)
+      writeFileSync(manifest,JSON.stringify({inputs,output:digest(jar)}))
+      this.compilation[plugin]='built'
     }
   }
 
@@ -185,27 +202,32 @@ export class Paper {
         return status
       })
       proc.stdin.on('error',()=>{})
-      let loaded, listener, observer, example, timer, projectReady
+      let loaded, listener, observer, example, timer, projectReady, done, grace
       const ready = new Promise((ok,fail)=>{
         timer=setTimeout(()=>fail(new Failure('START_TIMEOUT')),120000)
         this.ended.then(()=>fail(new Failure('START_FAILED','Paper exited before readiness. Inspect mc_logs.')))
         for(const input of [proc.stdout,proc.stderr]) {
           createInterface({input}).on('line',line=>{
             const text = safeText(line,600).replaceAll(root,'<project>')
-            const kind = /ERROR|Exception|Caused by:/.test(line)?'error':line.includes('WARN')?'warn':'info'
+            const kind = /ERROR|SEVERE|Exception|Caused by:/.test(line)?'error':line.includes('WARN')?'warn':'info'
             this.log.append(kind,{boot,text})
             if (line.includes('Loading Paper '+c.server+'-'+c.build+'-')) loaded=true
             if (line.includes('Starting Minecraft server on 127.0.0.1:'+c.port)) listener=true
             if (line.includes('OBSERVER_READY '+c.server)) observer=true
             if (line.includes('[AgentObserver] PROJECT_READY')) projectReady=true
             if (line.includes('LAB_READY '+c.server+' '+c.item.toUpperCase())) example=true
-            if (line.includes('Done (') && line.includes('For help')) ok()
+            if (!done && line.includes('Done (') && line.includes('For help')) {
+              done=true
+              this.phase='started'
+              // Some Paper builds publish plugin readiness on the first scheduled tick.
+              grace=setTimeout(ok,3000)
+            }
+            if(done && (bootstrap || (observer && projectReady && (example || !c.shop)))) ok()
           })
         }
+        this.warmup?.()
       })
-      try { await ready } finally { clearTimeout(timer) }
-      this.phase='started'
-      await sleep(1100)
+      try { await ready } finally { clearTimeout(timer);clearTimeout(grace) }
       requireThat(loaded && listener && this.proc===proc,'BUILD_OR_LISTENER_MISMATCH')
       requireThat(bootstrap || (observer && projectReady && (example || !c.shop)), 'PLUGIN_NOT_ENABLED','Inspect mc_logs for plugin errors.')
       this.phase='ready'

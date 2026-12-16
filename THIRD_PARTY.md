@@ -27,6 +27,8 @@ For profile `263`, Tickbridge uses five compatible forks selected with reference
 
 Other direct dependencies include [mineflayer-pathfinder](https://github.com/PrismarineJS/mineflayer-pathfinder), [vec3](https://github.com/PrismarineJS/node-vec3), [Zod](https://github.com/colinhacks/zod), and the [MCP TypeScript SDK](https://github.com/modelcontextprotocol/typescript-sdk). Tickbridge follows the MCP specifications for [tools](https://modelcontextprotocol.io/specification/2025-11-25/server/tools) and [stdio](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports).
 
+The compact catalog uses [zod-to-json-schema](https://github.com/StefanTerdell/zod-to-json-schema) to generate operation schemas from the same validators used by the server. The [source review](docs/research.md) identifies the design references, pinned revisions, and integration choices behind the test runner and observation code.
+
 ## Licenses
 
 See the upstream repositories and installed packages for their licenses and notices. This private repository contains Tickbridge’s source code and dependency references. The project has yet to select a license for public distribution.
