@@ -1,4 +1,5 @@
-import { createHash, randomUUID } from 'node:crypto'
+import { createHash, randomUUID, randomBytes } from 'node:crypto'
+import { studioBlocks } from './materials.mjs'
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, unlinkSync, writeFileSync } from 'node:fs'
 import { join, delimiter, relative } from 'node:path'
 import { spawn, execFileSync } from 'node:child_process'
@@ -59,7 +60,8 @@ export class Paper {
   status() {
     return {
       phase:this.phase, runId:this.runId, boot:this.boots, log:this.log.mark(),
-      prepared:this.jars.every(([name])=>existsSync(this.file(name))) && existsSync(this.file('bin/Observer.jar')),
+      prepared:this.jars.every(([name])=>existsSync(this.file(name))) && existsSync(this.file('bin/Observer.jar')) &&
+        (!this.cfg.studio||existsSync(this.file('bin/Studio.jar'))),
       artifacts:this.artifacts, readyMs:this.readyMs, compilation:this.compilation
     }
   }
@@ -89,7 +91,7 @@ export class Paper {
     for (const [name,url,expected] of this.jars) {
       if (existsSync(this.file(name))) continue
       const response = await fetch(url, {
-        headers:{'User-Agent':'Tickbridge/1.1 (local Paper development)'}, signal:AbortSignal.timeout(180000)
+        headers:{'User-Agent':'Tickbridge/1.2 (local Paper development)'}, signal:AbortSignal.timeout(180000)
       })
       requireThat(response.ok,'DOWNLOAD_FAILED',name+' HTTP '+response.status)
       const bytes = Buffer.from(await response.arrayBuffer())
@@ -116,7 +118,7 @@ export class Paper {
     this.compilation={}
     const bin = this.file('bin')
     mkdirSync(bin,{recursive:true})
-    for(const plugin of ['Observer','LabShop']){
+    for(const plugin of ['Observer','LabShop','Studio']){
       const folder = join(root,'plugins',plugin)
       const jar=join(bin,plugin+'.jar'), manifest=join(bin,plugin+'.build.json')
       const inputs=sha(JSON.stringify([environment,digest(join(folder,plugin+'.java')),digest(join(folder,'plugin.yml'))]))
@@ -147,7 +149,7 @@ export class Paper {
     mkdirSync(location('worlds'),{recursive:true})
     this.artifacts = {}
     if (!bootstrap) {
-      const first = ['Observer',...(c.shop?['LabShop']:[])].map(name=>({
+      const first = ['Observer',...(c.shop?['LabShop']:[]),...(c.studio?['Studio']:[])].map(name=>({
         file:this.file('bin/'+name+'.jar'), name
       }))
       const extra = c.plugins.map((p,i)=>({...p,name:'project-'+i}))
@@ -163,6 +165,15 @@ export class Paper {
       }
       mkdirSync(join(plugins,'AgentObserver'),{recursive:true})
       const tracked=['AgentObserver',...(c.shop?['LabShop']:[]),...c.plugins.map(p=>p.name)]
+      if(c.studio){
+        tracked.push('TickbridgeStudio')
+        this.studioKey=randomBytes(32)
+        this.sequence=0
+        const dir=join(plugins,'TickbridgeStudio')
+        mkdirSync(dir,{recursive:true})
+        writeFileSync(join(dir,'config.yml'),'key: "'+this.studioKey.toString('hex')+'"\nplayers: '+
+          JSON.stringify(c.players)+'\nstatic-plot: '+Boolean(c.staticPlot)+'\nblocks: '+JSON.stringify(studioBlocks())+'\n')
+      }
       writeFileSync(join(plugins,'AgentObserver','config.yml'),'players: '+JSON.stringify(c.players)+'\nplugins: '+JSON.stringify(tracked)+'\n')
     }
     writeFileSync(this.file('whitelist.json'),JSON.stringify(c.players.map(offlinePlayer)))

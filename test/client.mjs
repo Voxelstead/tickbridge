@@ -13,7 +13,7 @@ export async function connect(...args){
   let seq=0
   async function call(tool,input={},error){
     const args={...input}
-    if(['session','lab','act','scenario','cancel','case'].includes(tool))args.requestId??='test-'+(++seq)
+    if(['session','lab','act','scenario','cancel','case','construct'].includes(tool))args.requestId??='test-'+(++seq)
     const result=await client.callTool({name:'mc_'+tool,arguments:args},undefined,{timeout:180000})
     const data=result.structuredContent
     if(!data || (error?(!result.isError||data.error!==error):(result.isError||!data.ok))){

@@ -2,11 +2,17 @@
 
 The biggest improvement came from grouping concurrent reads. On the local 26.3 server, four simultaneous inspections of one player completed in a median of **50.79 ms**. The same calls on the [1.0 baseline](https://github.com/Voxelstead/tickbridge/commit/98d0a6be723b9e806dea601868a3406ce0796b92) took **1,170.53 ms**. The result applies to that workload. A single authoritative read still waits for Paper to process a tick.
 
-## Live comparison
+## Modeling and discovery in 1.2
+
+The standard lab advertises 31 tools. The full catalog measured 56,099 UTF-8 bytes over stdio. Compact mode reduced it to 24,963 bytes. With both Studio and the bundled suite enabled, the 33-tool compact catalog measured 26,397 bytes. The exact validators still run on the server.
+
+The [Studio integration test](../test/studio.mjs) records the Paper time for preflight, placement and readback separately from MCP handler latency. The [material test](../test/palette.mjs) exercises each eligible default. The suite deliberately includes refusal paths and waits for chunks, so its aggregate percentiles mix distinct workloads. Server processing time excludes transport and subsequent Mineflayer synchronization.
+
+## Live comparison of 1.0 and 1.1
 
 The table shows median wall time in milliseconds over stdio on Windows, Node.js 24.24.0, JDK 25.0.1, and local offline Paper. Each column used a fresh flat world and the same client workload. The profiles ran separately. The [raw measurements](benchmarks.json) include every sample, p95, and mean response size.
 
-| Operation | Samples per profile and version | 26.3 before | 26.3 now | 26.1.2 before | 26.1.2 now |
+| Operation | Samples per profile and version | 26.3 on 1.0 | 26.3 on 1.1 | 26.1.2 on 1.0 | 26.1.2 on 1.1 |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | Four simultaneous `mc_inspect` calls | 5 | 1,170.53 | 50.79 | 1,164.71 | 50.53 |
 | One `mc_inspect` | 18 | 47.14 | 48.64 | 46.64 | 49.31 |

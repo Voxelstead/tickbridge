@@ -133,6 +133,7 @@ export class Player {
         if(c.observer){
           this.observer=new Observer(data=>b._client.write('custom_payload',{channel,data}))
           b._client.registerChannel(channel,null,true)
+          if(c.studio)b._client.registerChannel('tickbridge:studio',null,true)
         }
         return {...this.state(),busy:false,advertised:safeText(info.version.name)}
       } catch(e) {if(this.bot===b)this.leave();throw e}
@@ -166,7 +167,7 @@ export class Player {
     })
     on('spawn',()=>{this.connected=true;emit('spawn',{at:point(b.entity.position)})})
     on('death',()=>emit('death'))
-    on('respawn',()=>emit('respawn',{dimension:b.game.dimension}))
+    on('respawn',()=>{this.epoch=(this.epoch??0)+1;emit('respawn',{dimension:b.game.dimension})})
     on('playerJoined',player=>emit('join',{player:safeText(player.username,32)}))
     on('playerLeft',player=>emit('quit',{player:safeText(player.username,32)}))
     on('experience',()=>emit('experience',{level:b.experience?.level}))

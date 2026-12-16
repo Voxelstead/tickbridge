@@ -1,6 +1,6 @@
 # Source review and implementation decisions
 
-This review covered 24 source files in seven public repositories. The links below pin the revisions used during the review. Tickbridge calls Prismarine libraries directly through its existing version-specific drivers. Its Java observer, JavaScript scheduler, selectors, and test runner are project code. The other projects served as design references. They add no browser process, Gradle runtime, mocked server, or extra game client to a lab session.
+The initial test-runner review covered 24 source files in seven public repositories. The modeling section records additional references for block geometry, palettes and interchange. Tickbridge calls Prismarine libraries directly through its version-specific drivers. Its Java observer, JavaScript scheduler, selectors, and test runner are project code. No browser process, Gradle runtime, mocked server, or extra game client is needed in a lab session.
 
 ## Anvil
 
@@ -32,3 +32,10 @@ Only observations retry automatically. A repeated mutation requires the same req
 ## Validation
 
 The [offline tests](../test/advanced.test.mjs) cover cancellation, lost-event detection, strict matching, and batching. The [live feature tests](../test/features.mjs) exercise real Paper connections. The [performance report](performance.md) explains the measured trade-offs.
+
+## World modeling
+
+- [Prismarine World](https://github.com/PrismarineJS/prismarine-world/blob/master/src/worldsync.js) checks for loaded columns before reading state IDs. Tickbridge preserves a separate unknown value and reads local chunk coordinates in the inner survey loop. The [registry tests](../test/model.test.mjs) compare block defaults with [Prismarine Block](https://github.com/PrismarineJS/prismarine-block).
+- [HueBlocks](https://github.com/1280px/hueblocks) informed the gradient workflow. [model2mc](https://github.com/Stink-O/model2mc/blob/c96db77c3b8a0d78b2bd725dbea72480310e1a40/model2mc/palette.py) supplies measured top, side and bottom colors plus texture noise. The measured set is extended with version-specific architectural families. Tickbridge uses [OKLab](https://bottosson.github.io/posts/oklab/) for color distance.
+- [Prismarine Schematic](https://github.com/PrismarineJS/prismarine-schematic/blob/master/lib/spongeCommon.js) and [WorldEdit's Sponge v3 reader](https://github.com/EngineHub/WorldEdit/blob/master/worldedit-core/src/main/java/com/sk89q/worldedit/extent/clipboard/io/sponge/SpongeSchematicV3Reader.java) guided version checks, offsets and palette decoding. Tickbridge uses [Prismarine NBT](https://github.com/PrismarineJS/node-nbt) and its selected driver to encode geometry, including VarInts above 127. Integration checks use a local round trip. Third-party editors are outside that test.
+- Paper's [scheduler guidance](https://docs.papermc.io/paper/dev/scheduler/) and [BlockData contract](https://jd.papermc.io/paper/26.1.2/org/bukkit/block/data/BlockData.html) inform the main-thread edit and exact state readback. [Studio tests](../test/studio.mjs) check a detailed lodge, changed terrain and undo. [Material tests](../test/palette.mjs) exercise every eligible default on each profile.

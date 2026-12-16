@@ -4,7 +4,7 @@
 
 Tickbridge lets an AI agent play Minecraft and test Paper plugins. Mineflayer reports what the player sees, and a small Paper plugin reports what the server recorded. An agent can open a shop, click an item, compare the two inventories, and check whether the purchase survives a restart.
 
-The local lab exposes **24 MCP tools** and **26 player actions**. Load a suite to enable a 25th tool for named tests. The agent can inspect up to 32 blocks in one Paper tick, find items by their visible labels, preview routes and builds, move items through a chest, or coordinate several players in one scenario.
+The local lab exposes **31 MCP tools** and **26 player actions**. A suite adds `mc_case` and an optional local Studio adds `mc_construct`. The agent can inspect up to 32 nearby blocks in one Paper tick, capture a volume of 65,536 client cells, design a building, inspect it from street level and verify the completed work.
 
 | Profile | Paper | Mineflayer | Protocol | Local port |
 | --- | --- | --- | --- | --- |
@@ -39,7 +39,25 @@ node test/features.mjs 263
 
 For the second profile, repeat those four commands with `261`. If you edit the bundled Java plugins, stop Paper and run `node cli.mjs build --profile 263` for the default profile. The build reuses verified JARs when the source, manifest, compiler version, Paper profile, and library hashes match. The lab binds to `127.0.0.1`. Keep the port private and use isolated test data.
 
-**Upgrading from 1.0** — Run `node cli.mjs build --profile 263` and repeat with `261` for each prepared profile. The new Observer supports batch reads and event markers. If you installed it on another server, replace its JAR there as well and restart that server.
+**Upgrading from 1.0 or 1.1** — Refresh the locked Node installations and run `node cli.mjs build --profile 263` and its `261` equivalent for prepared labs. Keep Studio inside the local lab. An existing remote Observer only needs an update if it predates batch reads and event markers.
+
+## Design and verify a build
+
+![An isometric view of the completed lodge with copper roofs, a stone tower, timber walls and a small garden](docs/lodge.png)
+
+*Tickbridge rendered this view from the blocks Mineflayer read back on Paper 26.3.*
+
+The [modeling guide](docs/modeling.md) walks through a complete example. Use `mc_survey` to find level ground, `mc_palette` for colors and block states, then `mc_model` for a placement preview. Ask `mc_view` for a cutaway or eye-level PNG and use `mc_compare` to find missing or conflicting blocks. Copy a surveyed structure, rotate it and reuse it in a new design.
+
+The [example lodge](examples/lodge.json) uses 51 materials across 1,596 cells. Preview it offline, export a Sponge v3 schematic or launch the building lab with these commands.
+
+```sh
+node preview.mjs examples/lodge.json lodge.png 263
+node preview.mjs examples/lodge.json lodge.schem 263
+node server.mjs --profile 263 --studio --static-plot --compact
+```
+
+Studio places reviewed geometry in air in the managed lab, verifies each change on Paper and supports one undo per player. The optional static plot setting pauses random block ticks. Existing server connections keep their player-level permissions. Run `node test/studio.mjs 263` and `node test/palette.mjs 263` for live modeling and material checks. Repeat with `261` for the other profile.
 
 ## Run a test suite
 

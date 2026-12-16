@@ -15,6 +15,11 @@ One stdio process manages a version profile, its players, and optionally a local
 | [suite.mjs](../src/suite.mjs) | Preflight checks, case lifecycle, and JUnit reports |
 | [observer.mjs](../src/observer.mjs) | Read batching, cancellation, and Paper event cursors |
 | [planning.mjs](../src/planning.mjs) | Map slices, route previews, recipes, and construction plans |
+| [terrain.mjs](../src/terrain.mjs) | Loaded volumes, site selection, saved references, cross sections and block-state comparisons |
+| [model.mjs](../src/model.mjs) and [materials.mjs](../src/materials.mjs) | Procedural shapes, repeatable palettes, transforms and building details |
+| [render.mjs](../src/render.mjs) and [camera.mjs](../src/camera.mjs) | Orthographic and perspective previews with depth testing |
+| [schematic.mjs](../src/schematic.mjs) | Sponge v3 imports and exports |
+| [studio.mjs](../src/studio.mjs) and [Studio](../plugins/Studio/Studio.java) | Opt-in signed lab edits, preflight checks, verification and undo |
 | [menu.mjs](../src/menu.mjs) | Visible item labels, menu history, and strict selectors |
 | [AgentObserver](../plugins/Observer/Observer.java) | Observations collected on Paper’s main thread and returned over `agentlab:inspect` |
 | [LabShop](../plugins/LabShop/LabShop.java) | Sample shop with menu-based purchases, inventory changes, and persistent balances |
@@ -26,7 +31,7 @@ Call `tools/list` for the input schemas. With `--compact`, use `mc_describe` for
 | Tool | What it does |
 | --- | --- |
 | `mc_status` | Lists the profile, permissions, commands, players, lab status, and remaining request capacity. |
-| `mc_describe` | Lists operations for `kind` equal to `action`, `expect`, or `scenario`. Supply `op` to get one detailed input schema. |
+| `mc_describe` | Lists operations for `kind` equal to `action`, `expect`, `model` or `scenario`. Supply `op` to get one detailed input schema. |
 | `mc_metrics` | Reports per-tool latency, output sizes, cache hits, failures, and Observer packets. |
 | `mc_case` | Runs one [operator-defined test](suites.md) by `id` when `--suite` is configured. Check `mc_status.cases` for the start mode first. |
 | `mc_diagnose` | Groups recent errors by message in the current lab boot. Returns causes, stack frames, and the staged plugin hashes. |
@@ -40,6 +45,14 @@ Call `tools/list` for the input schemas. With `--compact`, use `mc_describe` for
 | `mc_inspect` | Asks Paper for player state, plugin versions, ticks per second (TPS), milliseconds per tick (MSPT), recent events, and optionally a nearby block. |
 | `mc_scan` | Scans loaded chunks. Choose `surroundings`, `entities`, `block` with `at`, or `blocks` with `match`. |
 | `mc_map` | Reads a horizontal block layer of radius 1–20 as rows with a legend. `origin` is the northwest corner. `?` marks unloaded cells. |
+| `mc_survey` | Saves a [3D region](modeling.md) and returns heights, surfaces, footing, hazards, biomes and a suggested site. |
+| `mc_section` | Decodes a saved horizontal layer or vertical section with exact states. |
+| `mc_palette` | Filters version-specific blocks and generates gradient brushes by shape, texture variation and color. |
+| `mc_model` | Compiles a procedural model, an operator-selected design or a copy of a saved region. Reports placement conflicts and materials. |
+| `mc_view` | Renders a PNG in perspective, from above or from a corner. An optional ceiling reveals interiors. |
+| `mc_schematic` | Returns an embedded Sponge v3 file with geometry and an anchor offset. |
+| `mc_compare` | Compares a saved reference to live Mineflayer states and pages through mismatches. |
+| `mc_construct` | Applies or undoes a reviewed model in a local lab launched with `--studio`. |
 | `mc_path` | Previews a path to `at` without moving. A partial or timed-out search does not establish reachability. |
 | `mc_recipes` | Ranks recipes by missing ingredients for a requested `item` and `times`. Reports nearby table coordinates if needed. |
 | `mc_blueprint` | Plans nearby placements, checks supplies and supports, and lists conflicts without changing the world. |

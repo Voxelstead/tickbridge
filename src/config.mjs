@@ -32,13 +32,20 @@ const extras = z.object({
   shop: z.boolean().default(true)
 }).strict()
 export function parseArgs(args) {
+  const studio=args.includes('--studio')
+  const staticPlot=args.includes('--static-plot')
+  args=args.filter(s=>s!=='--studio'&&s!=='--static-plot')
   const values = {}
   for (let i=0; i<args.length; i+=2) {
     const key = args[i]
     requireThat(['--profile','--target','--project'].includes(key) && args[i+1] && !values[key], 'BAD_ARGUMENT', key)
     values[key] = args[i+1]
   }
-  return loadConfig(values['--profile'], values['--target'], values['--project'])
+  const cfg=loadConfig(values['--profile'], values['--target'], values['--project'])
+  requireThat(!studio||cfg.managed,'NOT_MANAGED','Studio requires a local lab.')
+  requireThat(!studio||!cfg.plugins.some(p=>p.name.toLowerCase()==='tickbridgestudio'),'DUPLICATE_PLUGIN')
+  requireThat(!staticPlot||studio,'STUDIO_REQUIRED')
+  return {...cfg,studio,staticPlot}
 }
 
 function configFile(file, schema) {

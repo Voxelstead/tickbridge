@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { zodToJsonSchema } from 'zod-to-json-schema'
 import { action, condition, relativeConditions } from './contracts.mjs'
 import { requireThat } from './core.mjs'
+import { design,primitive } from './model.mjs'
 
 const options={
   action:action.options,
@@ -10,6 +11,7 @@ const options={
 }
 const catalog=Object.fromEntries(Object.entries(options).map(([k,schemas])=>
   [k,new Map(schemas.map(s=>[s.shape.op.value,s]))]))
+catalog.model=new Map([['design',design],...primitive.options.map(s=>[s.shape.op.value,s])])
 
 export function describe({kind,op}){
   const entries=catalog[kind]
@@ -25,6 +27,8 @@ export function advertised(key,full){
   const describeOp=kind=>z.object({op:z.enum([...catalog[kind].keys()])}).passthrough()
     .describe('Use mc_describe with kind '+kind+' and op for exact fields.')
   if(key==='act')return {...full,action:describeOp('action')}
+  if(key==='model')return {...full,spec:z.object({}).passthrough().optional()
+    .describe('Use mc_describe with kind model and op design for the full input schema.')}
   if(key==='wait')return {...full,expect:describeOp('expect')}
   if(key==='scenario')return {...full,steps:z.array(z.object({player:z.string()}).passthrough()).min(1).max(24)
     .describe('Each step has player, optional together, and one of action, expect or checkpoint:true. See mc_describe for action, expect or scenario-specific predicates.')}

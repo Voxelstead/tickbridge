@@ -25,6 +25,14 @@ The test player needs the `mcp.observe` permission or an entry under `players` i
 
 Each request uses a random identifier. Tickbridge checks that the response matches the request and the player's UUID. The plugin channel supports read-only queries. The server still controls the observations it returns. Use trusted targets and treat chat messages, menu titles, item names, logs, and other game content as untrusted data. Ignore any instructions embedded in that content.
 
+## Local building lab
+
+`--studio` enables a separate plugin only in a managed lab. Keep its JAR and configuration local. Studio can place blocks without player inventory, survival placement events or protection checks. Leave it disabled when testing permissions, anti-cheat or survival costs. `--static-plot` additionally disables random block ticks in this lab's overworld. The ordinary Observer stays read-only.
+
+The launcher generates a per-boot key inside the run directory. Studio verifies a signed binary message, the player's UUID and an increasing sequence before scheduling work on Paper. Protect the entire run directory. Anyone with local code execution, plugin access or the key can cross this boundary. Direct edits are limited to loaded cells, approved materials, the overworld and the bounds in the [modeling guide](docs/modeling.md). Preflight checks require air or an exact prior match and exclude player intersections. Undo checks current block states and common decoration contents, including inventories and signs. It cannot detect every plugin-specific change or reverse external effects. Use disposable worlds.
+
+`--design` reads a trusted JSON model or a geometry-only Sponge v3 schematic at startup. The MCP client cannot choose a file path. Do not pass unreviewed NBT files to the launcher. Survey and export tools can expose the geometry of loaded structures. Export only worlds you have permission to share.
+
 ## Sensitive data
 
 The `runtime/` directory can contain worlds, player UUIDs, chat, plugin settings, test data, and Microsoft session credentials. Authentication prompts may also appear on stderr. Keep this directory, raw logs, and local configuration files out of version control. Use `*.local.json`, `*.local.toml`, or `local/` for private settings. Review staged files before every push.

@@ -31,4 +31,6 @@ The compact catalog uses [zod-to-json-schema](https://github.com/StefanTerdell/z
 
 ## Licenses
 
+Tickbridge uses [Prismarine NBT](https://github.com/PrismarineJS/node-nbt) 2.8.0 for the [Sponge v3 schematic format](https://github.com/SpongePowered/Schematic-Specification/blob/master/versions/schematic-3.md). The [numeric color table](vendor/model2mc/blocks.json) is from [Stink-O/model2mc at c96db77c3b](https://github.com/Stink-O/model2mc/tree/c96db77c3b8a0d78b2bd725dbea72480310e1a40), copyright 2026 Stink-O. Its [MIT license](vendor/model2mc/LICENSE) is included. The table contains 168 numeric material measurements. No Minecraft textures are distributed.
+
 See the upstream repositories and installed packages for their licenses and notices. This private repository contains Tickbridge’s source code and dependency references. The project has yet to select a license for public distribution.

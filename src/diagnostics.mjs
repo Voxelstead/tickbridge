@@ -34,6 +34,7 @@ export function diagnose(paper,{contains,limit}){
   const incidents=Array.from(errors.values()).filter(e=>!contains||JSON.stringify(e).toLowerCase().includes(contains.toLowerCase()))
   const plugins=[{name:'AgentObserver',hash:paper.artifacts?.Observer}]
   if(paper.cfg.shop)plugins.push({name:'LabShop',hash:paper.artifacts?.LabShop})
+  if(paper.cfg.studio)plugins.push({name:'TickbridgeStudio',hash:paper.artifacts?.Studio})
   for(const [i,p] of paper.cfg.plugins.entries()){
     const hash=paper.artifacts?.['project-'+i]
     plugins.push({name:p.name,hash,expected:p.sha256,verified:hash===p.sha256})
