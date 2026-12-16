@@ -123,6 +123,7 @@ Run `node server.mjs --profile 263 --target examples/target.json` to connect to 
 ## Further reading
 
 - [Tools, events, and limits](docs/agent.md)
+- [Feature proposal for agent screenshots](docs/screenshot-plan.md)
 - [Reusable scenarios and test reports](docs/suites.md)
 - [Benchmarks and measurement method](docs/performance.md)
 - [Source review and implementation decisions](docs/research.md)
