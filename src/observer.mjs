@@ -114,6 +114,7 @@ export function paperEvents(snapshot,mark){
   requireThat(next,'OBSERVER_UPGRADE_REQUIRED')
   requireThat(mark.session===next.session && mark.generation===next.generation &&
     mark.after<=next.after,'STALE_CURSOR','Read a new Paper marker after a restart or reconnect.')
-  requireThat(mark.after>=snapshot.droppedThrough,'TRACE_GAP','The Paper event ring wrapped.')
+  requireThat(mark.after>=snapshot.droppedThrough,'TRACE_GAP','The Paper event ring wrapped. Resume from the supplied snapshot.',
+    {historyComplete:false,resynchronized:{...snapshot,events:[]}})
   return snapshot.events.filter(e=>e.seq>mark.after)
 }

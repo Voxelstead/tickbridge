@@ -1,3 +1,4 @@
+import { register264 } from '../drivers/264/index.mjs'
 import { createRequire } from 'node:module'
 import { existsSync,readFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
@@ -9,11 +10,11 @@ export const root = dirname(dirname(fileURLToPath(import.meta.url)))
 export const profiles = JSON.parse(readFileSync(join(root, 'profiles.json'), 'utf8'))
 export const permissions = ['move', 'chat', 'inventory', 'interact', 'build', 'craft']
 const name = z.string().regex(/^[A-Za-z0-9_]{3,16}$/)
-const users = z.array(name).min(1).max(4).refine(a => new Set(a.map(n => n.toLowerCase())).size === a.length)
+const users = z.array(name).min(1).max(8).refine(a => new Set(a.map(n => n.toLowerCase())).size === a.length)
 const command = z.string().regex(/^\/[a-zA-Z0-9_.:-]+(?: [a-zA-Z0-9_.:-]+)*$/).max(128)
 const commands = z.array(command).max(64).default([])
 const permissionList = z.array(z.enum(permissions)).default([])
-export const connection = z.object({
+const baseConnection = z.object({
   host: z.string().max(253).regex(/^[A-Za-z0-9._:-]+$/),
   port: z.number().int().min(1).max(65535).default(25565),
   auth: z.enum(['offline','microsoft']),
@@ -21,8 +22,35 @@ export const connection = z.object({
   allow: permissionList,
   commands,
   observer: z.boolean().default(false)
-}).strict().refine(c => c.auth === 'microsoft' || ['127.0.0.1','::1'].includes(c.host),
-  'Offline sessions require a literal loopback address.')
+}).strict()
+const local = c => c.auth === 'microsoft' || ['127.0.0.1','::1'].includes(c.host)
+export const connection = baseConnection.refine(local,'Offline sessions require a literal loopback address.')
+export const protocols = Object.freeze({
+  '1.8.8':47,'1.8.9':47,'1.12.2':340,'1.16.5':754,'1.18.2':758,'1.19.4':762,
+  '1.20.1':763,'1.20.4':765,'1.20.6':766,'1.21.8':772,'1.21.11':774,
+  '26.1.2':775,'26.2':776,'26.3':777,'26.4':778
+})
+const attach = baseConnection.extend({
+  version:z.enum(Object.keys(protocols)),
+  driver:z.enum(['261','263','264']).optional(),
+  route:z.enum(['direct','via']).default('direct'),
+  backend:z.enum(Object.keys(protocols)).optional(),
+  marker:z.string().regex(/^[A-Za-z0-9_-]{1,64}$/).optional(),
+  observer:z.literal(false).default(false)
+}).refine(local,'Offline sessions require a literal loopback address.')
+
+export function attachConfig(input){
+  const {version,driver:choice,...options}=attach.parse(input)
+  requireThat(options.route==='via'?!!options.backend&&options.backend!==version:!options.backend,'INVALID_ROUTE')
+  const client=({'1.8.9':'1.8.8','26.1.2':'26.1'})[version]??version
+  const id=version==='26.4'?'264':protocols[version]>775?'263':'261'
+  requireThat(!choice||choice===id,'DRIVER_MISMATCH','Use the tested driver for this protocol.')
+  if(id==='264')requireThat(version==='26.4'&&options.auth==='offline'&&options.allow.every(a=>a==='move')&&
+    !options.commands.length,'DRIVER_MISMATCH','Protocol 778 supports local movement and observation only.')
+  const cfg={...options,id,server:version,client,protocol:protocols[version],managed:false,attach:true,shop:false}
+  driver(cfg)
+  return cfg
+}
 const extras = z.object({
   plugins: z.array(z.object({
     name: z.string().regex(/^[A-Za-z0-9_.-]{1,64}$/),
@@ -38,10 +66,12 @@ export function parseArgs(args) {
   const values = {}
   for (let i=0; i<args.length; i+=2) {
     const key = args[i]
-    requireThat(['--profile','--target','--project'].includes(key) && args[i+1] && !values[key], 'BAD_ARGUMENT', key)
+    requireThat(['--profile','--target','--project','--attach'].includes(key) && args[i+1] && !values[key], 'BAD_ARGUMENT', key)
     values[key] = args[i+1]
   }
-  const cfg=loadConfig(values['--profile'], values['--target'], values['--project'])
+  const file=values['--attach']
+  requireThat(!file||Object.keys(values).length===1,'CONFLICTING_MODES')
+  const cfg=file?attachConfig(configFile(file,attach)):loadConfig(values['--profile'], values['--target'], values['--project'])
   requireThat(!studio||cfg.managed,'NOT_MANAGED','Studio requires a local lab.')
   requireThat(!studio||!cfg.plugins.some(p=>p.name.toLowerCase()==='tickbridgestudio'),'DUPLICATE_PLUGIN')
   requireThat(!staticPlot||studio,'STUDIO_REQUIRED')
@@ -77,13 +107,18 @@ export function loadConfig(id = '263', targetPath, projectPath) {
 }
 
 export function driver(conf) {
+  requireThat(['261','263','264'].includes(conf.id),'BAD_DRIVER')
   const dir = conf.id === '261' ? join(root,'drivers/261') : root
   requireThat(existsSync(join(dir,'node_modules/mineflayer/package.json')),'MISSING_DRIVER','Run npm ci in the driver directory.')
   const load = createRequire(join(dir,'package.json'))
+  if(conf.id==='264')register264(load)
   const mineflayer = load('mineflayer')
   const protocol = load('minecraft-protocol')
   const data = load('minecraft-data')(conf.client)
-  requireThat(data && data.version.version === conf.protocol && mineflayer.testedVersions.includes(conf.client)
-    && protocol.supportedVersions.includes(conf.client), 'DRIVER_MISMATCH', 'Install the matching lockfile.')
+  const candidate=conf.id==='264'&&conf.client==='26.4'&&conf.protocol===778||
+    conf.id==='263'&&conf.client==='26.2'&&conf.protocol===776
+  requireThat(data?.version.version === conf.protocol && data.version.minecraftVersion===conf.client &&
+    (candidate || mineflayer.testedVersions.includes(conf.client) && protocol.supportedVersions.includes(conf.client)),
+    'DRIVER_MISMATCH', 'Install the matching lockfile or choose a compatible protocol.')
   return {mineflayer,protocol,data,Vec3:load('vec3').Vec3,...load('mineflayer-pathfinder')}
 }

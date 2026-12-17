@@ -40,3 +40,11 @@ The `runtime/` directory can contain worlds, player UUIDs, chat, plugin settings
 The Observer reads at most 32 nearby loaded cells per batch and stores up to 32 recent events for each permitted player. It records the command verb without its arguments. Action traces redact chat and command text. Menu history, test reports, event messages, and diagnostic stack traces can still contain private game data. Review and sanitize them before sharing.
 
 Report security issues privately to the operator. Include the affected versions, a minimal reproduction with test data, and sanitized observations.
+
+## Private verification
+
+- `--attach` fixes the address, driver, players and allowed actions at startup. It cannot enable server lifecycle, Studio, LabShop, Observer access or a pack compiler. Offline targets are limited to literal loopback addresses. The legacy server tests and Velocity's test-only forwarding mode require isolated lab machines. Never expose them to the Internet.
+- The lab runner requires an existing operator-approved EULA file for fresh Minecraft fixtures. It copies that file into disposable server directories. It never submits acceptance, uploads reports or publishes artifacts.
+- The live workflow is manual. Use a private, trusted runner with an isolated account and a graphical session. Do not execute pull request revisions or supply production credentials. Review dependencies and local plugins before running the suite. A build tool, Java mod, client or optional model validator executes code with the runner's permissions.
+- `--blockbench` selects a single file at startup. The headless integration receives a scratch copy. The agent can choose the target version. Local ZIPs and screenshots remain under `runtime/`. The client fixture uses a separate game directory, a disposable offline name on loopback and an inert access token. It only uses the installation as a source of hash-checked game binaries, libraries and assets.
+- Keep the entire runtime directory private. It can contain server logs, chat, user data, file paths, screenshots, Studio signing keys, worlds and cached identities. A live result is scoped to the build, route, driver, permissions, world and observations recorded for that test.

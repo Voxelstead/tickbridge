@@ -1,6 +1,6 @@
 # Tickbridge | Screenshots for the agent
 
-**Status** — Proposed feature. No change to Tickbridge 1.2.0.
+**Status** — The general agent camera remains a proposal. Tickbridge 2.0 adds a [dedicated real-client capture fixture](verification.md#resource-packs-and-client-evidence) for resource pack verification. `mc_view` continues to provide model and survey previews.
 
 ## What the agent sees
 

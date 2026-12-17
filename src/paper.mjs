@@ -37,7 +37,7 @@ export function settings(c) {
     'enable-rcon=false','enable-query=false','management-server-enabled=false',
     'difficulty=peaceful','view-distance=4','simulation-distance=3','spawn-protection=0',
     'level-seed=75331','level-name=world','level-type=minecraft:flat','generate-structures=false',
-    'generator-settings='+JSON.stringify(flat),'max-players=4','allow-flight=true'
+    'generator-settings='+JSON.stringify(flat),'max-players='+Math.max(4,c.players?.length??0),'allow-flight=true'
   ].join('\n')+'\n'
 }
 
@@ -91,7 +91,7 @@ export class Paper {
     for (const [name,url,expected] of this.jars) {
       if (existsSync(this.file(name))) continue
       const response = await fetch(url, {
-        headers:{'User-Agent':'Tickbridge/1.2 (local Paper development)'}, signal:AbortSignal.timeout(180000)
+        headers:{'User-Agent':'Tickbridge/2.0 (local Paper development)'}, signal:AbortSignal.timeout(180000)
       })
       requireThat(response.ok,'DOWNLOAD_FAILED',name+' HTTP '+response.status)
       const bytes = Buffer.from(await response.arrayBuffer())

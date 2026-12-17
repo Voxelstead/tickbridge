@@ -1,0 +1,1684 @@
+{
+  "runner": "local",
+  "started": "2026-12-17T09:32:44.149Z",
+  "finished": "2026-12-17T09:47:23.466Z",
+  "node": "v24.24.0",
+  "platform": "win32",
+  "arch": "x64",
+  "source": "fb4162fa765cd7bac7dc47eb3a413c68ab75fe84ddab50323e7cddc299f261a9",
+  "locks": {
+    "package-lock.json": "f87924c0cee0702bceba0ee03799ef97b60f67a12365b7cf8356497ce995ac9d",
+    "drivers/261/package-lock.json": "0649b68fb781824eac22340296bf9fa13c95a8004861e31d5ae98dd82b143438",
+    "drivers/blockbench/package-lock.json": "1db05419e6f80c8c6b38de0ae7fd227622640d6fdb08534fc1f6f926d5aae298"
+  },
+  "fixtures": "14305e5ead4f93dbb8c3ae7a54fc8ab61d4cceeeccdc7a80d75292dcaeae055b",
+  "profiles": "c27589f8b21bfbed38dd3e3b71161790d675f041509ba6abffa33a1a7b8a50af",
+  "checkCounts": {
+    "pass": 235,
+    "skipped": 6
+  },
+  "originalStatus": "fail",
+  "replays": [
+    {
+      "id": "versions",
+      "target": "vanilla-1.20.4",
+      "initialStatus": "fail",
+      "at": "stop",
+      "status": "pass",
+      "ms": 17208,
+      "replay": "node matrix.mjs --group versions --target vanilla-1.20.4",
+      "proof": "runtime/matrix/versions-i8pOJc/report.json",
+      "proofHash": "77b4e80142892da0f398eaeb7e1f04c1ea113b90d24c9cf639b335de0f6a87cc",
+      "result": "runtime/matrix/matrix-replay-skG11d/replay.json",
+      "sha256": "5554484de479aa7b250d2bade6cbf25248597b19528f4f94b1617afaf62af435"
+    }
+  ],
+  "result": "runtime/matrix/verify-TpM4Ut/results.json",
+  "sha256": "b397db07301be45a5348b097455b73051209c6a5463fbd0b506bb4cf1349b935",
+  "steps": [
+    {
+      "id": "unit",
+      "replay": "npm test",
+      "status": "pass",
+      "tests": 48,
+      "ms": 3732
+    },
+    {
+      "id": "attach",
+      "replay": "node matrix.mjs --group attach --jobs 2",
+      "status": "pass",
+      "sha256": "a897a87fb718837c58d8c1717181b029f84bbb1f4c17107683fe3b590337f2ad",
+      "ms": 48361,
+      "proof": "runtime/matrix/attach-6O2Z4y/report.json"
+    },
+    {
+      "id": "versions",
+      "replay": "node matrix.mjs --group versions --jobs 2",
+      "status": "fail",
+      "sha256": "a831537f2a7054056882819a1caf77c69ad5a1d2a3dc218806793e5f7ee5d880",
+      "ms": 143409,
+      "proof": "runtime/matrix/versions-sMT2yr/report.json",
+      "recheckedTarget": "vanilla-1.20.4",
+      "afterRecheck": "pass"
+    },
+    {
+      "id": "lifecycle",
+      "replay": "node matrix.mjs --group lifecycle --jobs 2",
+      "status": "pass",
+      "sha256": "86ecf3855499a488c6685565f0d3b2343224037785ccf4766b4639c36e2a5dd9",
+      "ms": 85495,
+      "proof": "runtime/matrix/lifecycle-Bo87Y3/report.json"
+    },
+    {
+      "id": "platforms",
+      "replay": "node matrix.mjs --group platforms --jobs 2",
+      "status": "pass",
+      "sha256": "854d169fb1b6a5f0b3506002a27c8116fbf9a22f5eec8f94080abbb1c4c67bf2",
+      "ms": 51652,
+      "proof": "runtime/matrix/platforms-qzsYml/report.json"
+    },
+    {
+      "id": "routing",
+      "replay": "node matrix.mjs --group routing --jobs 2",
+      "status": "pass",
+      "sha256": "5d27665a037e1f35162b1edf2955640d7b86bdf758fd7612daf14c3d478a017c",
+      "ms": 40401,
+      "proof": "runtime/matrix/routing-u3YMcZ/report.json"
+    },
+    {
+      "id": "via",
+      "replay": "node matrix.mjs --group via --jobs 2",
+      "status": "pass",
+      "sha256": "9a7663b1663691778b3a0ddbf2ef9e459a527a263ec3ba7244e45ddb4110ed1c",
+      "ms": 29022,
+      "proof": "runtime/matrix/via-M4unMo/report.json"
+    },
+    {
+      "id": "context",
+      "replay": "node tools/context-proof.mjs",
+      "status": "pass",
+      "sha256": "fd5ba3c4dbd40a00ebb16d615669ebcaaf04948d1cd43eaba7b0f73a87954109",
+      "ms": 19435,
+      "proof": "runtime/matrix/vanilla-1.21.11-al80yf/context-proof.json"
+    },
+    {
+      "id": "build-261",
+      "replay": "node fixtures/prepare.mjs 261",
+      "status": "pass",
+      "ms": 2076
+    },
+    {
+      "id": "build-263",
+      "replay": "node fixtures/prepare.mjs 263",
+      "status": "pass",
+      "ms": 2206
+    },
+    {
+      "id": "both",
+      "replay": "node suite.mjs examples/suite.json --profile both --parallel",
+      "status": "pass",
+      "sha256": "9d520f05f99ba6c8cc56594c0fe0a65853371be0926a8f88839a9c35feee615b",
+      "ms": 28398,
+      "proof": "runtime/suites/522dde6a-0e20-46b4-af30-75b930fc0753/results.json"
+    },
+    {
+      "id": "live-261",
+      "replay": "node test/live.mjs 261",
+      "status": "pass",
+      "sha256": "ddf1ba00e78bb1c234b2810c8474f477537f77cb47ac973860b2a291643f5fce",
+      "ms": 39516,
+      "proof": "runtime/matrix/verify-TpM4Ut/live-261.json"
+    },
+    {
+      "id": "live-263",
+      "replay": "node test/live.mjs 263",
+      "status": "pass",
+      "sha256": "ea110a60d4798854bd0ed391dc1e937b998871e6b5c777c15280d40d83fe2e8b",
+      "ms": 37155,
+      "proof": "runtime/matrix/verify-TpM4Ut/live-263.json"
+    },
+    {
+      "id": "project-261",
+      "replay": "node test/project.mjs 261",
+      "status": "pass",
+      "ms": 40939
+    },
+    {
+      "id": "project-263",
+      "replay": "node test/project.mjs 263",
+      "status": "pass",
+      "ms": 39229
+    },
+    {
+      "id": "features-261",
+      "replay": "node test/features.mjs 261",
+      "status": "pass",
+      "ms": 18664
+    },
+    {
+      "id": "features-263",
+      "replay": "node test/features.mjs 263",
+      "status": "pass",
+      "ms": 17569
+    },
+    {
+      "id": "studio-261",
+      "replay": "node test/studio.mjs 261",
+      "status": "pass",
+      "ms": 23568
+    },
+    {
+      "id": "studio-263",
+      "replay": "node test/studio.mjs 263",
+      "status": "pass",
+      "ms": 23736
+    },
+    {
+      "id": "palette-261",
+      "replay": "node test/palette.mjs 261",
+      "status": "pass",
+      "ms": 18347
+    },
+    {
+      "id": "palette-263",
+      "replay": "node test/palette.mjs 263",
+      "status": "pass",
+      "ms": 16611
+    },
+    {
+      "id": "shop-cli-261",
+      "replay": "node test/shop.mjs cli 261",
+      "status": "pass",
+      "sha256": "6199d301fcd15356f03b8ccb26534f88c22059ba35fa208cf98938ee0b0cd40d",
+      "ms": 24566,
+      "proof": "runtime/matrix/verify-TpM4Ut/shop-cli-261.json"
+    },
+    {
+      "id": "shop-cli-263",
+      "replay": "node test/shop.mjs cli 263",
+      "status": "pass",
+      "sha256": "d5ed6050917598b9af8204e81a3067c033ce15d5c9c32fa1da43a79de98e7651",
+      "ms": 23174,
+      "proof": "runtime/matrix/verify-TpM4Ut/shop-cli-263.json"
+    },
+    {
+      "id": "shop-mcp-261",
+      "replay": "node test/shop.mjs mcp 261",
+      "status": "pass",
+      "sha256": "cdf2b01a0207c5537ace431885fc992603c4f0fe0e9bff1417d07807a8616b76",
+      "ms": 23669,
+      "proof": "runtime/matrix/verify-TpM4Ut/shop-mcp-261.json"
+    },
+    {
+      "id": "shop-mcp-263",
+      "replay": "node test/shop.mjs mcp 263",
+      "status": "pass",
+      "sha256": "f9d2c79f0972c3c1aa1b285f1cd50b6a76e7a92f5549b7e6738f1ffc57bb5ebe",
+      "ms": 22427,
+      "proof": "runtime/matrix/verify-TpM4Ut/shop-mcp-263.json"
+    },
+    {
+      "id": "packs",
+      "replay": "node test/packs.mjs",
+      "status": "pass",
+      "sha256": "26bd28494b4ef714308f97738a6a4332db46d81320596cafd995c2bbdb498096",
+      "ms": 88960,
+      "proof": "runtime/matrix/verify-TpM4Ut/packs.json"
+    },
+    {
+      "id": "load",
+      "replay": "node test/load.mjs",
+      "status": "pass",
+      "sha256": "c67fa498475ca388587ffdaedd6f4a5c3aabbad28baac9c4aa98f945132391a4",
+      "ms": 148732,
+      "proof": "runtime/matrix/load-qkX2bg/measurements.json"
+    }
+  ],
+  "artifacts": {
+    "261": {
+      "version": "26.1.2",
+      "build": 74,
+      "sha256": "1d70b1dab9cf4a6de615209a536f3a45a2186240253c428213ce2188ab95e5f7",
+      "plugins": {
+        "Observer": "44a04efe35612038bec77ef4e0944bb156fbe042ced50e86344feafdc1212816",
+        "LabShop": "8ff639f9f1ac93e75e2b18c6fec78c27ceece993f8012513b4b180a9f90e1637",
+        "Studio": "be3618e57ebe9edd4b8f22c390cc6c89b4a3fd1c93cf795207633718e1fa4e01"
+      }
+    },
+    "263": {
+      "version": "26.3",
+      "build": 277,
+      "sha256": "7b1ede07ecd07adea3b6fa1f6438a4e05c9ad7884306f9f91529e702be66c425",
+      "plugins": {
+        "Observer": "44a04efe35612038bec77ef4e0944bb156fbe042ced50e86344feafdc1212816",
+        "LabShop": "8ff639f9f1ac93e75e2b18c6fec78c27ceece993f8012513b4b180a9f90e1637",
+        "Studio": "be3618e57ebe9edd4b8f22c390cc6c89b4a3fd1c93cf795207633718e1fa4e01"
+      }
+    }
+  },
+  "managed": [
+    {
+      "profile": "263",
+      "liveChecks": 19,
+      "cases": [
+        "shop-purchase",
+        "parallel-balances",
+        "warm-inventory",
+        "restart-persistence"
+      ]
+    },
+    {
+      "profile": "261",
+      "liveChecks": 19,
+      "cases": [
+        "shop-purchase",
+        "parallel-balances",
+        "warm-inventory",
+        "restart-persistence"
+      ]
+    }
+  ],
+  "recovery": [
+    "eight unloaded cells stay unknown and cannot be copied",
+    "resynchronized after a live journal overflow",
+    "respawn invalidated a pending read, cached response and region",
+    "dimension invalidated a pending read, cached response and region",
+    "reconnect rejected a cached response"
+  ],
+  "matrix": [
+    {
+      "group": "attach",
+      "target": "vanilla-1.21.11",
+      "version": "1.21.11",
+      "build": "1.21.11",
+      "route": "direct",
+      "driver": "261",
+      "client": "1.21.11",
+      "protocol": 774,
+      "java": "21.0.11",
+      "boots": 1,
+      "sha256": "f83b8e093865806f931c7e34aae41b177d4c076335263dd124c75d6d65dd1726",
+      "lock": "0649b68fb781824eac22340296bf9fa13c95a8004861e31d5ae98dd82b143438",
+      "sources": {
+        "login": "bot",
+        "spawn": "bot",
+        "position": "bot",
+        "inventory": "bot",
+        "movement": "bot",
+        "reconnect": "bot",
+        "start": "server",
+        "rights": "mcp"
+      },
+      "checks": {
+        "login": "pass",
+        "spawn": "pass",
+        "position": "pass",
+        "inventory": "pass",
+        "movement": "pass",
+        "reconnect": "pass",
+        "start": "pass",
+        "rights": "pass"
+      }
+    },
+    {
+      "group": "attach",
+      "target": "paper-1.21.11",
+      "version": "1.21.11",
+      "build": 133,
+      "route": "direct",
+      "driver": "261",
+      "client": "1.21.11",
+      "protocol": 774,
+      "java": "21.0.11",
+      "boots": 1,
+      "sha256": "2b1e11c038d4ea44d7932c3bbd00c41b120f7e5b7824dd008fdc4dd18e5e8db1",
+      "lock": "0649b68fb781824eac22340296bf9fa13c95a8004861e31d5ae98dd82b143438",
+      "sources": {
+        "login": "bot",
+        "spawn": "bot",
+        "position": "bot",
+        "inventory": "bot",
+        "movement": "bot",
+        "reconnect": "bot",
+        "start": "server",
+        "rights": "mcp"
+      },
+      "checks": {
+        "login": "pass",
+        "spawn": "pass",
+        "position": "pass",
+        "inventory": "pass",
+        "movement": "pass",
+        "reconnect": "pass",
+        "start": "pass",
+        "rights": "pass"
+      }
+    },
+    {
+      "group": "attach",
+      "target": "vanilla-26.1.2",
+      "version": "26.1.2",
+      "build": "26.1.2",
+      "route": "direct",
+      "driver": "261",
+      "client": "26.1.2",
+      "protocol": 775,
+      "java": "25.0.1",
+      "boots": 1,
+      "sha256": "cd47e7c38328f64768fd17af8fcd8b22496b40b63d4ffee81e71ae059fedcb42",
+      "lock": "0649b68fb781824eac22340296bf9fa13c95a8004861e31d5ae98dd82b143438",
+      "sources": {
+        "login": "bot",
+        "spawn": "bot",
+        "position": "bot",
+        "inventory": "bot",
+        "movement": "bot",
+        "reconnect": "bot",
+        "start": "server",
+        "rights": "mcp"
+      },
+      "checks": {
+        "login": "pass",
+        "spawn": "pass",
+        "position": "pass",
+        "inventory": "pass",
+        "movement": "pass",
+        "reconnect": "pass",
+        "start": "pass",
+        "rights": "pass"
+      }
+    },
+    {
+      "group": "attach",
+      "target": "paper-26.1.2",
+      "version": "26.1.2",
+      "build": 74,
+      "route": "direct",
+      "driver": "261",
+      "client": "26.1.2",
+      "protocol": 775,
+      "java": "25.0.1",
+      "boots": 1,
+      "sha256": "1d70b1dab9cf4a6de615209a536f3a45a2186240253c428213ce2188ab95e5f7",
+      "lock": "0649b68fb781824eac22340296bf9fa13c95a8004861e31d5ae98dd82b143438",
+      "sources": {
+        "login": "bot",
+        "spawn": "bot",
+        "position": "bot",
+        "inventory": "bot",
+        "movement": "bot",
+        "reconnect": "bot",
+        "start": "server",
+        "rights": "mcp"
+      },
+      "checks": {
+        "login": "pass",
+        "spawn": "pass",
+        "position": "pass",
+        "inventory": "pass",
+        "movement": "pass",
+        "reconnect": "pass",
+        "start": "pass",
+        "rights": "pass"
+      }
+    },
+    {
+      "group": "versions",
+      "target": "vanilla-1.8.8",
+      "version": "1.8.8",
+      "build": "1.8.8",
+      "route": "direct",
+      "driver": "261",
+      "client": "1.8.8",
+      "protocol": 47,
+      "java": "8.0_422",
+      "boots": 1,
+      "sha256": "39aef720dc5309476f56f2e96a516f3dd3041bbbf442cbfd47d63acbd06af31e",
+      "lock": "0649b68fb781824eac22340296bf9fa13c95a8004861e31d5ae98dd82b143438",
+      "sources": {
+        "login": "bot",
+        "spawn": "bot",
+        "position": "bot",
+        "inventory": "bot",
+        "movement": "bot",
+        "reconnect": "bot",
+        "start": "server",
+        "rights": "mcp"
+      },
+      "checks": {
+        "login": "pass",
+        "spawn": "pass",
+        "position": "pass",
+        "inventory": "pass",
+        "movement": "pass",
+        "reconnect": "pass",
+        "start": "pass",
+        "rights": "pass"
+      }
+    },
+    {
+      "group": "versions",
+      "target": "vanilla-1.8.9",
+      "version": "1.8.9",
+      "build": "1.8.9",
+      "route": "direct",
+      "driver": "261",
+      "client": "1.8.9",
+      "protocol": 47,
+      "java": "8.0_422",
+      "boots": 1,
+      "sha256": "c18e4245073aaff580eb7359902f0251436568b1647a9e443a924cdb73fa8312",
+      "lock": "0649b68fb781824eac22340296bf9fa13c95a8004861e31d5ae98dd82b143438",
+      "sources": {
+        "login": "bot",
+        "spawn": "bot",
+        "position": "bot",
+        "inventory": "bot",
+        "movement": "bot",
+        "reconnect": "bot",
+        "start": "server",
+        "rights": "mcp"
+      },
+      "checks": {
+        "login": "pass",
+        "spawn": "pass",
+        "position": "pass",
+        "inventory": "pass",
+        "movement": "pass",
+        "reconnect": "pass",
+        "start": "pass",
+        "rights": "pass"
+      }
+    },
+    {
+      "group": "versions",
+      "target": "vanilla-1.12.2",
+      "version": "1.12.2",
+      "build": "1.12.2",
+      "route": "direct",
+      "driver": "261",
+      "client": "1.12.2",
+      "protocol": 340,
+      "java": "8.0_422",
+      "boots": 1,
+      "sha256": "fe1f9274e6dad9191bf6e6e8e36ee6ebc737f373603df0946aafcded0d53167e",
+      "lock": "0649b68fb781824eac22340296bf9fa13c95a8004861e31d5ae98dd82b143438",
+      "sources": {
+        "login": "bot",
+        "spawn": "bot",
+        "position": "bot",
+        "inventory": "bot",
+        "movement": "bot",
+        "reconnect": "bot",
+        "start": "server",
+        "rights": "mcp"
+      },
+      "checks": {
+        "login": "pass",
+        "spawn": "pass",
+        "position": "pass",
+        "inventory": "pass",
+        "movement": "pass",
+        "reconnect": "pass",
+        "start": "pass",
+        "rights": "pass"
+      }
+    },
+    {
+      "group": "versions",
+      "target": "vanilla-1.16.5",
+      "version": "1.16.5",
+      "build": "1.16.5",
+      "route": "direct",
+      "driver": "261",
+      "client": "1.16.5",
+      "protocol": 754,
+      "java": "8.0_422",
+      "boots": 1,
+      "sha256": "58f329c7d2696526f948470aa6fd0b45545039b64cb75015e64c12194b373da6",
+      "lock": "0649b68fb781824eac22340296bf9fa13c95a8004861e31d5ae98dd82b143438",
+      "sources": {
+        "login": "bot",
+        "spawn": "bot",
+        "position": "bot",
+        "inventory": "bot",
+        "movement": "bot",
+        "reconnect": "bot",
+        "start": "server",
+        "rights": "mcp"
+      },
+      "checks": {
+        "login": "pass",
+        "spawn": "pass",
+        "position": "pass",
+        "inventory": "pass",
+        "movement": "pass",
+        "reconnect": "pass",
+        "start": "pass",
+        "rights": "pass"
+      }
+    },
+    {
+      "group": "versions",
+      "target": "vanilla-1.18.2",
+      "version": "1.18.2",
+      "build": "1.18.2",
+      "route": "direct",
+      "driver": "261",
+      "client": "1.18.2",
+      "protocol": 758,
+      "java": "17.0.21.1",
+      "boots": 1,
+      "sha256": "57be9d1e35aa91cfdfa246adb63a0ea11a946081e0464d08bc3d36651718a343",
+      "lock": "0649b68fb781824eac22340296bf9fa13c95a8004861e31d5ae98dd82b143438",
+      "sources": {
+        "login": "bot",
+        "spawn": "bot",
+        "position": "bot",
+        "inventory": "bot",
+        "movement": "bot",
+        "reconnect": "bot",
+        "start": "server",
+        "rights": "mcp"
+      },
+      "checks": {
+        "login": "pass",
+        "spawn": "pass",
+        "position": "pass",
+        "inventory": "pass",
+        "movement": "pass",
+        "reconnect": "pass",
+        "start": "pass",
+        "rights": "pass"
+      }
+    },
+    {
+      "group": "versions",
+      "target": "vanilla-1.19.4",
+      "version": "1.19.4",
+      "build": "1.19.4",
+      "route": "direct",
+      "driver": "261",
+      "client": "1.19.4",
+      "protocol": 762,
+      "java": "17.0.21.1",
+      "boots": 1,
+      "sha256": "a524a10da550741785c8c3a0fb39047f106b0c7c2cfa255e8278cb6f1abe3f53",
+      "lock": "0649b68fb781824eac22340296bf9fa13c95a8004861e31d5ae98dd82b143438",
+      "sources": {
+        "login": "bot",
+        "spawn": "bot",
+        "position": "bot",
+        "inventory": "bot",
+        "movement": "bot",
+        "reconnect": "bot",
+        "start": "server",
+        "rights": "mcp"
+      },
+      "checks": {
+        "login": "pass",
+        "spawn": "pass",
+        "position": "pass",
+        "inventory": "pass",
+        "movement": "pass",
+        "reconnect": "pass",
+        "start": "pass",
+        "rights": "pass"
+      }
+    },
+    {
+      "group": "versions",
+      "target": "vanilla-1.20.1",
+      "version": "1.20.1",
+      "build": "1.20.1",
+      "route": "direct",
+      "driver": "261",
+      "client": "1.20.1",
+      "protocol": 763,
+      "java": "17.0.21.1",
+      "boots": 1,
+      "sha256": "3af73a9dc5a102e38147946360dd27d4d70bae7055bf91cf2151cd5d121b79e0",
+      "lock": "0649b68fb781824eac22340296bf9fa13c95a8004861e31d5ae98dd82b143438",
+      "sources": {
+        "login": "bot",
+        "spawn": "bot",
+        "position": "bot",
+        "inventory": "bot",
+        "movement": "bot",
+        "reconnect": "bot",
+        "start": "server",
+        "rights": "mcp"
+      },
+      "checks": {
+        "login": "pass",
+        "spawn": "pass",
+        "position": "pass",
+        "inventory": "pass",
+        "movement": "pass",
+        "reconnect": "pass",
+        "start": "pass",
+        "rights": "pass"
+      }
+    },
+    {
+      "group": "versions",
+      "target": "vanilla-1.20.4",
+      "version": "1.20.4",
+      "build": "1.20.4",
+      "route": "direct",
+      "driver": "261",
+      "client": "1.20.4",
+      "protocol": 765,
+      "java": "17.0.21.1",
+      "boots": 1,
+      "sha256": "c03fa6f39daa69ddf413c965a3a83084db746a7a138ce535a693293b5472d363",
+      "lock": "0649b68fb781824eac22340296bf9fa13c95a8004861e31d5ae98dd82b143438",
+      "sources": {
+        "login": "bot",
+        "spawn": "bot",
+        "position": "bot",
+        "inventory": "bot",
+        "movement": "bot",
+        "reconnect": "bot",
+        "start": "server",
+        "rights": "mcp"
+      },
+      "checks": {
+        "login": "pass",
+        "spawn": "pass",
+        "position": "pass",
+        "inventory": "pass",
+        "movement": "pass",
+        "reconnect": "pass",
+        "start": "pass",
+        "rights": "pass"
+      }
+    },
+    {
+      "group": "versions",
+      "target": "vanilla-1.20.6",
+      "version": "1.20.6",
+      "build": "1.20.6",
+      "route": "direct",
+      "driver": "261",
+      "client": "1.20.6",
+      "protocol": 766,
+      "java": "21.0.11",
+      "boots": 1,
+      "sha256": "c6d01d018ca782e506f0ec60652d47fd565078be9122b625c1681bc86c29c7ec",
+      "lock": "0649b68fb781824eac22340296bf9fa13c95a8004861e31d5ae98dd82b143438",
+      "sources": {
+        "login": "bot",
+        "spawn": "bot",
+        "position": "bot",
+        "inventory": "bot",
+        "movement": "bot",
+        "reconnect": "bot",
+        "start": "server",
+        "rights": "mcp"
+      },
+      "checks": {
+        "login": "pass",
+        "spawn": "pass",
+        "position": "pass",
+        "inventory": "pass",
+        "movement": "pass",
+        "reconnect": "pass",
+        "start": "pass",
+        "rights": "pass"
+      }
+    },
+    {
+      "group": "versions",
+      "target": "vanilla-1.21.8",
+      "version": "1.21.8",
+      "build": "1.21.8",
+      "route": "direct",
+      "driver": "261",
+      "client": "1.21.8",
+      "protocol": 772,
+      "java": "21.0.11",
+      "boots": 1,
+      "sha256": "2349d9a8f0d4be2c40e7692890ef46a4b07015e7955b075460d02793be7fbbe7",
+      "lock": "0649b68fb781824eac22340296bf9fa13c95a8004861e31d5ae98dd82b143438",
+      "sources": {
+        "login": "bot",
+        "spawn": "bot",
+        "position": "bot",
+        "inventory": "bot",
+        "movement": "bot",
+        "reconnect": "bot",
+        "start": "server",
+        "rights": "mcp"
+      },
+      "checks": {
+        "login": "pass",
+        "spawn": "pass",
+        "position": "pass",
+        "inventory": "pass",
+        "movement": "pass",
+        "reconnect": "pass",
+        "start": "pass",
+        "rights": "pass"
+      }
+    },
+    {
+      "group": "versions",
+      "target": "vanilla-1.21.11",
+      "version": "1.21.11",
+      "build": "1.21.11",
+      "route": "direct",
+      "driver": "261",
+      "client": "1.21.11",
+      "protocol": 774,
+      "java": "21.0.11",
+      "boots": 1,
+      "sha256": "f83b8e093865806f931c7e34aae41b177d4c076335263dd124c75d6d65dd1726",
+      "lock": "0649b68fb781824eac22340296bf9fa13c95a8004861e31d5ae98dd82b143438",
+      "sources": {
+        "login": "bot",
+        "spawn": "bot",
+        "position": "bot",
+        "inventory": "bot",
+        "movement": "bot",
+        "reconnect": "bot",
+        "start": "server",
+        "rights": "mcp"
+      },
+      "checks": {
+        "login": "pass",
+        "spawn": "pass",
+        "position": "pass",
+        "inventory": "pass",
+        "movement": "pass",
+        "reconnect": "pass",
+        "start": "pass",
+        "rights": "pass"
+      }
+    },
+    {
+      "group": "versions",
+      "target": "vanilla-26.1.2",
+      "version": "26.1.2",
+      "build": "26.1.2",
+      "route": "direct",
+      "driver": "261",
+      "client": "26.1.2",
+      "protocol": 775,
+      "java": "25.0.1",
+      "boots": 1,
+      "sha256": "cd47e7c38328f64768fd17af8fcd8b22496b40b63d4ffee81e71ae059fedcb42",
+      "lock": "0649b68fb781824eac22340296bf9fa13c95a8004861e31d5ae98dd82b143438",
+      "sources": {
+        "login": "bot",
+        "spawn": "bot",
+        "position": "bot",
+        "inventory": "bot",
+        "movement": "bot",
+        "reconnect": "bot",
+        "start": "server",
+        "rights": "mcp"
+      },
+      "checks": {
+        "login": "pass",
+        "spawn": "pass",
+        "position": "pass",
+        "inventory": "pass",
+        "movement": "pass",
+        "reconnect": "pass",
+        "start": "pass",
+        "rights": "pass"
+      }
+    },
+    {
+      "group": "versions",
+      "target": "vanilla-26.2",
+      "version": "26.2",
+      "build": "26.2",
+      "route": "direct",
+      "driver": "263",
+      "client": "26.2",
+      "protocol": 776,
+      "java": "25.0.1",
+      "boots": 1,
+      "sha256": "cdacdfb25898de5e4b4b0e5ddcc2722f77067e46605709c2d886c000ebb63ec5",
+      "lock": "f87924c0cee0702bceba0ee03799ef97b60f67a12365b7cf8356497ce995ac9d",
+      "sources": {
+        "login": "bot",
+        "spawn": "bot",
+        "position": "bot",
+        "inventory": "bot",
+        "movement": "bot",
+        "reconnect": "bot",
+        "start": "server",
+        "rights": "mcp"
+      },
+      "checks": {
+        "login": "pass",
+        "spawn": "pass",
+        "position": "pass",
+        "inventory": "pass",
+        "movement": "pass",
+        "reconnect": "pass",
+        "start": "pass",
+        "rights": "pass"
+      }
+    },
+    {
+      "group": "versions",
+      "target": "vanilla-26.3",
+      "version": "26.3",
+      "build": "26.3",
+      "route": "direct",
+      "driver": "263",
+      "client": "26.3",
+      "protocol": 777,
+      "java": "25.0.1",
+      "boots": 1,
+      "sha256": "d052f14d7a173734fba553711e5b570162e2f2a313267ee31a21b975a679be64",
+      "lock": "f87924c0cee0702bceba0ee03799ef97b60f67a12365b7cf8356497ce995ac9d",
+      "sources": {
+        "login": "bot",
+        "spawn": "bot",
+        "position": "bot",
+        "inventory": "bot",
+        "movement": "bot",
+        "reconnect": "bot",
+        "start": "server",
+        "rights": "mcp"
+      },
+      "checks": {
+        "login": "pass",
+        "spawn": "pass",
+        "position": "pass",
+        "inventory": "pass",
+        "movement": "pass",
+        "reconnect": "pass",
+        "start": "pass",
+        "rights": "pass"
+      }
+    },
+    {
+      "group": "versions",
+      "target": "vanilla-26.4",
+      "version": "26.4",
+      "build": "26.4",
+      "route": "direct",
+      "driver": "264",
+      "client": "26.4",
+      "protocol": 778,
+      "java": "25.0.1",
+      "boots": 1,
+      "sha256": "1b7108022d738aa558ae4834cc361f9fc0082f63b9d4962f21b191866e62465d",
+      "lock": "f87924c0cee0702bceba0ee03799ef97b60f67a12365b7cf8356497ce995ac9d",
+      "sources": {
+        "login": "bot",
+        "spawn": "bot",
+        "position": "bot",
+        "inventory": "bot",
+        "movement": "bot",
+        "reconnect": "bot",
+        "start": "server",
+        "rights": "mcp"
+      },
+      "checks": {
+        "login": "pass",
+        "spawn": "pass",
+        "position": "pass",
+        "inventory": "pass",
+        "movement": "pass",
+        "reconnect": "pass",
+        "start": "pass",
+        "rights": "pass"
+      }
+    },
+    {
+      "group": "lifecycle",
+      "target": "vanilla-1.21.11",
+      "version": "1.21.11",
+      "build": "1.21.11",
+      "route": "direct",
+      "driver": "261",
+      "client": "1.21.11",
+      "protocol": 774,
+      "java": "21.0.11",
+      "boots": 2,
+      "sha256": "f83b8e093865806f931c7e34aae41b177d4c076335263dd124c75d6d65dd1726",
+      "lock": "0649b68fb781824eac22340296bf9fa13c95a8004861e31d5ae98dd82b143438",
+      "sources": {
+        "login": "bot",
+        "spawn": "bot",
+        "position": "bot",
+        "inventory": "bot",
+        "movement": "bot",
+        "reconnect": "bot",
+        "start": "server",
+        "rights": "mcp",
+        "restart": "server",
+        "persistence": "bot"
+      },
+      "checks": {
+        "login": "pass",
+        "spawn": "pass",
+        "position": "pass",
+        "inventory": "pass",
+        "movement": "pass",
+        "reconnect": "pass",
+        "start": "pass",
+        "rights": "pass",
+        "restart": "pass",
+        "persistence": "pass"
+      }
+    },
+    {
+      "group": "lifecycle",
+      "target": "paper-1.21.11",
+      "version": "1.21.11",
+      "build": 133,
+      "route": "direct",
+      "driver": "261",
+      "client": "1.21.11",
+      "protocol": 774,
+      "java": "21.0.11",
+      "boots": 2,
+      "sha256": "2b1e11c038d4ea44d7932c3bbd00c41b120f7e5b7824dd008fdc4dd18e5e8db1",
+      "lock": "0649b68fb781824eac22340296bf9fa13c95a8004861e31d5ae98dd82b143438",
+      "sources": {
+        "login": "bot",
+        "spawn": "bot",
+        "position": "bot",
+        "inventory": "bot",
+        "movement": "bot",
+        "reconnect": "bot",
+        "start": "server",
+        "rights": "mcp",
+        "restart": "server",
+        "persistence": "bot"
+      },
+      "checks": {
+        "login": "pass",
+        "spawn": "pass",
+        "position": "pass",
+        "inventory": "pass",
+        "movement": "pass",
+        "reconnect": "pass",
+        "start": "pass",
+        "rights": "pass",
+        "restart": "pass",
+        "persistence": "pass"
+      }
+    },
+    {
+      "group": "lifecycle",
+      "target": "purpur-1.21.11",
+      "version": "1.21.11",
+      "build": 2568,
+      "route": "direct",
+      "driver": "261",
+      "client": "1.21.11",
+      "protocol": 774,
+      "java": "21.0.11",
+      "boots": 2,
+      "sha256": "ee199511bf0a970ee8459fe3a351703fec37293f00bc2de1c5cb746c7e4acc34",
+      "lock": "0649b68fb781824eac22340296bf9fa13c95a8004861e31d5ae98dd82b143438",
+      "sources": {
+        "login": "bot",
+        "spawn": "bot",
+        "position": "bot",
+        "inventory": "bot",
+        "movement": "bot",
+        "reconnect": "bot",
+        "start": "server",
+        "rights": "mcp",
+        "restart": "server",
+        "persistence": "bot"
+      },
+      "checks": {
+        "login": "pass",
+        "spawn": "pass",
+        "position": "pass",
+        "inventory": "pass",
+        "movement": "pass",
+        "reconnect": "pass",
+        "start": "pass",
+        "rights": "pass",
+        "restart": "pass",
+        "persistence": "pass"
+      }
+    },
+    {
+      "group": "lifecycle",
+      "target": "spigot-1.21.11",
+      "version": "1.21.11",
+      "build": 4598,
+      "route": "direct",
+      "driver": "261",
+      "client": "1.21.11",
+      "protocol": 774,
+      "java": "21.0.11",
+      "boots": 2,
+      "sha256": "da8b3f6e150d2da80e8a25a230c0344494a36001aa6ed2e8e527dfae3c58db5f",
+      "lock": "0649b68fb781824eac22340296bf9fa13c95a8004861e31d5ae98dd82b143438",
+      "sources": {
+        "login": "bot",
+        "spawn": "bot",
+        "position": "bot",
+        "inventory": "bot",
+        "movement": "bot",
+        "reconnect": "bot",
+        "start": "server",
+        "rights": "mcp",
+        "restart": "server",
+        "persistence": "bot"
+      },
+      "checks": {
+        "login": "pass",
+        "spawn": "pass",
+        "position": "pass",
+        "inventory": "pass",
+        "movement": "pass",
+        "reconnect": "pass",
+        "start": "pass",
+        "rights": "pass",
+        "restart": "pass",
+        "persistence": "pass"
+      }
+    },
+    {
+      "group": "platforms",
+      "target": "minestom-1.21.11",
+      "version": "1.21.11",
+      "build": "2026.05.17-1.21.11",
+      "route": "direct",
+      "driver": "261",
+      "client": "1.21.11",
+      "protocol": 774,
+      "java": "25.0.1",
+      "boots": 1,
+      "sha256": "0068ba7222c49346d1b84d3d7a41f59f283f33194e2d7d6c2bca4885bba41024",
+      "probe": "980d15722ca6be3789063f1d2cb900b4eb2bffa30e2d9c57d80dc7f9caf9e246",
+      "libraries": "d64e01c35975b5080b8e71ed960808448c2e0d42dfac772c6e89fd18efd89fbe",
+      "lock": "0649b68fb781824eac22340296bf9fa13c95a8004861e31d5ae98dd82b143438",
+      "sources": {
+        "login": "bot",
+        "spawn": "bot",
+        "position": "bot",
+        "inventory": "bot",
+        "movement": "bot",
+        "reconnect": "bot",
+        "start": "server",
+        "rights": "mcp"
+      },
+      "checks": {
+        "login": "pass",
+        "spawn": "pass",
+        "position": "pass",
+        "inventory": "pass",
+        "movement": "pass",
+        "reconnect": "pass",
+        "start": "pass",
+        "rights": "pass"
+      }
+    },
+    {
+      "group": "platforms",
+      "target": "fabric-1.21.11",
+      "version": "1.21.11",
+      "build": "0.20.1+1.1.2",
+      "route": "direct",
+      "driver": "261",
+      "client": "1.21.11",
+      "protocol": 774,
+      "java": "21.0.11",
+      "boots": 1,
+      "sha256": "2b06e5e0719199ba100659a283626d9b055e5fded1cb87fa1cdf4df571c0754d",
+      "probe": "53c3853ef58b5691146f36775f0403fe83a0a1e6abfc8bb1077dd4d2619c7cf9",
+      "lock": "0649b68fb781824eac22340296bf9fa13c95a8004861e31d5ae98dd82b143438",
+      "sources": {
+        "login": "bot",
+        "spawn": "bot",
+        "position": "bot",
+        "inventory": "bot",
+        "movement": "bot",
+        "reconnect": "bot",
+        "start": "server",
+        "mod": "server",
+        "rights": "mcp"
+      },
+      "checks": {
+        "login": "pass",
+        "spawn": "pass",
+        "position": "pass",
+        "inventory": "pass",
+        "movement": "pass",
+        "reconnect": "pass",
+        "start": "pass",
+        "mod": "pass",
+        "rights": "pass"
+      }
+    },
+    {
+      "group": "platforms",
+      "target": "neoforge-1.21.11",
+      "version": "1.21.11",
+      "build": "21.11.48",
+      "route": "direct",
+      "driver": "261",
+      "client": "1.21.11",
+      "protocol": 774,
+      "java": "21.0.11",
+      "boots": 2,
+      "sha256": "1f14a4bac4aa885a497550fa5a8374451b7014cec27e1bb69ab16742fb689db0",
+      "probe": "37c0e69e5b1b2e789faff88c2d1db0effa54c25f4e89969f1d6c9d3fa114e48b",
+      "libraries": "0257625bf2856c9437df14ac6677a869ef538afb66203ae59a792acba0ed8a31",
+      "lock": "0649b68fb781824eac22340296bf9fa13c95a8004861e31d5ae98dd82b143438",
+      "sources": {
+        "login": "bot",
+        "spawn": "bot",
+        "position": "bot",
+        "inventory": "bot",
+        "movement": "bot",
+        "reconnect": "bot",
+        "start": "server",
+        "mod": "server",
+        "rights": "mcp",
+        "missingClientMod": "server"
+      },
+      "checks": {
+        "login": "pass",
+        "spawn": "pass",
+        "position": "pass",
+        "inventory": "pass",
+        "movement": "pass",
+        "reconnect": "pass",
+        "start": "pass",
+        "mod": "pass",
+        "rights": "pass",
+        "missingClientMod": "pass"
+      }
+    },
+    {
+      "group": "platforms",
+      "target": "pumpkin-26.4",
+      "version": "26.4",
+      "build": "0.3.0+26.4-26.70",
+      "route": "direct",
+      "driver": "264",
+      "client": "26.4",
+      "protocol": 778,
+      "boots": 1,
+      "sha256": "ad006e79c42ce080fab60cf88704b7a740981d85ad6c57e56ba91a7e26d022d2",
+      "lock": "f87924c0cee0702bceba0ee03799ef97b60f67a12365b7cf8356497ce995ac9d",
+      "sources": {
+        "start": "server",
+        "ping": "server"
+      },
+      "checks": {
+        "login": "skipped",
+        "spawn": "skipped",
+        "position": "skipped",
+        "inventory": "skipped",
+        "movement": "skipped",
+        "reconnect": "skipped",
+        "start": "pass",
+        "ping": "pass"
+      }
+    },
+    {
+      "group": "routing",
+      "target": "folia-1.21.11",
+      "version": "1.21.11",
+      "build": 14,
+      "route": "direct",
+      "driver": "261",
+      "client": "1.21.11",
+      "java": "21.0.11",
+      "boots": 2,
+      "sha256": "f52c408490a0225611e67907a3ca19f7e6da2c6bc899e715d5f46844e7103c39",
+      "probe": "41d27ab9e38448b2e15784929a58d226e7b0e90c3244bb575ddf9b2b4fdb9869",
+      "lock": "0649b68fb781824eac22340296bf9fa13c95a8004861e31d5ae98dd82b143438",
+      "sources": {
+        "start": "server",
+        "region0": "server",
+        "region8192": "server"
+      },
+      "checks": {
+        "start": "pass",
+        "region0": "pass",
+        "region8192": "pass"
+      }
+    },
+    {
+      "group": "routing",
+      "target": "velocity-1.21.11",
+      "version": "1.21.11",
+      "build": "4.4.1+1",
+      "route": "proxy",
+      "driver": "261",
+      "client": "1.21.11",
+      "java": "25.0.1",
+      "sha256": "b42e65870c967e066c4ec464fcebfa115658facb676e0cce6077116b094e0b78",
+      "backends": [
+        {
+          "server": "vanilla",
+          "version": "1.21.11",
+          "build": "1.21.11",
+          "sha256": "f83b8e093865806f931c7e34aae41b177d4c076335263dd124c75d6d65dd1726",
+          "java": "21.0.11",
+          "boots": 1
+        },
+        {
+          "server": "vanilla",
+          "version": "1.21.11",
+          "build": "1.21.11",
+          "sha256": "f83b8e093865806f931c7e34aae41b177d4c076335263dd124c75d6d65dd1726",
+          "java": "21.0.11",
+          "boots": 1
+        }
+      ],
+      "lock": "0649b68fb781824eac22340296bf9fa13c95a8004861e31d5ae98dd82b143438",
+      "sources": {
+        "start": "server",
+        "alpha": "server",
+        "transfer": "server"
+      },
+      "checks": {
+        "start": "pass",
+        "alpha": "pass",
+        "transfer": "pass"
+      }
+    },
+    {
+      "group": "via",
+      "target": "paper-1.21.11",
+      "version": "1.21.11",
+      "build": 133,
+      "route": "via",
+      "driver": "261",
+      "client": "26.1.2",
+      "protocol": 775,
+      "java": "21.0.11",
+      "boots": 1,
+      "sha256": "2b1e11c038d4ea44d7932c3bbd00c41b120f7e5b7824dd008fdc4dd18e5e8db1",
+      "translation": {
+        "build": "5.13.2",
+        "sha256": "89272f936bc2248a0329a35962f1d8ef56ce0fb4f1bab203ecb6145502f4dc00"
+      },
+      "lock": "0649b68fb781824eac22340296bf9fa13c95a8004861e31d5ae98dd82b143438",
+      "sources": {
+        "login": "bot",
+        "spawn": "bot",
+        "position": "bot",
+        "inventory": "bot",
+        "movement": "bot",
+        "reconnect": "bot",
+        "start": "server",
+        "rights": "mcp"
+      },
+      "checks": {
+        "login": "pass",
+        "spawn": "pass",
+        "position": "pass",
+        "inventory": "pass",
+        "movement": "pass",
+        "reconnect": "pass",
+        "start": "pass",
+        "rights": "pass"
+      }
+    }
+  ],
+  "purchases": [
+    {
+      "mode": "cli",
+      "profile": "261",
+      "lostReply": true,
+      "witnessBalance": 100,
+      "debits": 1,
+      "item": "oak_planks",
+      "units": 4,
+      "balance": 80,
+      "reconciledAfterRestart": true
+    },
+    {
+      "mode": "cli",
+      "profile": "263",
+      "lostReply": true,
+      "witnessBalance": 100,
+      "debits": 1,
+      "item": "poplar_planks",
+      "units": 4,
+      "balance": 80,
+      "reconciledAfterRestart": true
+    },
+    {
+      "mode": "mcp",
+      "profile": "261",
+      "lostReply": true,
+      "witnessBalance": 100,
+      "debits": 1,
+      "item": "oak_planks",
+      "units": 4,
+      "balance": 80,
+      "reconciledAfterRestart": true
+    },
+    {
+      "mode": "mcp",
+      "profile": "263",
+      "lostReply": true,
+      "witnessBalance": 100,
+      "debits": 1,
+      "item": "poplar_planks",
+      "units": 4,
+      "balance": 80,
+      "reconciledAfterRestart": true
+    }
+  ],
+  "packs": [
+    {
+      "version": "26.1.2",
+      "clientSha1": "4e618f09a0c649dde3fdf829df443ce0b8831e65",
+      "boots": 1,
+      "clientSessions": 1,
+      "sourceHash": "1ac567e83a6d6de447c345a771e5e8c3ec9f77b1e769d298e8e200cf0c2d4df2",
+      "format": [
+        84,
+        0
+      ],
+      "entries": 7,
+      "expected": {
+        "source": "client",
+        "at": 1797500636175,
+        "active": "a85dee87b5ea8aca927c69bfa9d2ab19da0322ca2f7196389fcd8913c014ac65",
+        "screenshotSha256": "e599611fa92d0e959dcc8004307450cefb5b0684360aa7534bc436856e4f6808",
+        "width": 1280,
+        "height": 720,
+        "left": {
+          "orange": 49791,
+          "cyan": 0
+        },
+        "right": {
+          "orange": 282,
+          "cyan": 73363
+        }
+      },
+      "swapped": {
+        "source": "client",
+        "at": 1797500642214,
+        "active": "2ca21af33c365a487c7395c790f501467727a9d4979a6c7f2b3660e11446d5c6",
+        "screenshotSha256": "8ee9901b92052d7cd44fe5f1252e4224bc7fb4b5e352db9385976945b2d2a903",
+        "width": 1280,
+        "height": 720,
+        "left": {
+          "orange": 446,
+          "cyan": 54626
+        },
+        "right": {
+          "orange": 59455,
+          "cyan": 0
+        }
+      },
+      "negativeControl": "rejected"
+    },
+    {
+      "version": "26.3",
+      "clientSha1": "e877b6a07acd633fb3bb475002175cec036e7b87",
+      "boots": 1,
+      "clientSessions": 2,
+      "recovery": {
+        "failed": "client-reload",
+        "exitCode": 3221225477
+      },
+      "sourceHash": "1ac567e83a6d6de447c345a771e5e8c3ec9f77b1e769d298e8e200cf0c2d4df2",
+      "format": [
+        97,
+        1
+      ],
+      "entries": 7,
+      "expected": {
+        "source": "client",
+        "at": 1797500673593,
+        "active": "226f72b1eee64a70134b3c9d2b107a078dabbb93238097f3f0e8877ab5bce6e5",
+        "screenshotSha256": "ac916eed6bdf1e04e077962d39c81068d7c399e8bef173f8a90320d4e531d2ac",
+        "width": 1280,
+        "height": 720,
+        "left": {
+          "orange": 50372,
+          "cyan": 0
+        },
+        "right": {
+          "orange": 282,
+          "cyan": 73363
+        }
+      },
+      "swapped": {
+        "source": "client",
+        "at": 1797500691640,
+        "active": "bfb2dc0991838da3f391e319e339a07cd623f1476cd9562139932d33a0cd2e96",
+        "screenshotSha256": "c698914fa921de2568874efd67f70c76f75d2bc7040dfb072dde6f32ddb494ab",
+        "width": 1280,
+        "height": 720,
+        "left": {
+          "orange": 313,
+          "cyan": 54626
+        },
+        "right": {
+          "orange": 59331,
+          "cyan": 0
+        }
+      },
+      "negativeControl": "rejected"
+    }
+  ],
+  "ci": {
+    "runner": "act",
+    "started": "2026-12-17T09:35:35.981Z",
+    "finished": "2026-12-17T09:54:37.064Z",
+    "source": "fb4162fa765cd7bac7dc47eb3a413c68ab75fe84ddab50323e7cddc299f261a9",
+    "result": "runtime/matrix/verify-3mJyVd/results.json",
+    "sha256": "3d4bf042310eff9f45487584014198cbad0a67c5c1a30b0f98e2fba18c0dc501",
+    "checkCounts": {
+      "pass": 235,
+      "skipped": 6
+    },
+    "originalStatus": "fail",
+    "replays": [
+      {
+        "id": "packs",
+        "initialStatus": "fail",
+        "at": "test/packs.mjs:69",
+        "initialMs": 57537,
+        "status": "pass",
+        "ms": 73245,
+        "replay": "node test/packs.mjs",
+        "proof": "runtime/matrix/pack-replay-dtzUia/packs.json",
+        "proofHash": "8805761da7c84a9de4a7a77e49f5b1d1b4c72644deb8103f3b588b592e90079d",
+        "result": "runtime/matrix/pack-replay-dtzUia/replay.json",
+        "sha256": "82dfd4c49d814f3f0e253ef9e0d7d53d57f4c284e12d8073baf4e5d21e0bfa52"
+      }
+    ],
+    "verifiedSame": [
+      "locks",
+      "artifacts",
+      "managed",
+      "recovery",
+      "matrix",
+      "purchases",
+      "activePackHashes"
+    ],
+    "packs": [
+      {
+        "version": "26.1.2",
+        "boots": 1,
+        "clientSessions": 1,
+        "screenshots": [
+          "9ee19efd48ebd0d28dfc01d45446f9a541883c5de9049de0c547ad76b7008fe1",
+          "c3e8839806bad07ebd3271e4127ffe0aefac3d9bd6f5d9ce04e7c3bb24296c0c"
+        ]
+      },
+      {
+        "version": "26.3",
+        "boots": 1,
+        "clientSessions": 1,
+        "screenshots": [
+          "730add2ebb951b6c723ffcc49a4376df9a62b241488fffd9ee427b14e23a3947",
+          "3007734cac97fce1423cbd587a2c1b6af369a468cd06e2a0f424627b8661bd78"
+        ]
+      }
+    ],
+    "steps": [
+      {
+        "id": "unit",
+        "status": "pass",
+        "ms": 4883
+      },
+      {
+        "id": "attach",
+        "status": "pass",
+        "ms": 47367,
+        "sha256": "8a454bd6265ffb2868f9a972dd748f3bfb6ba029fb99aa97688cbfd465d90d9c"
+      },
+      {
+        "id": "versions",
+        "status": "pass",
+        "ms": 143477,
+        "sha256": "39c7d332f6bfc3f57ccbebf32f8d63c2a6750adff4fc325478c8c8a216ecd633"
+      },
+      {
+        "id": "lifecycle",
+        "status": "pass",
+        "ms": 80036,
+        "sha256": "9c25bfb4feaf89e5f9b52a9c372be3ef94fc46d29adcc0ef5182e2fc57600875"
+      },
+      {
+        "id": "platforms",
+        "status": "pass",
+        "ms": 42927,
+        "sha256": "cab64e64ba4fe47ef2b30b707e70efc4bb073251bdaaf5e249d449340276bf42"
+      },
+      {
+        "id": "routing",
+        "status": "pass",
+        "ms": 45932,
+        "sha256": "37fa67f80c3e1900cd39fb38d6dec5b8e81fd91ad638327d60df351345d30f02"
+      },
+      {
+        "id": "via",
+        "status": "pass",
+        "ms": 26338,
+        "sha256": "7d95280bcdbe74f3b26c5ca00eec24e2fcd5e4783fb4077080688d985d8b2442"
+      },
+      {
+        "id": "context",
+        "status": "pass",
+        "ms": 21979,
+        "sha256": "6868e8f0e3a46a9f329ff8dd5aa0f236dc0910f37d4b64cb73a2144453b6e054"
+      },
+      {
+        "id": "build-261",
+        "status": "pass",
+        "ms": 21554
+      },
+      {
+        "id": "build-263",
+        "status": "pass",
+        "ms": 20657
+      },
+      {
+        "id": "both",
+        "status": "pass",
+        "ms": 25641,
+        "sha256": "3c83be6c61aaaa0662f94796ea803c1d2bfbd9389c2507af549e525b723e11a6"
+      },
+      {
+        "id": "live-261",
+        "status": "pass",
+        "ms": 29393,
+        "sha256": "a0da1d3499b9a6f38ef0169feb4460d43f7df54e8172d4e114dd63ffa0e33eb9"
+      },
+      {
+        "id": "live-263",
+        "status": "pass",
+        "ms": 28243,
+        "sha256": "97320574afb18622147641315478bf962418d8e91cd5711d87c7ff1f118d581d"
+      },
+      {
+        "id": "project-261",
+        "status": "pass",
+        "ms": 35390
+      },
+      {
+        "id": "project-263",
+        "status": "pass",
+        "ms": 35236
+      },
+      {
+        "id": "features-261",
+        "status": "pass",
+        "ms": 16641
+      },
+      {
+        "id": "features-263",
+        "status": "pass",
+        "ms": 14579
+      },
+      {
+        "id": "studio-261",
+        "status": "pass",
+        "ms": 18134
+      },
+      {
+        "id": "studio-263",
+        "status": "pass",
+        "ms": 16766
+      },
+      {
+        "id": "palette-261",
+        "status": "pass",
+        "ms": 16234
+      },
+      {
+        "id": "palette-263",
+        "status": "pass",
+        "ms": 15567
+      },
+      {
+        "id": "shop-cli-261",
+        "status": "pass",
+        "ms": 23244,
+        "sha256": "276d7d5857284251a20229a28e4b1e7dc639fb5498090994e3c85bf7403bef72"
+      },
+      {
+        "id": "shop-cli-263",
+        "status": "pass",
+        "ms": 22055,
+        "sha256": "3198a6220925689febadb7e80ba4b55fa516359f322e206547957573f4a07b56"
+      },
+      {
+        "id": "shop-mcp-261",
+        "status": "pass",
+        "ms": 23672,
+        "sha256": "5d7e3f50a9456c2e0293f9daa0b7f4ee141cc94a8515caeafe915f4ddbb0d453"
+      },
+      {
+        "id": "shop-mcp-263",
+        "status": "pass",
+        "ms": 22557,
+        "sha256": "5907cb8a1a7333eb34d10e320963891edd3ea35743ddaf02642ea13cb68096d6"
+      },
+      {
+        "id": "packs",
+        "status": "fail",
+        "ms": 57537,
+        "afterRecheck": "pass",
+        "at": "test/packs.mjs:69",
+        "replaySha256": "8805761da7c84a9de4a7a77e49f5b1d1b4c72644deb8103f3b588b592e90079d"
+      },
+      {
+        "id": "load",
+        "status": "pass",
+        "ms": 165336,
+        "sha256": "aa8530aeb5b9e781470b80951f4f1cf3f94d0b5f6a265f8d287fc58c40d74917"
+      }
+    ]
+  }
+}

@@ -1,0 +1,46 @@
+
+name: Tickbridge live verification
+on:
+  workflow_dispatch:
+    inputs:
+      base:
+        description: Optional base commit SHA for affected targets only
+        type: string
+        required: false
+permissions:
+  contents: read
+concurrency:
+  group: tickbridge-private-lab
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    runs-on: tickbridge-lab
+    timeout-minutes: 90
+    steps:
+      - name: Check out private sources with baseline history
+        if: ${{ !env.ACT }}
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Install locked dependencies and run the live gates
+        shell: pwsh
+        env:
+          BASE_COMMIT: ${{ inputs.base }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ($env:ACT -and $env:TICKBRIDGE_CI_WORKSPACE) {
+            Set-Location -LiteralPath $env:TICKBRIDGE_CI_WORKSPACE
+          }
+          foreach ($dir in '.', 'drivers/261', 'drivers/blockbench') {
+            Push-Location -LiteralPath $dir
+            try {
+              npm.cmd ci --ignore-scripts --no-audit --no-fund --prefer-offline
+              if ($LASTEXITCODE) { exit $LASTEXITCODE }
+            } finally { Pop-Location }
+          }
+          $flags = @('--ci')
+          if ($env:BASE_COMMIT) { $flags += @('--changed', $env:BASE_COMMIT) }
+          node verify.mjs @flags
+          exit $LASTEXITCODE

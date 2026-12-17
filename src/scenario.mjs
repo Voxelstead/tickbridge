@@ -67,7 +67,7 @@ export async function scenario(cfg,lookup,steps,signal){
         actions.set(p,result.before)
         if(result.state.menu && captures.includes(action.op))views.set(p,result.state.menu.ref)
         else if(!result.state.menu)views.delete(p)
-        Object.assign(row,{op:action.op,receipt:result.receipt?.action,clicked:result.clicked})
+        Object.assign(row,{op:action.op,effect:result.effect,receipt:result.receipt?.action,clicked:result.clicked})
       }else{
         let expect=step.expect
         if(expect.op==='response')expect={op:'message',contains:expect.contains,...actions.get(p)}
@@ -78,7 +78,7 @@ export async function scenario(cfg,lookup,steps,signal){
         }
         const result=await p.wait(expect,step.timeoutMs,abort)
         if(['menu','locator'].includes(step.expect.op))views.set(p,p.ref)
-        Object.assign(row,{assertion:step.expect.op,actual:result.actual})
+        Object.assign(row,{assertion:step.expect.op,actual:result.actual,evidence:result.evidence})
       }
     }catch(error){
       row.reason=failure(error)
@@ -106,6 +106,8 @@ export async function scenario(cfg,lookup,steps,signal){
           {...first,done,otherFailures:failed.slice(1)})
       }
     }
-    return {passed:true,steps:done,elapsedMs:elapsed()}
+    const assertions=done.filter(row=>row.assertion).length
+    return {passed:true,assertions,steps:done,elapsedMs:elapsed(),
+      unconfirmed:done.filter(row=>row.effect?.status==='unconfirmed').map(row=>row.index)}
   }finally{for(const p of members.values())p.plan=undefined}
 }

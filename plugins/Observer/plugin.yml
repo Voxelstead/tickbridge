@@ -1,5 +1,5 @@
 name: AgentObserver
-version: '1.2.0'
+version: '2.0.0'
 main: mcp.Observer
 api-version: '26.1.2'
 description: Read-only player observations for a local Paper test environment

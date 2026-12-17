@@ -1,0 +1,5 @@
+name: TickbridgeRegionProbe
+main: dev.voxelstead.Probe
+version: '1.0.0'
+api-version: '1.21.11'
+folia-supported: true

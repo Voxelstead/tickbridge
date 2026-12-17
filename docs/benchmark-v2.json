@@ -1,0 +1,632 @@
+{
+  "local": {
+    "node": "v24.24.0",
+    "platform": "win32",
+    "java": 25,
+    "version": "26.3",
+    "build": 277,
+    "sha256": "7b1ede07ecd07adea3b6fa1f6438a4e05c9ad7884306f9f91529e702be66c425",
+    "readsPerSecond": 20,
+    "seconds": 6,
+    "effectP95Ms": {
+      "A": 414.26,
+      "B": 359.18
+    },
+    "baseline": "ff0ca5cb9da2aebdb2917feedb784908d022ec91",
+    "observer": {
+      "A": "14985987d909b796ab2b51e90d657c23dda1bca08710c93dc4be7ea24b0f3f37",
+      "B": "44a04efe35612038bec77ef4e0944bb156fbe042ced50e86344feafdc1212816"
+    },
+    "order": [
+      "A",
+      "B",
+      "B",
+      "A"
+    ],
+    "tiers": [
+      {
+        "arm": "A",
+        "bots": 1,
+        "effectSamples": 12,
+        "effectMedianMs": 391.17,
+        "p95Ms": {
+          "effect": 402.44,
+          "cache": 2,
+          "fresh": 70.67,
+          "render": 43.07,
+          "status": 3.78,
+          "cancel": 2.26
+        },
+        "workerDispatchP95MaxMs": 0.846,
+        "rawTimerP95MaxMs": 16.039935,
+        "tickP95Ms": [
+          4.75,
+          4.47
+        ],
+        "calls": [
+          138,
+          138
+        ],
+        "responseBytes": [
+          637054,
+          637084
+        ],
+        "falseSuccesses": [
+          0,
+          0
+        ],
+        "errors": [
+          0,
+          0
+        ],
+        "overloaded": [
+          0,
+          0
+        ],
+        "peakMcpRssBytes": [
+          233222144,
+          232185856
+        ],
+        "paperRssBytes": [
+          1018802176,
+          833409024
+        ]
+      },
+      {
+        "arm": "A",
+        "bots": 4,
+        "effectSamples": 12,
+        "effectMedianMs": 356.77,
+        "p95Ms": {
+          "effect": 414.26,
+          "cache": 4.52,
+          "fresh": 76.84,
+          "render": 52.87,
+          "status": 4.77,
+          "cancel": 2.53
+        },
+        "workerDispatchP95MaxMs": 3.0589,
+        "rawTimerP95MaxMs": 16.048127,
+        "tickP95Ms": [
+          5.49,
+          2.77
+        ],
+        "calls": [
+          138,
+          138
+        ],
+        "responseBytes": [
+          639460,
+          639450
+        ],
+        "falseSuccesses": [
+          0,
+          0
+        ],
+        "errors": [
+          0,
+          0
+        ],
+        "overloaded": [
+          0,
+          0
+        ],
+        "peakMcpRssBytes": [
+          286416896,
+          298037248
+        ],
+        "paperRssBytes": [
+          1035395072,
+          895864832
+        ]
+      },
+      {
+        "arm": "A",
+        "bots": 8,
+        "effectSamples": 12,
+        "effectMedianMs": 376.27,
+        "p95Ms": {
+          "effect": 513.22,
+          "cache": 1.64,
+          "fresh": 40.36,
+          "render": 38.77,
+          "status": 4.11,
+          "cancel": 3.33
+        },
+        "workerDispatchP95MaxMs": 1.3421,
+        "rawTimerP95MaxMs": 16.048127,
+        "tickP95Ms": [
+          4.82,
+          3.2
+        ],
+        "calls": [
+          138,
+          138
+        ],
+        "responseBytes": [
+          642386,
+          642420
+        ],
+        "falseSuccesses": [
+          0,
+          0
+        ],
+        "errors": [
+          0,
+          0
+        ],
+        "overloaded": [
+          0,
+          0
+        ],
+        "peakMcpRssBytes": [
+          566169600,
+          531435520
+        ],
+        "paperRssBytes": [
+          1052319744,
+          907677696
+        ]
+      },
+      {
+        "arm": "B",
+        "bots": 1,
+        "effectSamples": 12,
+        "effectMedianMs": 342.74,
+        "p95Ms": {
+          "effect": 356.46,
+          "cache": 1.61,
+          "fresh": 18.09,
+          "render": 61.13,
+          "status": 2.79,
+          "cancel": 3.68
+        },
+        "workerDispatchP95MaxMs": 0.777,
+        "rawTimerP95MaxMs": 16.031743,
+        "tickP95Ms": [
+          5.68,
+          3.79
+        ],
+        "calls": [
+          138,
+          138
+        ],
+        "responseBytes": [
+          674528,
+          674408
+        ],
+        "falseSuccesses": [
+          0,
+          0
+        ],
+        "errors": [
+          0,
+          0
+        ],
+        "overloaded": [
+          9,
+          9
+        ],
+        "peakMcpRssBytes": [
+          271912960,
+          271077376
+        ],
+        "paperRssBytes": [
+          829583360,
+          825221120
+        ]
+      },
+      {
+        "arm": "B",
+        "bots": 4,
+        "effectSamples": 12,
+        "effectMedianMs": 315.01,
+        "p95Ms": {
+          "effect": 361.92,
+          "cache": 1.76,
+          "fresh": 18.31,
+          "render": 98.84,
+          "status": 3.36,
+          "cancel": 2.56
+        },
+        "workerDispatchP95MaxMs": 1.1536,
+        "rawTimerP95MaxMs": 16.023551,
+        "tickP95Ms": [
+          2.49,
+          2.52
+        ],
+        "calls": [
+          138,
+          138
+        ],
+        "responseBytes": [
+          676932,
+          676938
+        ],
+        "falseSuccesses": [
+          0,
+          0
+        ],
+        "errors": [
+          0,
+          0
+        ],
+        "overloaded": [
+          9,
+          9
+        ],
+        "peakMcpRssBytes": [
+          360513536,
+          355725312
+        ],
+        "paperRssBytes": [
+          891072512,
+          885960704
+        ]
+      },
+      {
+        "arm": "B",
+        "bots": 8,
+        "effectSamples": 12,
+        "effectMedianMs": 320.2,
+        "p95Ms": {
+          "effect": 339.57,
+          "cache": 1.79,
+          "fresh": 18.8,
+          "render": 62.57,
+          "status": 3.83,
+          "cancel": 2.51
+        },
+        "workerDispatchP95MaxMs": 1.2321,
+        "rawTimerP95MaxMs": 16.023551,
+        "tickP95Ms": [
+          3.41,
+          3.44
+        ],
+        "calls": [
+          138,
+          138
+        ],
+        "responseBytes": [
+          679852,
+          679924
+        ],
+        "falseSuccesses": [
+          0,
+          0
+        ],
+        "errors": [
+          0,
+          0
+        ],
+        "overloaded": [
+          9,
+          9
+        ],
+        "peakMcpRssBytes": [
+          540692480,
+          528924672
+        ],
+        "paperRssBytes": [
+          897634304,
+          904597504
+        ]
+      }
+    ]
+  },
+  "ci": {
+    "node": "v24.24.0",
+    "platform": "win32",
+    "java": 25,
+    "version": "26.3",
+    "build": 277,
+    "sha256": "7b1ede07ecd07adea3b6fa1f6438a4e05c9ad7884306f9f91529e702be66c425",
+    "readsPerSecond": 20,
+    "seconds": 6,
+    "effectP95Ms": {
+      "A": 412.5,
+      "B": 335.39
+    },
+    "baseline": "ff0ca5cb9da2aebdb2917feedb784908d022ec91",
+    "observer": {
+      "A": "14985987d909b796ab2b51e90d657c23dda1bca08710c93dc4be7ea24b0f3f37",
+      "B": "44a04efe35612038bec77ef4e0944bb156fbe042ced50e86344feafdc1212816"
+    },
+    "order": [
+      "A",
+      "B",
+      "B",
+      "A"
+    ],
+    "tiers": [
+      {
+        "arm": "A",
+        "bots": 1,
+        "effectSamples": 12,
+        "effectMedianMs": 387.87,
+        "p95Ms": {
+          "effect": 405.52,
+          "cache": 1.61,
+          "fresh": 58.21,
+          "render": 36.99,
+          "status": 3.52,
+          "cancel": 2.77
+        },
+        "workerDispatchP95MaxMs": 2.082,
+        "rawTimerP95MaxMs": 16.048127,
+        "tickP95Ms": [
+          4.29,
+          4.11
+        ],
+        "calls": [
+          138,
+          138
+        ],
+        "responseBytes": [
+          637100,
+          637044
+        ],
+        "falseSuccesses": [
+          0,
+          0
+        ],
+        "errors": [
+          0,
+          0
+        ],
+        "overloaded": [
+          0,
+          0
+        ],
+        "peakMcpRssBytes": [
+          239476736,
+          234487808
+        ],
+        "paperRssBytes": [
+          845156352,
+          830099456
+        ]
+      },
+      {
+        "arm": "A",
+        "bots": 4,
+        "effectSamples": 12,
+        "effectMedianMs": 364.29,
+        "p95Ms": {
+          "effect": 413.54,
+          "cache": 4.45,
+          "fresh": 80.96,
+          "render": 46.1,
+          "status": 3.17,
+          "cancel": 2.6
+        },
+        "workerDispatchP95MaxMs": 2.1166,
+        "rawTimerP95MaxMs": 16.031743,
+        "tickP95Ms": [
+          5.35,
+          2.66
+        ],
+        "calls": [
+          138,
+          138
+        ],
+        "responseBytes": [
+          639440,
+          639506
+        ],
+        "falseSuccesses": [
+          0,
+          0
+        ],
+        "errors": [
+          0,
+          0
+        ],
+        "overloaded": [
+          0,
+          0
+        ],
+        "peakMcpRssBytes": [
+          313044992,
+          290304000
+        ],
+        "paperRssBytes": [
+          867852288,
+          874102784
+        ]
+      },
+      {
+        "arm": "A",
+        "bots": 8,
+        "effectSamples": 12,
+        "effectMedianMs": 356.23,
+        "p95Ms": {
+          "effect": 378.51,
+          "cache": 2.99,
+          "fresh": 56.22,
+          "render": 40.67,
+          "status": 4,
+          "cancel": 1.95
+        },
+        "workerDispatchP95MaxMs": 1.3823,
+        "rawTimerP95MaxMs": 16.048127,
+        "tickP95Ms": [
+          3.61,
+          3.19
+        ],
+        "calls": [
+          138,
+          138
+        ],
+        "responseBytes": [
+          642376,
+          642418
+        ],
+        "falseSuccesses": [
+          0,
+          0
+        ],
+        "errors": [
+          0,
+          0
+        ],
+        "overloaded": [
+          0,
+          0
+        ],
+        "peakMcpRssBytes": [
+          508825600,
+          542564352
+        ],
+        "paperRssBytes": [
+          921739264,
+          914231296
+        ]
+      },
+      {
+        "arm": "B",
+        "bots": 1,
+        "effectSamples": 12,
+        "effectMedianMs": 329.03,
+        "p95Ms": {
+          "effect": 334.46,
+          "cache": 1.39,
+          "fresh": 18.75,
+          "render": 65.2,
+          "status": 2.99,
+          "cancel": 3.18
+        },
+        "workerDispatchP95MaxMs": 0.6966,
+        "rawTimerP95MaxMs": 16.031743,
+        "tickP95Ms": [
+          4.71,
+          4.26
+        ],
+        "calls": [
+          138,
+          138
+        ],
+        "responseBytes": [
+          674462,
+          674470
+        ],
+        "falseSuccesses": [
+          0,
+          0
+        ],
+        "errors": [
+          0,
+          0
+        ],
+        "overloaded": [
+          9,
+          9
+        ],
+        "peakMcpRssBytes": [
+          273178624,
+          273129472
+        ],
+        "paperRssBytes": [
+          825131008,
+          832327680
+        ]
+      },
+      {
+        "arm": "B",
+        "bots": 4,
+        "effectSamples": 12,
+        "effectMedianMs": 317.35,
+        "p95Ms": {
+          "effect": 359.5,
+          "cache": 1.62,
+          "fresh": 19.1,
+          "render": 60.72,
+          "status": 2.99,
+          "cancel": 3
+        },
+        "workerDispatchP95MaxMs": 1.1351,
+        "rawTimerP95MaxMs": 16.015359,
+        "tickP95Ms": [
+          2.58,
+          2.42
+        ],
+        "calls": [
+          138,
+          138
+        ],
+        "responseBytes": [
+          676968,
+          676968
+        ],
+        "falseSuccesses": [
+          0,
+          0
+        ],
+        "errors": [
+          0,
+          0
+        ],
+        "overloaded": [
+          9,
+          9
+        ],
+        "peakMcpRssBytes": [
+          364511232,
+          361537536
+        ],
+        "paperRssBytes": [
+          888541184,
+          886435840
+        ]
+      },
+      {
+        "arm": "B",
+        "bots": 8,
+        "effectSamples": 12,
+        "effectMedianMs": 320.7,
+        "p95Ms": {
+          "effect": 335.39,
+          "cache": 1.83,
+          "fresh": 18.84,
+          "render": 63.83,
+          "status": 3.94,
+          "cancel": 3.19
+        },
+        "workerDispatchP95MaxMs": 1.2985,
+        "rawTimerP95MaxMs": 16.031743,
+        "tickP95Ms": [
+          3.88,
+          3.43
+        ],
+        "calls": [
+          138,
+          138
+        ],
+        "responseBytes": [
+          679896,
+          679842
+        ],
+        "falseSuccesses": [
+          0,
+          0
+        ],
+        "errors": [
+          0,
+          0
+        ],
+        "overloaded": [
+          9,
+          9
+        ],
+        "peakMcpRssBytes": [
+          532201472,
+          543838208
+        ],
+        "paperRssBytes": [
+          904441856,
+          894685184
+        ]
+      }
+    ]
+  }
+}

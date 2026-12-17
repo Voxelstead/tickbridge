@@ -24,6 +24,8 @@ try{
   assert.equal(start.steps.length,4)
   assert.ok(start.steps.every(s=>Number.isFinite(s.elapsedMs)))
   pass('parallel player actions and ordered barriers')
+  // Bob's loaded chunk cannot establish coverage for Alice's snapshot.
+  await check({op:'block',at:[-2,-60,0],expected:'crafting_table'},8000)
   const blocks=[[0,-60,2],[-2,-60,0],[0,-61,0],[0,-60,2],[9,-60,0]]
   const view=await call('snapshot',{player:A,blocks,include:['plugins','pose','performance']})
   assert.deepEqual(view.blocks.map(i=>i.matches),[true,true,true,true,null])

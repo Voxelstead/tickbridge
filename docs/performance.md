@@ -1,10 +1,74 @@
 # Performance measurements
 
+## 2.0 matched runs
+
+The [numeric results](benchmark-v2.json) cover two runs on the same host. The second used the private workflow with `act` and a fresh source copy. Each run had exclusive use of the managed lab during measurement. The [verification index](verification.json) identifies the source fingerprint, test setup, target builds, raw result hashes and replay commands. Use `node test/load.mjs` after the [lab setup](verification.md). The shorter `--smoke` run checks instrumentation only.
+
+The A/B harness extracts revision `ff0ca5cb9da2aebdb2917feedb784908d022ec91` with `git archive`. It checks dependency identity, compiles each revision's Observer separately and starts isolated Paper 26.3 build 277 processes. The launcher and tick meter are the same in both arms. One stdio server handles one or four bots. Eight bots use two four-player processes on both revisions to respect the older driver's player limit. The current service can also manage eight configured players in one process. Its admission budget is per MCP process.
+
+Each revision runs twice in A, B, B, A order with 1, 4 and 8 bots per boot. After login and warm-up, each six-second interval schedules 120 reads across all players, half from Mineflayer's loaded chunks and half fresh from Paper. Every response must identify the known grass block. Six 300 ms walks each require a measured displacement on Paper in the expected direction. Each interval also renders six 720-pixel views. Time to effect includes the walk and the following server observation. One bad read, missed displacement reported as success or transport error fails the gate.
+
+Each interval counts 138 measured MCP calls and the UTF-8 bytes of the SDK results, including the image data. Measurement excludes boot, warm-up, JSON-RPC envelope overhead and the separate overload exercise. The latter starts a three-second walk and 40 concurrent waits. It times status and cancellation, verifies cancellation of the walk and requires the new admission budget to reject excess work. With two cancellation samples per bot count per arm, the nearest-rank p95 is their maximum. This small sample should guide local investigation only.
+
+`ServerTickEndEvent` supplies actual tick duration. Memory numbers are the sum of peak sampled MCP resident sets, including workers, and a separate Paper resident-set sample at interval end. These processes can share mapped pages. The table uses pooled p95 for reads and effects. The worker and raw timer columns retain the worst per-interval and per-process p95. See the JSON for repeated byte, tick and memory readings.
+
+<!-- measured:start -->
+All values are milliseconds. A is the 1.2 baseline and B is Tickbridge 2.0.
+
+| Run | Bots | Effect p95 | Cache p95 | Fresh p95 | Cancel p95 | Dispatch p95 | Raw timer p95 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| local A | 1 | 402.44 | 2.00 | 70.67 | 2.26 | 0.85 | 16.04 |
+| local A | 4 | 414.26 | 4.52 | 76.84 | 2.53 | 3.06 | 16.05 |
+| local A | 8 | 513.22 | 1.64 | 40.36 | 3.33 | 1.34 | 16.05 |
+| local B | 1 | 356.46 | 1.61 | 18.09 | 3.68 | 0.78 | 16.03 |
+| local B | 4 | 361.92 | 1.76 | 18.31 | 2.56 | 1.15 | 16.02 |
+| local B | 8 | 339.57 | 1.79 | 18.80 | 2.51 | 1.23 | 16.02 |
+| ci A | 1 | 405.52 | 1.61 | 58.21 | 2.77 | 2.08 | 16.05 |
+| ci A | 4 | 413.54 | 4.45 | 80.96 | 2.60 | 2.12 | 16.03 |
+| ci A | 8 | 378.51 | 2.99 | 56.22 | 1.95 | 1.38 | 16.05 |
+| ci B | 1 | 334.46 | 1.39 | 18.75 | 3.18 | 0.70 | 16.03 |
+| ci B | 4 | 359.50 | 1.62 | 19.10 | 3.00 | 1.14 | 16.02 |
+| ci B | 8 | 335.39 | 1.83 | 18.84 | 3.19 | 1.30 | 16.03 |
+<!-- measured:end -->
+
+### Local results
+
+The matched run covered 1,440 known-block reads and 72 movements across both arms with zero observed false successes or errors. At 1, 4 and 8 bots respectively, time to verified movement changed from 402.44, 414.26, 513.22 ms to 356.46, 361.92, 339.57 ms at p95. Pooling 36 walks per revision across the three bot counts gives 414.26 ms for A and 359.18 ms for B, a 13.3% reduction. Status and cancellation remained responsive under saturation.
+
+In the clean workflow, pooled movement p95 changed from 412.50 to 335.39 ms. The same 1,440 reads and 72 movements passed there. These are repeated measurements on the same host. Zero observed errors in these finite runs cannot prove that the underlying error rate is zero.
+
+Each per-tier p95 is the maximum of only 12 observations. With eight bots, the median changed from 376.27 ms to 320.20 ms. One long observation can change the direction of the p95 comparison. The table retains each tier and both environments.
+
+| Metric across the six local intervals per arm | Baseline | 2.0 |
+| --- | ---: | ---: |
+| MCP calls per interval | 138 | 138 |
+| Mean total SDK reply bytes per interval | 639,642 | 677,097 |
+| Mean of sampled peak MCP RSS, MiB | 341.33 | 370.16 |
+| Mean of Paper RSS samples, MiB | 912.90 | 831.93 |
+| Range of tick time p95, ms | 2.77–5.49 | 2.49–5.68 |
+| Range of render request p95, ms | 38.77–52.87 | 61.13–98.84 |
+
+The reply volume changed by 5.9% and the mean of sampled MCP peaks by 28.83 MiB. The rendering p95 figures exclude the first warm-up render. The decision to keep the worker prioritizes request handling while rendering. The effect measurements include concurrent rendering.
+
+### Original short benchmark
+
+For a separate sanity check, `node test/benchmark.mjs 263 final20` repeats the original probe. Its final run overlapped the private CI attach tests. The original measurements appear in [the baseline](../ROADMAP.md#baseline). Fresh consecutive inspections measured 55.44 ms p95 against 53.81 ms originally. Four serial reads measured 202.49 ms against 200.26 ms, and one batch measured 51.25 ms against 51.82 ms. Consecutive requests by the same player still encounter the per-tick admission rule. The matched load comparison above deliberately spaces fresh reads across the interval.
+
+### Interpretation
+
+The Paper Observer can answer a small inspection already on the main thread. A deferred slot per player handles an additional request in the same tick. This avoids an unconditional extra scheduler tick while retaining main-thread access. A bounded worker now owns the renderer and its registry. Copying a grid and maintaining that worker can increase memory use. Source, age, coverage and effect metadata increase reply size. Keeping Node.js, Mineflayer and the stdio boundary allows the same tests and applications to use both versions without an additional service or remote credentials.
+
+An early diagnostic run failed when a render worker inherited Node's preload script and wrote to the main thread’s measurement file. The monitor now runs only on the main thread, writes a temporary file and renames it once complete. The harness requires thread ID zero, a distinct process ID per shard and at least 100 dispatch samples per interval. Only post-fix measurements are used in this comparison.
+
+The raw Node `monitorEventLoopDelay` probe at 1 ms resolution exceeds the 10 ms guideline on this Windows machine. A separate ten-second Node 24.24.0 process with an idle event loop measured p50 15.16 ms and p95 16.63 ms over 885 samples. That timer includes OS wake-up time. The companion probe timestamps messages inside a worker when they are actually posted. The main thread records elapsed time on receipt using the same monotonic clock. It measures the delay in dispatching ready work during rendering. Both series are retained because a fast dispatch p95 cannot establish sub-10 ms timer precision. No timer or power settings were changed.
+
+## Historical measurements
+
 The biggest improvement came from grouping concurrent reads. On the local 26.3 server, four simultaneous inspections of one player completed in a median of **50.79 ms**. The same calls on the [1.0 baseline](https://github.com/Voxelstead/tickbridge/commit/98d0a6be723b9e806dea601868a3406ce0796b92) took **1,170.53 ms**. The result applies to that workload. A single authoritative read still waits for Paper to process a tick.
 
 ## Modeling and discovery in 1.2
 
-The standard lab advertises 31 tools. The full catalog measured 56,099 UTF-8 bytes over stdio. Compact mode reduced it to 24,963 bytes. With both Studio and the bundled suite enabled, the 33-tool compact catalog measured 26,397 bytes. The exact validators still run on the server.
+The 1.2 lab advertised 31 tools. The full catalog measured 56,099 UTF-8 bytes over stdio. Compact mode reduced it to 24,963 bytes. With both Studio and the bundled suite enabled, the 33-tool compact catalog measured 26,397 bytes. The exact validators still run on the server.
 
 The [Studio integration test](../test/studio.mjs) records the Paper time for preflight, placement and readback separately from MCP handler latency. The [material test](../test/palette.mjs) exercises each eligible default. The suite deliberately includes refusal paths and waits for chunks, so its aggregate percentiles mix distinct workloads. Server processing time excludes transport and subsequent Mineflayer synchronization.
 

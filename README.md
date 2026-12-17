@@ -4,7 +4,7 @@
 
 Tickbridge lets an AI agent play Minecraft and test Paper plugins. Mineflayer reports what the player sees, and a small Paper plugin reports what the server recorded. An agent can open a shop, click an item, compare the two inventories, and check whether the purchase survives a restart.
 
-The local lab exposes **31 MCP tools** and **26 player actions**. A suite adds `mc_case` and an optional local Studio adds `mc_construct`. The agent can inspect up to 32 nearby blocks in one Paper tick, capture a volume of 65,536 client cells, design a building, inspect it from street level and verify the completed work.
+The default 2.0 lab exposes **32 MCP tools** and **26 player actions**. A suite adds `mc_case`, Studio adds `mc_construct`, and the optional Blockbench integration adds `mc_pack`. The agent can inspect up to 32 nearby blocks in one Paper tick, capture a volume of 65,536 client cells, design a building, inspect it from street level and verify the completed work.
 
 | Profile | Paper | Mineflayer | Protocol | Local port |
 | --- | --- | --- | --- | --- |
@@ -12,6 +12,22 @@ The local lab exposes **31 MCP tools** and **26 player actions**. A suite adds `
 | `261` | 26.1.2 build 74 | 4.39.1 with the 26.1 client | 775 | 45261 |
 
 Both profiles connect directly to Paper. See [profiles.json](profiles.json) for download URLs and SHA-256 checksums. The [dependency notes](THIRD_PARTY.md) explain which forks power the 26.3 port.
+
+## Verify a change
+
+Run `node verify.mjs` on a [prepared private lab](docs/verification.md) to build the plugins and exercise every required target. Use `node verify.mjs --changed ff0ca5c --plan` to see which targets a change affects. Omit `--plan` to run them. The runner reports the failing step, replay command, hashes and local evidence paths.
+
+```sh
+node matrix.mjs --group attach --jobs 2
+node matrix.mjs --group versions
+node matrix.mjs --group versions --target vanilla-26.4 --case movement
+node test/shop.mjs cli 263
+node test/shop.mjs mcp 263
+```
+
+[Compatibility and evidence](docs/verification.md) covers the direct protocol matrix, ViaVersion, modded servers, proxy transfers, Folia regions and native Pumpkin startup. The [acceptance plan](ROADMAP.md) tracks required tests and the baseline. Pack testing uses the real Java client and a swapped-item control. [Local pack testing](docs/verification.md#resource-packs-and-client-evidence) explains the supported Blockbench subset and client setup.
+
+The [verification index](docs/verification.json) lists the exact checked builds, protocol routes, artifact hashes and any failed attempts. The [matched comparison](docs/performance.md) covers latency, evidence quality and memory. After exporting the two reports, open `runtime/verification.html` to filter the results and compare the original client images locally. The 26.4 adapter currently supports offline loopback observation and movement. Pumpkin coverage is limited to startup and status.
 
 ## Run locally
 
@@ -39,7 +55,7 @@ node test/features.mjs 263
 
 For the second profile, repeat those four commands with `261`. If you edit the bundled Java plugins, stop Paper and run `node cli.mjs build --profile 263` for the default profile. The build reuses verified JARs when the source, manifest, compiler version, Paper profile, and library hashes match. The lab binds to `127.0.0.1`. Keep the port private and use isolated test data.
 
-**Upgrading from 1.0 or 1.1** — Refresh the locked Node installations and run `node cli.mjs build --profile 263` and its `261` equivalent for prepared labs. Keep Studio inside the local lab. An existing remote Observer only needs an update if it predates batch reads and event markers.
+**Upgrading from 1.x** — Refresh the locked Node installations and run `node cli.mjs build --profile 263` and its `261` equivalent for prepared labs. Keep Studio inside the local lab. An existing remote Observer only needs an update if it predates batch reads and event markers.
 
 ## Design and verify a build
 
@@ -118,6 +134,8 @@ The coding agent edits and builds your plugin in its usual workspace. Tickbridge
 
 ## Connect to a running server
 
+For a plugin-free, version-specific connection, use `node server.mjs --attach local/attach.json` with an [operator-selected target](docs/verification.md#attach). Attach exposes player controls within the granted permissions. Server management, Studio, pack generation, lab purchases and Observer tools are absent.
+
 Run `node server.mjs --profile 263 --target examples/target.json` to connect to a server you already operate. The [sample target](examples/target.json) lets a test player join, observe, and leave at `127.0.0.1:25565`. Grant further permissions individually. Remote connections require Microsoft authentication. The automated tests cover local offline sessions.
 
 ## Further reading
@@ -131,6 +149,6 @@ Run `node server.mjs --profile 263 --target examples/target.json` to connect to 
 - [Troubleshooting](docs/troubleshooting.md)
 - [Dependencies and sources](THIRD_PARTY.md)
 
-Tickbridge stores local worlds and plugins under `runtime/`. Each run gets its own world directory. The GitHub workflow runs on pull requests or on demand and requires no EULA acceptance. Live Paper tests run locally.
+Tickbridge stores local worlds and plugins under `runtime/`. Each run gets its own world directory. The pull request workflow runs offline contracts. A separate manual workflow targets a trusted Windows lab with a pre-existing, operator-approved EULA file. Neither workflow publishes results.
 
 Tickbridge is an independent voxelstead project with no affiliation to Mojang or Microsoft.

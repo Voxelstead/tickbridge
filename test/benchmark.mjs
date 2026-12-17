@@ -37,6 +37,7 @@ try{
   await sample('join',1,()=>call('session',{op:'join',player}))
   await act('home')
   await call('wait',{player,expect:{op:'block',at:[0,-61,0],expected:'grass_block'}})
+  await call('wait',{player,expect:{op:'block',at:[-2,-60,0],expected:'crafting_table'},timeoutMs:8000})
   const base=await snapshot()
   assert.equal(base.version,cfg.server)
   assert.equal(base.build,cfg.build)

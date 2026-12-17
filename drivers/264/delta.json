@@ -1,0 +1,1041 @@
+{
+  "block": {
+    "remove": [],
+    "insert": [
+      {
+        "name": "snow_bricks",
+        "id": 328
+      },
+      {
+        "name": "snow_brick_slab",
+        "id": 329
+      },
+      {
+        "name": "snow_brick_stairs",
+        "id": 330
+      },
+      {
+        "name": "snow_brick_wall",
+        "id": 331
+      },
+      {
+        "name": "packed_ice_bricks",
+        "id": 615
+      },
+      {
+        "name": "packed_ice_brick_slab",
+        "id": 616
+      },
+      {
+        "name": "packed_ice_brick_stairs",
+        "id": 617
+      },
+      {
+        "name": "packed_ice_brick_wall",
+        "id": 618
+      },
+      {
+        "name": "chiseled_packed_ice",
+        "id": 619
+      },
+      {
+        "name": "brittle_ice",
+        "id": 738
+      },
+      {
+        "name": "ice_crystal",
+        "id": 1079
+      },
+      {
+        "name": "calcite_pillar",
+        "id": 1127
+      },
+      {
+        "name": "calcite_slab",
+        "id": 1128
+      },
+      {
+        "name": "calcite_stairs",
+        "id": 1129
+      },
+      {
+        "name": "calcite_wall",
+        "id": 1130
+      },
+      {
+        "name": "polished_calcite",
+        "id": 1131
+      },
+      {
+        "name": "polished_calcite_slab",
+        "id": 1132
+      },
+      {
+        "name": "polished_calcite_stairs",
+        "id": 1133
+      },
+      {
+        "name": "polished_calcite_wall",
+        "id": 1134
+      },
+      {
+        "name": "polished_calcite_bricks",
+        "id": 1135
+      },
+      {
+        "name": "polished_calcite_brick_slab",
+        "id": 1136
+      },
+      {
+        "name": "polished_calcite_brick_stairs",
+        "id": 1137
+      },
+      {
+        "name": "polished_calcite_brick_wall",
+        "id": 1138
+      },
+      {
+        "name": "chiseled_soulshale",
+        "id": 1147
+      },
+      {
+        "name": "icicle",
+        "id": 1247
+      }
+    ]
+  },
+  "item": {
+    "remove": [],
+    "insert": [
+      {
+        "name": "calcite_pillar",
+        "id": 12
+      },
+      {
+        "name": "calcite_slab",
+        "id": 13
+      },
+      {
+        "name": "calcite_stairs",
+        "id": 14
+      },
+      {
+        "name": "calcite_wall",
+        "id": 15
+      },
+      {
+        "name": "polished_calcite",
+        "id": 16
+      },
+      {
+        "name": "polished_calcite_slab",
+        "id": 17
+      },
+      {
+        "name": "polished_calcite_stairs",
+        "id": 18
+      },
+      {
+        "name": "polished_calcite_wall",
+        "id": 19
+      },
+      {
+        "name": "polished_calcite_bricks",
+        "id": 20
+      },
+      {
+        "name": "polished_calcite_brick_slab",
+        "id": 21
+      },
+      {
+        "name": "polished_calcite_brick_stairs",
+        "id": 22
+      },
+      {
+        "name": "polished_calcite_brick_wall",
+        "id": 23
+      },
+      {
+        "name": "snow_bricks",
+        "id": 425
+      },
+      {
+        "name": "snow_brick_stairs",
+        "id": 426
+      },
+      {
+        "name": "snow_brick_slab",
+        "id": 427
+      },
+      {
+        "name": "snow_brick_wall",
+        "id": 428
+      },
+      {
+        "name": "chiseled_soulshale",
+        "id": 523
+      },
+      {
+        "name": "packed_ice_bricks",
+        "id": 615
+      },
+      {
+        "name": "packed_ice_brick_slab",
+        "id": 616
+      },
+      {
+        "name": "packed_ice_brick_stairs",
+        "id": 617
+      },
+      {
+        "name": "packed_ice_brick_wall",
+        "id": 618
+      },
+      {
+        "name": "chiseled_packed_ice",
+        "id": 619
+      },
+      {
+        "name": "brittle_ice",
+        "id": 809
+      },
+      {
+        "name": "ice_ball",
+        "id": 1156
+      },
+      {
+        "name": "frostbite_spawn_egg",
+        "id": 1350
+      },
+      {
+        "name": "music_disc_flurry",
+        "id": 1493
+      },
+      {
+        "name": "ice_crystal",
+        "id": 1597
+      },
+      {
+        "name": "icicle",
+        "id": 1598
+      }
+    ]
+  },
+  "entity_type": {
+    "remove": [],
+    "insert": [
+      {
+        "name": "frostbite",
+        "id": 57
+      },
+      {
+        "name": "ice_ball",
+        "id": 70
+      }
+    ]
+  },
+  "data_component_type": {
+    "remove": [],
+    "insert": [
+      {
+        "name": "dispense_behavior",
+        "id": 45
+      }
+    ]
+  },
+  "particle_type": {
+    "remove": [
+      "item_snowball"
+    ],
+    "insert": [
+      {
+        "name": "freezing",
+        "id": 31
+      }
+    ]
+  },
+  "menu": {
+    "remove": [],
+    "insert": [
+      {
+        "name": "jukebox",
+        "id": 8
+      }
+    ]
+  },
+  "mob_effect": {
+    "remove": [],
+    "insert": [
+      {
+        "name": "freezing",
+        "id": 40
+      }
+    ]
+  },
+  "snow_bricks": {
+    "states": [],
+    "count": 1,
+    "offset": 0
+  },
+  "snow_brick_slab": {
+    "states": [
+      {
+        "name": "type",
+        "type": "enum",
+        "num_values": 3,
+        "values": [
+          "top",
+          "bottom",
+          "double"
+        ]
+      },
+      {
+        "name": "waterlogged",
+        "type": "bool",
+        "num_values": 2
+      }
+    ],
+    "count": 6,
+    "offset": 3
+  },
+  "snow_brick_stairs": {
+    "states": [
+      {
+        "name": "facing",
+        "type": "enum",
+        "num_values": 4,
+        "values": [
+          "north",
+          "south",
+          "west",
+          "east"
+        ]
+      },
+      {
+        "name": "half",
+        "type": "enum",
+        "num_values": 2,
+        "values": [
+          "top",
+          "bottom"
+        ]
+      },
+      {
+        "name": "shape",
+        "type": "enum",
+        "num_values": 5,
+        "values": [
+          "straight",
+          "inner_left",
+          "inner_right",
+          "outer_left",
+          "outer_right"
+        ]
+      },
+      {
+        "name": "waterlogged",
+        "type": "bool",
+        "num_values": 2
+      }
+    ],
+    "count": 80,
+    "offset": 11
+  },
+  "snow_brick_wall": {
+    "states": [
+      {
+        "name": "east",
+        "type": "enum",
+        "num_values": 3,
+        "values": [
+          "none",
+          "low",
+          "tall"
+        ]
+      },
+      {
+        "name": "north",
+        "type": "enum",
+        "num_values": 3,
+        "values": [
+          "none",
+          "low",
+          "tall"
+        ]
+      },
+      {
+        "name": "south",
+        "type": "enum",
+        "num_values": 3,
+        "values": [
+          "none",
+          "low",
+          "tall"
+        ]
+      },
+      {
+        "name": "up",
+        "type": "bool",
+        "num_values": 2
+      },
+      {
+        "name": "waterlogged",
+        "type": "bool",
+        "num_values": 2
+      },
+      {
+        "name": "west",
+        "type": "enum",
+        "num_values": 3,
+        "values": [
+          "none",
+          "low",
+          "tall"
+        ]
+      }
+    ],
+    "count": 324,
+    "offset": 3
+  },
+  "packed_ice_bricks": {
+    "states": [],
+    "count": 1,
+    "offset": 0
+  },
+  "packed_ice_brick_slab": {
+    "states": [
+      {
+        "name": "type",
+        "type": "enum",
+        "num_values": 3,
+        "values": [
+          "top",
+          "bottom",
+          "double"
+        ]
+      },
+      {
+        "name": "waterlogged",
+        "type": "bool",
+        "num_values": 2
+      }
+    ],
+    "count": 6,
+    "offset": 3
+  },
+  "packed_ice_brick_stairs": {
+    "states": [
+      {
+        "name": "facing",
+        "type": "enum",
+        "num_values": 4,
+        "values": [
+          "north",
+          "south",
+          "west",
+          "east"
+        ]
+      },
+      {
+        "name": "half",
+        "type": "enum",
+        "num_values": 2,
+        "values": [
+          "top",
+          "bottom"
+        ]
+      },
+      {
+        "name": "shape",
+        "type": "enum",
+        "num_values": 5,
+        "values": [
+          "straight",
+          "inner_left",
+          "inner_right",
+          "outer_left",
+          "outer_right"
+        ]
+      },
+      {
+        "name": "waterlogged",
+        "type": "bool",
+        "num_values": 2
+      }
+    ],
+    "count": 80,
+    "offset": 11
+  },
+  "packed_ice_brick_wall": {
+    "states": [
+      {
+        "name": "east",
+        "type": "enum",
+        "num_values": 3,
+        "values": [
+          "none",
+          "low",
+          "tall"
+        ]
+      },
+      {
+        "name": "north",
+        "type": "enum",
+        "num_values": 3,
+        "values": [
+          "none",
+          "low",
+          "tall"
+        ]
+      },
+      {
+        "name": "south",
+        "type": "enum",
+        "num_values": 3,
+        "values": [
+          "none",
+          "low",
+          "tall"
+        ]
+      },
+      {
+        "name": "up",
+        "type": "bool",
+        "num_values": 2
+      },
+      {
+        "name": "waterlogged",
+        "type": "bool",
+        "num_values": 2
+      },
+      {
+        "name": "west",
+        "type": "enum",
+        "num_values": 3,
+        "values": [
+          "none",
+          "low",
+          "tall"
+        ]
+      }
+    ],
+    "count": 324,
+    "offset": 3
+  },
+  "chiseled_packed_ice": {
+    "states": [],
+    "count": 1,
+    "offset": 0
+  },
+  "brittle_ice": {
+    "states": [
+      {
+        "name": "age",
+        "type": "int",
+        "num_values": 4,
+        "values": [
+          "0",
+          "1",
+          "2",
+          "3"
+        ]
+      }
+    ],
+    "count": 4,
+    "offset": 0
+  },
+  "ice_crystal": {
+    "states": [
+      {
+        "name": "facing",
+        "type": "enum",
+        "num_values": 6,
+        "values": [
+          "north",
+          "east",
+          "south",
+          "west",
+          "up",
+          "down"
+        ]
+      },
+      {
+        "name": "waterlogged",
+        "type": "bool",
+        "num_values": 2
+      }
+    ],
+    "count": 12,
+    "offset": 9
+  },
+  "calcite_pillar": {
+    "states": [
+      {
+        "name": "axis",
+        "type": "enum",
+        "num_values": 3,
+        "values": [
+          "x",
+          "y",
+          "z"
+        ]
+      }
+    ],
+    "count": 3,
+    "offset": 1
+  },
+  "calcite_slab": {
+    "states": [
+      {
+        "name": "type",
+        "type": "enum",
+        "num_values": 3,
+        "values": [
+          "top",
+          "bottom",
+          "double"
+        ]
+      },
+      {
+        "name": "waterlogged",
+        "type": "bool",
+        "num_values": 2
+      }
+    ],
+    "count": 6,
+    "offset": 3
+  },
+  "calcite_stairs": {
+    "states": [
+      {
+        "name": "facing",
+        "type": "enum",
+        "num_values": 4,
+        "values": [
+          "north",
+          "south",
+          "west",
+          "east"
+        ]
+      },
+      {
+        "name": "half",
+        "type": "enum",
+        "num_values": 2,
+        "values": [
+          "top",
+          "bottom"
+        ]
+      },
+      {
+        "name": "shape",
+        "type": "enum",
+        "num_values": 5,
+        "values": [
+          "straight",
+          "inner_left",
+          "inner_right",
+          "outer_left",
+          "outer_right"
+        ]
+      },
+      {
+        "name": "waterlogged",
+        "type": "bool",
+        "num_values": 2
+      }
+    ],
+    "count": 80,
+    "offset": 11
+  },
+  "calcite_wall": {
+    "states": [
+      {
+        "name": "east",
+        "type": "enum",
+        "num_values": 3,
+        "values": [
+          "none",
+          "low",
+          "tall"
+        ]
+      },
+      {
+        "name": "north",
+        "type": "enum",
+        "num_values": 3,
+        "values": [
+          "none",
+          "low",
+          "tall"
+        ]
+      },
+      {
+        "name": "south",
+        "type": "enum",
+        "num_values": 3,
+        "values": [
+          "none",
+          "low",
+          "tall"
+        ]
+      },
+      {
+        "name": "up",
+        "type": "bool",
+        "num_values": 2
+      },
+      {
+        "name": "waterlogged",
+        "type": "bool",
+        "num_values": 2
+      },
+      {
+        "name": "west",
+        "type": "enum",
+        "num_values": 3,
+        "values": [
+          "none",
+          "low",
+          "tall"
+        ]
+      }
+    ],
+    "count": 324,
+    "offset": 3
+  },
+  "polished_calcite": {
+    "states": [],
+    "count": 1,
+    "offset": 0
+  },
+  "polished_calcite_slab": {
+    "states": [
+      {
+        "name": "type",
+        "type": "enum",
+        "num_values": 3,
+        "values": [
+          "top",
+          "bottom",
+          "double"
+        ]
+      },
+      {
+        "name": "waterlogged",
+        "type": "bool",
+        "num_values": 2
+      }
+    ],
+    "count": 6,
+    "offset": 3
+  },
+  "polished_calcite_stairs": {
+    "states": [
+      {
+        "name": "facing",
+        "type": "enum",
+        "num_values": 4,
+        "values": [
+          "north",
+          "south",
+          "west",
+          "east"
+        ]
+      },
+      {
+        "name": "half",
+        "type": "enum",
+        "num_values": 2,
+        "values": [
+          "top",
+          "bottom"
+        ]
+      },
+      {
+        "name": "shape",
+        "type": "enum",
+        "num_values": 5,
+        "values": [
+          "straight",
+          "inner_left",
+          "inner_right",
+          "outer_left",
+          "outer_right"
+        ]
+      },
+      {
+        "name": "waterlogged",
+        "type": "bool",
+        "num_values": 2
+      }
+    ],
+    "count": 80,
+    "offset": 11
+  },
+  "polished_calcite_wall": {
+    "states": [
+      {
+        "name": "east",
+        "type": "enum",
+        "num_values": 3,
+        "values": [
+          "none",
+          "low",
+          "tall"
+        ]
+      },
+      {
+        "name": "north",
+        "type": "enum",
+        "num_values": 3,
+        "values": [
+          "none",
+          "low",
+          "tall"
+        ]
+      },
+      {
+        "name": "south",
+        "type": "enum",
+        "num_values": 3,
+        "values": [
+          "none",
+          "low",
+          "tall"
+        ]
+      },
+      {
+        "name": "up",
+        "type": "bool",
+        "num_values": 2
+      },
+      {
+        "name": "waterlogged",
+        "type": "bool",
+        "num_values": 2
+      },
+      {
+        "name": "west",
+        "type": "enum",
+        "num_values": 3,
+        "values": [
+          "none",
+          "low",
+          "tall"
+        ]
+      }
+    ],
+    "count": 324,
+    "offset": 3
+  },
+  "polished_calcite_bricks": {
+    "states": [],
+    "count": 1,
+    "offset": 0
+  },
+  "polished_calcite_brick_slab": {
+    "states": [
+      {
+        "name": "type",
+        "type": "enum",
+        "num_values": 3,
+        "values": [
+          "top",
+          "bottom",
+          "double"
+        ]
+      },
+      {
+        "name": "waterlogged",
+        "type": "bool",
+        "num_values": 2
+      }
+    ],
+    "count": 6,
+    "offset": 3
+  },
+  "polished_calcite_brick_stairs": {
+    "states": [
+      {
+        "name": "facing",
+        "type": "enum",
+        "num_values": 4,
+        "values": [
+          "north",
+          "south",
+          "west",
+          "east"
+        ]
+      },
+      {
+        "name": "half",
+        "type": "enum",
+        "num_values": 2,
+        "values": [
+          "top",
+          "bottom"
+        ]
+      },
+      {
+        "name": "shape",
+        "type": "enum",
+        "num_values": 5,
+        "values": [
+          "straight",
+          "inner_left",
+          "inner_right",
+          "outer_left",
+          "outer_right"
+        ]
+      },
+      {
+        "name": "waterlogged",
+        "type": "bool",
+        "num_values": 2
+      }
+    ],
+    "count": 80,
+    "offset": 11
+  },
+  "polished_calcite_brick_wall": {
+    "states": [
+      {
+        "name": "east",
+        "type": "enum",
+        "num_values": 3,
+        "values": [
+          "none",
+          "low",
+          "tall"
+        ]
+      },
+      {
+        "name": "north",
+        "type": "enum",
+        "num_values": 3,
+        "values": [
+          "none",
+          "low",
+          "tall"
+        ]
+      },
+      {
+        "name": "south",
+        "type": "enum",
+        "num_values": 3,
+        "values": [
+          "none",
+          "low",
+          "tall"
+        ]
+      },
+      {
+        "name": "up",
+        "type": "bool",
+        "num_values": 2
+      },
+      {
+        "name": "waterlogged",
+        "type": "bool",
+        "num_values": 2
+      },
+      {
+        "name": "west",
+        "type": "enum",
+        "num_values": 3,
+        "values": [
+          "none",
+          "low",
+          "tall"
+        ]
+      }
+    ],
+    "count": 324,
+    "offset": 3
+  },
+  "chiseled_soulshale": {
+    "states": [],
+    "count": 1,
+    "offset": 0
+  },
+  "icicle": {
+    "states": [
+      {
+        "name": "attached",
+        "type": "bool",
+        "num_values": 2
+      },
+      {
+        "name": "thickness",
+        "type": "enum",
+        "num_values": 5,
+        "values": [
+          "tip_merge",
+          "tip",
+          "frustum",
+          "middle",
+          "base"
+        ]
+      },
+      {
+        "name": "vertical_direction",
+        "type": "enum",
+        "num_values": 2,
+        "values": [
+          "up",
+          "down"
+        ]
+      },
+      {
+        "name": "waterlogged",
+        "type": "bool",
+        "num_values": 2
+      }
+    ],
+    "count": 40,
+    "offset": 25
+  },
+  "jukebox": {
+    "states": [
+      {
+        "name": "has_record",
+        "type": "bool",
+        "num_values": 2
+      },
+      {
+        "name": "playlist_mode",
+        "type": "bool",
+        "num_values": 2
+      }
+    ],
+    "count": 4,
+    "offset": 3
+  },
+  "packets": [
+    {
+      "state": "configuration",
+      "side": "toClient",
+      "id": 21,
+      "name": "commands"
+    },
+    {
+      "state": "login",
+      "side": "toClient",
+      "id": 6,
+      "name": "apply_options"
+    },
+    {
+      "state": "login",
+      "side": "toServer",
+      "id": 5,
+      "name": "options_applied"
+    },
+    {
+      "state": "play",
+      "side": "toClient",
+      "id": 2,
+      "name": "add_entity_motion"
+    }
+  ]
+}

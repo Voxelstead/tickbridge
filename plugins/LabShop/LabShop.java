@@ -14,12 +14,21 @@ import java.util.*;
 
 public final class LabShop extends JavaPlugin implements Listener {
     private final Map<Inventory,UUID> menus = new IdentityHashMap<>();
-    private NamespacedKey coins, sold;
+    private NamespacedKey coins, sold, purchases;
+    private final Map<Inventory,String> orders = new IdentityHashMap<>();
+    private NamespacedKey orderKey(String key) { return new NamespacedKey(this, "order_" + key); }
+    private void orderStatus(Player p, String key) {
+        var store = p.getPersistentDataContainer();
+        String record = store.get(orderKey(key), PersistentDataType.STRING);
+        p.sendMessage("LAB ORDER " + key + " " + (record == null ? "ABSENT" : "PAID " + record)
+            + " balance=" + balance(p) + " debits=" + store.getOrDefault(purchases, PersistentDataType.INTEGER, 0));
+    }
     private final Set<Inventory> consumed = Collections.newSetFromMap(new IdentityHashMap<>());
     private Material product;
 
     @Override public void onEnable() {
         coins = new NamespacedKey(this, "coins");
+        purchases = new NamespacedKey(this, "purchases");
         sold = new NamespacedKey(this, "sold");
         product = Material.getMaterial("POPLAR_PLANKS");
         if (product == null) product = Material.OAK_PLANKS;
@@ -47,11 +56,22 @@ public final class LabShop extends JavaPlugin implements Listener {
     }
     @Override public boolean onCommand(CommandSender who, Command cmd, String label, String[] args) {
         if (!(who instanceof Player p) || !p.getName().matches("Lab[A-Za-z0-9_]{1,13}")) return true;
+        if (args.length > 1 || (args.length == 1 && !args[0].matches("[a-f0-9]{64}"))) return true;
         switch (cmd.getName()) {
+            case "laborder" -> {
+                if (args.length == 1) orderStatus(p, args[0]);
+            }
             case "labshop" -> {
                 Inventory inv = Bukkit.createInventory(null, 9, Component.text("Lab Shop"));
                 inv.setItem(4, new ItemStack(product, 4));
                 inv.setItem(6, new ItemStack(product, 4));
+                if (args.length == 1) {
+                    if (p.getPersistentDataContainer().has(orderKey(args[0]))) {
+                        orderStatus(p, args[0]);
+                        return true;
+                    }
+                    orders.put(inv, args[0]);
+                }
                 menus.put(inv, p.getUniqueId());
                 p.openInventory(inv);
             }
@@ -64,6 +84,7 @@ public final class LabShop extends JavaPlugin implements Listener {
         return true;
     }
     @EventHandler public void close(InventoryCloseEvent event) {
+        orders.remove(event.getInventory());
         menus.remove(event.getInventory());
         consumed.remove(event.getInventory());
     }
@@ -84,6 +105,11 @@ public final class LabShop extends JavaPlugin implements Listener {
             return;
         }
         if (top.getItem(slot) == null) return;
+        String key = orders.get(top);
+        var account = p.getPersistentDataContainer();
+        int debits = account.getOrDefault(purchases, PersistentDataType.INTEGER, 0);
+        if (key != null && account.has(orderKey(key))) { orderStatus(p, key); return; }
+        if (debits >= 256 || (key != null && slot != 4)) { report(p, "DENIED"); return; }
         // All of this runs on the Paper server thread. Slot 6 has one unit per world.
         if (slot == 6) {
             var stock = p.getWorld().getPersistentDataContainer();
@@ -94,6 +120,13 @@ public final class LabShop extends JavaPlugin implements Listener {
         top.setItem(slot, null);
         p.getPersistentDataContainer().set(coins, PersistentDataType.INTEGER, balance(p)-20);
         p.getInventory().addItem(new ItemStack(product, 4));
+        account.set(purchases, PersistentDataType.INTEGER, debits + 1);
+        if (key != null) {
+            account.set(orderKey(key), PersistentDataType.STRING, "price=20 units=4");
+            for (Player witness : Bukkit.getOnlinePlayers()) {
+                if (witness != p) witness.sendMessage("LAB SALE " + key + " " + p.getName() + " units=4");
+            }
+        }
         getServer().getScheduler().runTask(this, () -> {
             if (p.getOpenInventory().getTopInventory() == top) p.closeInventory();
             report(p, "BOUGHT");

@@ -91,16 +91,20 @@ export class Requests {
     this.records = new Map()
   }
 
-  async once(id, input, run) {
+  async once(id, input, run, scope) {
     const key = sha(JSON.stringify(input))
     const cached = this.records.get(id)
     if (cached) {
       requireThat(cached.key === key, 'REQUEST_CONFLICT', 'Choose a new requestId for changed input.')
-      return { ...await cached.promise, cached: true }
+      const reply=await cached.promise
+      requireThat(!scope||cached.scope===scope(),'STALE_RESULT','This operation completed in an earlier context. Inspect current state.')
+      return { ...reply, cached: true }
     }
     requireThat(this.records.size < this.max, 'SESSION_LIMIT', 'Reconnect the MCP client before more actions.')
-    const promise = Promise.resolve().then(run)
-    this.records.set(id, { key, promise })
+    const record={key}
+    const promise = Promise.resolve().then(run).then(value=>{record.scope=scope?.();return value})
+    record.promise=promise
+    this.records.set(id,record)
     return await promise
   }
 }

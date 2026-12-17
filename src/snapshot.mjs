@@ -9,7 +9,7 @@ export async function snapshot(p,{include,blocks},signal){
   if(blocks.length)wanted.add('blocks')
   const s=await p.inspect(undefined,signal,blocks)
   const b=p.live
-  const result={player:p.name,world:s.world,tick:s.tick,marker:p.journal.mark(),paperMarker:s.paperMarker}
+  const result={player:p.name,evidence:s.evidence,world:s.world,tick:s.tick,marker:p.journal.mark(),paperMarker:s.paperMarker}
   if(wanted.has('pose'))result.pose={client:point(b.entity.position),server:s.position,
     distance:s.comparison.positionDistance,mode:s.gameMode}
   if(wanted.has('vitals'))result.vitals={health:b.health,serverHealth:s.health,food:b.food,xp:b.experience?.level}

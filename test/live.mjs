@@ -65,8 +65,13 @@ try{
   check('client events and server log agree')
   const reg=await call('registry',{kind:'items',query:cfg.item})
   assert.equal(reg.results[0].name,cfg.item)
+  // Spawn and the workbench straddle the x=0 chunk boundary. The floor
+  // becoming visible says nothing about the neighboring column.
+  const tableState=await inspect(A,table)
+  assert.equal(tableState.block,'minecraft:crafting_table')
+  await call('wait',{player:A,expect:{op:'block',at:table,expected:'crafting_table'},timeoutMs:8000})
   const found=await call('scan',{player:A,kind:'blocks',match:'crafting_table'})
-  assert.deepEqual(found.blocks[0].at,table)
+  assert.deepEqual(found.blocks[0]?.at,table,'Nearest crafting table differs from the observed fixture block')
   check('registry and block search',table)
   const firstMarker=home.state.marker
   const restart=await call('lab',{op:'restart'})

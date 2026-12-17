@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' file:; base-uri 'none'; form-action 'none'">
+<title>Tickbridge 2.0 · Live verification</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f4ed;color:#173732;font:15px/1.53 system-ui,sans-serif}
+main,header>div{max-width:1180px;padding:0 32px;margin:auto}header{background:#123a33;color:#fff;padding:22px 0 42px}
+.brand,.controls,.title,.legend{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.brand{font-size:13px;font-weight:650;letter-spacing:1px;color:#ceebd2;border-bottom:1px solid #ffffff36;padding-bottom:18px}
+.brand b{color:#fff;font-size:17px}.brand i{display:inline-block;width:14px;height:14px;background:#d1f58a;box-shadow:6px -6px 0 #40896b;margin-right:13px;transform:translateY(2px)}
+h1{font-size:clamp(35px,5vw,62px);letter-spacing:-.05em;line-height:1.04;margin:32px 0 12px}
+h2{font-size:25px;letter-spacing:-.03em;margin:0}h3{font-size:17px;margin:6px 0 12px}
+header p{max-width:820px;color:#deeee1;margin:0}a{color:#17634a;text-underline-offset:3px}header a{color:#dcf6b3}
+section{margin:30px 0;border-top:1px solid #c4d2c8;padding-top:25px}
+.facts,.charts,.shots{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin:22px 0}
+.facts>div,article,.frame{background:white;border:1px solid #e0e6dc;border-radius:12px;padding:20px;min-width:0}
+.facts strong{display:block;font-size:30px;font-weight:650;letter-spacing:-.04em}.facts span,.sub,small{font-size:13px;color:#526960}
+.charts{grid-template-columns:repeat(3,1fr)}.bar{display:grid;grid-template-columns:15px auto 55px;gap:8px;align-items:center;font-size:13px;line-height:2;font-variant-numeric:tabular-nums}
+.track{border-radius:3px;background:#ecf0ea;overflow:hidden}.track div{height:12px;background:#a0afa7}.bar.b .track div{background:#178164}
+.bar b{text-align:right}.legend{justify-content:flex-start;font-size:13px;color:#526960}.legend b{color:#17634a}
+select,input{font:inherit;border:1px solid #afc0b9;padding:7px 12px;border-radius:7px;color:inherit;background:white}
+input{max-width:100%;width:205px}.frame{padding:0;overflow:auto}table{border-collapse:collapse;min-width:740px;width:100%;text-align:left;font-size:14px}
+th,td{padding:11px 15px;border-bottom:1px solid #e6ebe3;vertical-align:top}th{font-size:12px;color:#526960;background:#f8faf5}
+td span{color:#166749;background:#e6f5ea;padding:2px 6px;border-radius:4px;display:inline-block;font-size:12px}
+code{font:12px/1.6 ui-monospace,Consolas,monospace;overflow-wrap:anywhere;white-space:normal;user-select:all}
+details>summary{cursor:pointer;color:#166749}details[open] summary{font-weight:bold}td:last-child{max-width:300px}td details p{margin:7px 0}
+.caveat{border-left:3px solid #bb751f;background:#fff7e6;padding:12px 18px;font-size:14px;color:#6b4615}
+.shots{grid-template-columns:repeat(2,1fr)}.shots img{width:100%;height:auto;display:block;border-radius:6px}
+.shots p{margin:8px 0 0}.shots code{display:block;margin-top:8px}.shots article{padding:15px}
+footer{margin:42px 0;font-size:13px;overflow-wrap:anywhere}
+@media(max-width:740px){main,header>div{padding:0 16px}.charts,.shots{grid-template-columns:1fr}.facts{grid-template-columns:1fr 1fr}.facts>div{padding:14px}.facts strong{font-size:25px}.controls{justify-content:flex-start}.brand{font-size:11px}}
+</style>
+</head>
+<body>
+<header><div>
+<div class="brand"><b><i></i>VOXELSTEAD</b><span id="stamp"></span></div>
+<h1>Tickbridge 2.0</h1>
+<p>Live verification for Minecraft Java. Select a server to review the exact checks, pinned artifact and command to repeat the run.</p>
+</div></header>
+<main>
+<div class="facts" id="facts"></div>
+<div class="legend"><a id="raw">Local results</a><a href="../docs/verification.json">Verification index</a><a href="../docs/benchmark-v2.json">Benchmark data</a><a href="../docs/verification.md">Lab setup</a></div>
+<div id="reruns"></div>
+<section>
+<div class="title"><h2>Time to verified movement</h2><select id="where" aria-label="Benchmark environment"><option value="local">Local lab</option><option value="ci">CI workflow</option></select></div>
+<p class="sub">P95 in milliseconds, including the 300 ms walk and the server readback. Each bot count shares 20 reads per second. Lower is faster.</p>
+<div class="legend"><span>A &nbsp;1.2 baseline</span><b>B &nbsp;2.0 candidate</b></div>
+<div class="charts" id="charts"></div>
+<div class="frame"><table><thead><tr><th>Bots</th><th>Cache p95</th><th>Fresh p95</th><th>Cancel p95</th><th>Dispatch p95</th><th>Timer p95</th><th>False successes</th></tr></thead><tbody id="metrics"></tbody></table></div>
+<p class="caveat" id="timing"></p>
+</section>
+<section>
+<div class="title"><h2>Server matrix</h2><div class="controls"><input id="query" type="search" placeholder="Find a server or version" aria-label="Find a server or version"><select id="group" aria-label="Check group"><option value="">All groups</option></select></div></div>
+<p class="sub" id="count" aria-live="polite"></p>
+<div class="frame"><table><thead><tr><th>Target</th><th>Group</th><th>Route</th><th>Driver</th><th>Runtime</th><th>Checked effects and replay</th></tr></thead><tbody id="rows"></tbody></table></div>
+</section>
+<section>
+<h2>Two-player order recovery</h2>
+<p class="sub">One lost response, one reconnect, one retry and a normal restart. Each player begins with 100 coins.</p>
+<div class="frame"><table><thead><tr><th>Profile</th><th>Transport</th><th>Debits</th><th>Balance</th><th>Witness balance</th><th>Buyer inventory</th></tr></thead><tbody id="orders"></tbody></table></div>
+</section>
+<section>
+<div class="title"><h2>Real client captures</h2><select id="variant" aria-label="Pack variant"><option value="expected">Expected items</option><option value="swapped">Swapped items</option></select></div>
+<p class="sub" id="caption"></p>
+<div id="shots" class="shots"></div>
+</section>
+<footer id="foot"></footer>
+</main>
+<script type="application/json" id="evidence">__DATA__</script>
+<script>
+'use strict'
+const {local,ci,bench,images}=JSON.parse(document.getElementById('evidence').textContent)
+const el=id=>document.getElementById(id)
+function add(parent,tag,text,kind){
+  const node=document.createElement(tag)
+  if(text!==undefined)node.textContent=text
+  if(kind)node.className=kind
+  parent.append(node)
+  return node
+}
+const fixed=n=>n.toFixed(2)
+const ms=n=>fixed(n)+' ms'
+function fact(value,label){
+  const d=add(el('facts'),'div')
+  add(d,'strong',value)
+  add(d,'span',label)
+}
+const inLab=ci.runner==='act'?'local GitHub Actions run with act':'private CI run'
+el('stamp').textContent=local.started.slice(0,10)+'   /   '+local.platform+'   /   Node '+local.node
+el('raw').href=local.result.slice(8)
+el('where').lastElementChild.textContent=ci.runner==='act'?'CI workflow (act)':'Private CI'
+for(const result of [local,ci])for(const replay of result.replays){
+  const row=add(el('reruns'),'p',undefined,'caveat')
+  row.append((result===local?'Local':'CI workflow')+' · '+(replay.target
+    ?replay.target+' failed during '+replay.at+' in the first run. The complete single-target replay passed on the same source. '
+    :'The initial pack test failed at '+replay.at+'. Both versions passed the isolated replay on the same source. '))
+  if(result===ci)add(row,'code',replay.replay)
+  if(result===local)add(row,'a','Replay record').href=replay.result.slice(8)
+}
+fact(local.steps.find(s=>s.id==='unit').tests,'Automated tests passed')
+fact(local.matrix.length,'Target runs per environment')
+fact(local.purchases.length,'Order recovery checks')
+fact(local.packs.length,'Verified client versions')
+function charts(){
+  el('charts').replaceChildren()
+  el('metrics').replaceChildren()
+  const tiers=bench[el('where').value].tiers
+  const peak=Math.max(...tiers.map(r=>r.p95Ms.effect))
+  for(const b of tiers.filter(r=>r.arm==='B')){
+    const a=tiers.find(r=>r.arm==='A'&&r.bots===b.bots)
+    const panel=add(el('charts'),'article')
+    add(panel,'h3',b.bots+(b.bots===1?' bot':' bots'))
+    for(const row of [a,b]){
+      const bar=add(panel,'div',undefined,'bar '+row.arm.toLowerCase())
+      add(bar,'span',row.arm)
+      const track=add(bar,'div',undefined,'track')
+      add(track,'div').style.width=(100*row.p95Ms.effect/peak)+'%'
+      add(bar,'b',fixed(row.p95Ms.effect))
+    }
+    const change=(b.p95Ms.effect/a.p95Ms.effect-1)*100
+    add(panel,'small',Math.abs(change).toFixed(1)+'% '+(change<=0?'faster':'slower')+' at p95')
+    const tr=add(el('metrics'),'tr')
+    for(const v of [b.bots,ms(b.p95Ms.cache),ms(b.p95Ms.fresh),ms(b.p95Ms.cancel),ms(b.workerDispatchP95MaxMs),ms(b.rawTimerP95MaxMs),b.falseSuccesses.reduce((s,n)=>s+n,0)])
+      add(tr,'td',v)
+  }
+  el('timing').textContent='The raw Windows timer includes OS wake-up delay. An idle process measured 16.63 ms at p95. The dispatch column times work after a worker posts it. The target for both readings is 10 ms.'
+}
+el('where').onchange=charts
+charts()
+for(const name of new Set(local.matrix.map(r=>r.group)))add(el('group'),'option',name).value=name
+function matrix(){
+  el('rows').replaceChildren()
+  const shown=local.matrix.filter(r=>(!el('group').value||r.group===el('group').value)&&
+    (r.target+' '+r.route+' '+r.driver+' '+r.client).includes(el('query').value.toLowerCase().trim()))
+  const states=shown.flatMap(r=>Object.values(r.checks))
+  el('count').textContent=shown.length+' of '+local.matrix.length+' target runs · '+
+    states.filter(s=>s==='pass').length+' checks passed · '+states.filter(s=>s==='skipped').length+
+    ' skipped. Support applies only to the listed checks and route.'
+  for(const r of shown){
+    const tr=add(el('rows'),'tr')
+    const target=add(tr,'td')
+    add(target,'b',r.target)
+    add(target,'div','Build '+r.build,'sub')
+    if(local.replays.some(x=>x.target===r.target&&x.id===r.group))add(target,'small','Passed on local replay')
+    add(tr,'td',r.group)
+    add(tr,'td',r.route)
+    add(tr,'td',r.target.startsWith('folia')?'Region probe':r.driver)
+    add(tr,'td',r.java?'Java '+r.java:'Native x64')
+    const info=add(add(tr,'td'),'details')
+    const checks=Object.entries(r.checks)
+    const names=state=>checks.filter(([,status])=>status===state).map(([name])=>name)
+    const summary=add(info,'summary')
+    add(summary,'span',names('pass').length+' passed')
+    if(names('skipped').length)add(summary,'small',' · '+names('skipped').length+' skipped')
+    for(const source of ['bot','server','mcp']){
+      const group=names('pass').filter(k=>r.sources[k]===source)
+      if(group.length)add(info,'p',source.toUpperCase()+' · '+group.join(', '))
+    }
+    if(names('skipped').length)add(info,'p','Skipped '+names('skipped').join(', '))
+    add(info,'code','node matrix.mjs --group '+r.group+' --target '+r.target)
+    add(info,'p','Server SHA-256','sub')
+    add(info,'code',r.sha256)
+    const replay=local.replays.find(x=>x.target===r.target&&x.id===r.group)
+    const proof=replay?.proof??local.steps.find(x=>x.id===r.group).proof
+    add(add(info,'p'),'a','Open local evidence').href=proof.slice(8)
+  }
+}
+el('group').onchange=el('query').oninput=matrix
+matrix()
+for(const p of local.purchases){
+  const tr=add(el('orders'),'tr')
+  for(const value of [p.profile,p.mode.toUpperCase(),p.debits,p.balance,p.witnessBalance,p.units+' × '+p.item])add(tr,'td',value)
+}
+function shots(){
+  el('shots').replaceChildren()
+  const variant=el('variant').value,normal=variant==='expected'
+  el('caption').textContent=normal?'Amber on the left and teal on the right. The active hash matches the compiled pack.':'The reversed colors triggered ITEM_VARIANT_MISMATCH on both clients. Each server kept running.'
+  for(const [i,p] of local.packs.entries()){
+    const panel=add(el('shots'),'article')
+    add(panel,'h3','Java '+p.version+' · '+(normal?'Passed':'Rejected as expected'))
+    const mode=p=>p.clientSessions===1?'in-process reload':'client rejoined after native exit '+p.recovery.exitCode
+    add(panel,'p','Local · '+mode(p)+' / CI · '+mode(ci.packs[i]),'sub')
+    const link=add(panel,'a')
+    link.href=images[i][variant]
+    const img=add(link,'img')
+    img.src=link.href
+    img.alt='Minecraft '+p.version+' with '+(normal?'amber and teal':'teal and amber')+' lanterns'
+    add(panel,'p','Active pack SHA-256','sub')
+    add(panel,'code',p[variant].active)
+  }
+}
+el('variant').onchange=shots
+shots()
+el('foot').textContent='Matched the local lab with the '+inLab+'. Source SHA-256 '+local.source
+</script>
+</body>
+</html>

@@ -169,12 +169,16 @@ export async function perform(p,a,signal) {
       await b.lookAt(new Vec3(...a.at).offset(0.5,0.5,0.5),true)
       break
     case 'walk': case 'jump': {
+      const start=b.entity.position.clone()
       const control=a.op==='jump'?'jump':a.direction
       try{
         b.setControlState(control,true)
         await sleep(a.ms??150,undefined,{signal})
       }finally{ b.clearControlStates() }
-      break
+      const moved=()=>a.op==='jump'?Math.abs(b.entity.position.y-start.y)>0.01:
+        Math.hypot(b.entity.position.x-start.x,b.entity.position.z-start.z)>0.01
+      if(!moved())await p.changes.wait(moved,450,signal)
+      return {from:point(start),to:point(b.entity.position)}
     }
     case 'goto': {
       const goal=goalFor(p,a.at,a.radius)
@@ -235,9 +239,10 @@ export async function perform(p,a,signal) {
     case 'build': {
       const plan=blueprint(p,a.blocks)
       requireThat(plan.ready,'INVALID_BLUEPRINT','Review the missing items and invalid cells.',plan)
+      const epoch=p.epoch
       const completed=[]
       for(const action of plan.actions){
-        requireThat(!signal.aborted && b===p.bot,'CANCELLED')
+        requireThat(!signal.aborted && b===p.bot && epoch===p.epoch,'CANCELLED')
         try{await perform(p,action,signal)}
         catch(error){throw new Failure('BUILD_INTERRUPTED','Check the world before resuming.',
           {completed,at:action.at,reason:error.code||'ACTION_FAILED'})}

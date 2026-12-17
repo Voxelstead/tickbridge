@@ -21,6 +21,7 @@ public final class Observer extends JavaPlugin implements Listener, PluginMessag
     static final String CHANNEL = "agentlab:inspect";
     private final Map<UUID, ArrayDeque<JsonObject>> events = new HashMap<>();
     private final Map<UUID, Integer> last = new HashMap<>();
+    private final Set<UUID> deferred = new HashSet<>();
     private final Map<UUID, Long> dropped = new HashMap<>();
     private final String generation = UUID.randomUUID().toString();
     private final Set<String> configured = new HashSet<>();
@@ -79,6 +80,7 @@ public final class Observer extends JavaPlugin implements Listener, PluginMessag
     @EventHandler public void quit(PlayerQuitEvent e) {
         events.remove(e.getPlayer().getUniqueId());
         last.remove(e.getPlayer().getUniqueId());
+        deferred.remove(e.getPlayer().getUniqueId());
         dropped.remove(e.getPlayer().getUniqueId());
     }
 
@@ -125,10 +127,13 @@ public final class Observer extends JavaPlugin implements Listener, PluginMessag
         if ((!batch && parts.length != 1 && parts.length != 4) || !parts[0].matches("[a-f0-9-]{36}")) return;
         UUID id = p.getUniqueId();
         int tick = Bukkit.getCurrentTick();
-        if (Objects.equals(last.get(id), tick)) return;
-        last.put(id, tick);
-        getServer().getScheduler().runTask(this, () -> {
+        if (!Bukkit.isPrimaryThread() || deferred.contains(id)) return;
+        // Answer on the receiving tick when possible. A second read in the
+        // same tick owns one deferred slot instead of being silently dropped.
+        Runnable respond = () -> {
+            deferred.remove(id);
             if (!p.isOnline() || !allowed(p)) return;
+            last.put(id, Bukkit.getCurrentTick());
             JsonObject data = new JsonObject();
             data.addProperty("nonce", parts[0]);
             data.addProperty("uuid", id.toString());
@@ -179,6 +184,10 @@ public final class Observer extends JavaPlugin implements Listener, PluginMessag
             events.getOrDefault(id, new ArrayDeque<>()).forEach(recent::add);
             data.add("events", recent);
             p.sendPluginMessage(this, CHANNEL, data.toString().getBytes(StandardCharsets.UTF_8));
-        });
+        };
+        if (Objects.equals(last.get(id), tick)) {
+            deferred.add(id);
+            getServer().getScheduler().runTask(this, respond);
+        } else respond.run();
     }
 }

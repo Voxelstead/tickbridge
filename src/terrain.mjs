@@ -238,10 +238,11 @@ export class Library{
     const {origin,size,kind,ids}=g
     const dimension=p.live.game.dimension
     const digest=sha(Buffer.concat([Buffer.from(JSON.stringify([p.cfg.id,dimension,origin,size,kind])),Buffer.from(ids.buffer)]))
-    const entry={...g,ref,dimension,digest,session:p.journal.session,epoch:p.epoch}
+    const capturedAt=Date.now()
+    const entry={...g,ref,dimension,digest,capturedAt,session:p.journal.session,epoch:p.epoch}
     if(this.entries.size===16)this.entries.delete(this.entries.keys().next().value)
     this.entries.set(ref,entry)
-    return {ref,digest,dimension,kind,origin,size}
+    return {ref,digest,dimension,kind,origin,size,capturedAt}
   }
   get(p,ref){
     const e=this.entries.get(ref)

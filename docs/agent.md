@@ -23,6 +23,33 @@ One stdio process manages a version profile, its players, and optionally a local
 | [menu.mjs](../src/menu.mjs) | Visible item labels, menu history, and strict selectors |
 | [AgentObserver](../plugins/Observer/Observer.java) | Observations collected on Paper’s main thread and returned over `agentlab:inspect` |
 | [LabShop](../plugins/LabShop/LabShop.java) | Sample shop with menu-based purchases, inventory changes, and persistent balances |
+| [evidence.mjs](../src/evidence.mjs) | Shared request limits, stale response checks and event recovery |
+| [orders.mjs](../src/orders.mjs) | Resolves a lost response against the LabShop ledger before a purchase can be repeated |
+| [renderer.mjs](../src/renderer.mjs) | Runs a single bounded render worker per MCP process |
+| [blockbench.mjs](../src/blockbench.mjs) | Validates the configured model through optional Blockbench MCP and compiles local ZIP files |
+| [conformance.mjs](../src/conformance.mjs) | Runs the same player assertions on each attach target |
+
+## Evidence and recovery
+
+Read `mc_status` before connecting. `capabilities` describes available integrations, `grants` contains player permissions and exact commands, `readiness` describes the current connections and lab phase, and `testStatus` records live observations for this session. A registry entry alone gives no support guarantee. Cross-version results live in the separate [matrix report](verification.md).
+
+A successful RPC acknowledges completion of the tool call. Use `effect.status` for the action outcome. `confirmed` requires server evidence. `observed` identifies bot observations. Treat `unconfirmed` as pending until the intended postcondition is observed. A denial or a sold-out receipt means `rejected`. A scenario lists completed steps and counts assertions. Its `unconfirmed` indices identify actions whose own responses need a separate check. For parallel failures inspect `detail.index`, `done` and `otherFailures`. Earlier changes remain in the world.
+
+An evidence record identifies the source, coverage, observation time and age at response construction. Bot reads use the local world cache. Age measures the time since reading or capturing that data. Use a fresh Paper tick for independent verification. An unloaded cell remains unknown. Preview pixels come from a model or survey. Only a client framebuffer can verify the final texture selection. A reconnect, respawn, dimension change or backend transfer invalidates old observations and region references. Refresh the session marker before retrying.
+
+Use `mc_purchase` for the fixed LabShop offer. Pass just the player and a stable, unique `requestId`. A response loss, cancellation or reconnect requires reconciliation with that same ID. The server stores each order in the player's persistent data. Retrying queries the ledger first. One paid order remains paid across a normal restart of the same world. A fresh world has independent state. Check the buyer inventory, debit count and witness observation. Generic commands and third-party shops need their own reconciliation protocol.
+
+### When a request fails
+
+| Signal | How to continue |
+| --- | --- |
+| `OVERLOADED` | The handler rejected the call before starting it. Reduce concurrency, check `mc_status.load` and retry a read after a short delay. |
+| `RENDER_BUSY` | Wait for the current frame to finish. A second grid will not be queued. |
+| `STALE_OBSERVATION` | Record a new marker in the current world, reacquire any region references and inspect the intended effect before deciding whether to repeat an action. |
+| `gap: true` or `TRACE_GAP` | Use the resynchronized state and the new cursor. A missing historical event cannot be inferred from this snapshot. |
+| `UNRESOLVED_ORDER` | Keep the order ID and check the ledger and inventory. Issuing a new ID could authorize another debit. |
+
+The default budget allows 32 active requests and replenishes 80 credits a second up to 192 credits. A scenario, view, model, construction or survey costs four credits. Other ordinary calls cost one. Status, metrics and cancellation stay available independently. When managing multiple processes, split the intended workload across them.
 
 ## Tools
 
@@ -57,6 +84,8 @@ Call `tools/list` for the input schemas. With `--compact`, use `mc_describe` for
 | `mc_recipes` | Ranks recipes by missing ingredients for a requested `item` and `times`. Reports nearby table coordinates if needed. |
 | `mc_blueprint` | Plans nearby placements, checks supplies and supports, and lists conflicts without changing the world. |
 | `mc_registry` | Searches `items`, `blocks`, or `entities` by name using `query`. |
+| `mc_purchase` | Buys four planks for 20 coins in LabShop. Repeating an order checks the same player's durable ledger. |
+| `mc_pack` | Builds a local ZIP for one supported Minecraft version from the operator-selected Blockbench file. Requires `--blockbench`. |
 | `mc_act` | Performs one action and returns the resulting state and the event marker captured before the action. |
 | `mc_wait` | Waits for a condition or a timeout. A mismatch includes the expected and observed values. |
 | `mc_events` | Reads events using `session` and `after`. For the next page, set `after` to the returned `cursor`. |
@@ -103,9 +132,10 @@ The lab allows one change at a time per player. A scenario reserves all particip
 
 ## Retries and observation limits
 
-- Each MCP process remembers the results or errors of up to 1,024 write requests. Reusing an ID with the same validated arguments returns the original result. Changing the arguments produces `REQUEST_CONFLICT`. Starting a new MCP process clears this history.
-- The event log holds 256 entries per connection, the Paper log holds 600 lines, and the action trace holds 100 entries per player. After `TRACE_GAP` or `STALE_CURSOR`, take a new snapshot.
+- Each MCP process remembers the results or errors of up to 1,024 write requests. Reusing an ID with the same validated arguments returns the original result in the current context. An expired context yields `STALE_RESULT`. Cancellations have an independent pool of 8,192 IDs. LabShop purchases use the server ledger. Changing the arguments produces `REQUEST_CONFLICT`. Starting a new MCP process clears this history.
+- The event log holds 256 entries per connection, the Paper log holds 600 lines, and the action trace holds 100 entries per player. After a wrap, `mc_events` returns `gap`, `historyComplete: false` and a fresh `resynchronized` player state. A Paper event assertion reports `TRACE_GAP` with a current snapshot. Resume from its marker. Historical outcomes in the gap remain unknown. After `STALE_CURSOR`, read the current state again.
 - The Observer reports up to 32 recent player events, totals items in the main inventory, and checks loaded blocks within eight blocks of the player. The totals exclude equipped armor, the offhand slot, and items on the cursor.
+- The per-process budget covers all players. At most 32 ordinary operations run concurrently. The token bucket refills at 80 units per second up to 192 units. Surveys, models, renders, construction and scenarios cost four units each. Other ordinary calls cost one. `OVERLOADED` rejects work before it starts. Status, metrics and cancellation stay available.
 - Both `mc_events` and `mc_logs` accept `waitMs` up to 30,000. For events, `kinds` can filter the returned entries. Pass the new cursor even after an empty result. For logs, capture a cursor from `mc_status.paper.log` before the triggering action. If you request a wait without a log cursor, it starts at the end of the current log.
 - A `cancelled` inventory click means Paper suppressed the default Minecraft behavior. A shop plugin can still complete the transaction. Check the resulting inventory and balance.
 - After `TIMEOUT_UNKNOWN_OUTCOME` or `CANCELLED`, reconnect if necessary and check what happened before trying again. Disconnecting cannot undo a click the server already processed.

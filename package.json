@@ -1,6 +1,6 @@
 {
   "name": "@voxelstead/tickbridge",
-  "version": "1.2.0",
+  "version": "2.0.0",
   "private": true,
   "type": "module",
   "engines": {
@@ -18,7 +18,12 @@
     "test:palette": "node test/palette.mjs",
     "preview": "node preview.mjs",
     "benchmark": "node test/benchmark.mjs",
-    "suite": "node suite.mjs"
+    "suite": "node suite.mjs",
+    "matrix": "node matrix.mjs",
+    "test:shop": "node test/shop.mjs",
+    "test:packs": "node test/packs.mjs",
+    "test:load": "node test/load.mjs",
+    "verify": "node verify.mjs"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "1.32.2",

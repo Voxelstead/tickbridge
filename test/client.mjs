@@ -21,5 +21,5 @@ export async function connect(...args){
     }
     return data
   }
-  return {client,call}
+  return {client,call,transport}
 }

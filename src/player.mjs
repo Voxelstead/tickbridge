@@ -1,12 +1,14 @@
+import { negotiate264 } from '../drivers/264/index.mjs'
 import { performance } from 'node:perf_hooks'
 import { join } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
-import { root } from './config.mjs'
+import { root,protocols } from './config.mjs'
 import { bounded, Changes, Failure, Journal, point, item, safeText, requireThat } from './core.mjs'
 import { Observer, channel, markerFor } from './observer.mjs'
 import { plain, Screens } from './menu.mjs'
 import { movementPolicy } from './planning.mjs'
 import { perform, waitCondition } from './actions.mjs'
+import { evidence, effect, fence } from './evidence.mjs'
 import { authorize } from './contracts.mjs'
 
 const receiptPattern = /^LAB (STATE|DENIED|SOLD_OUT|BOUGHT|HOME) balance=(\d+) count=(\d+) item=(minecraft:\w+) uuid=([0-9a-f-]+) x=(-?\d+) z=(-?\d+) plot=(minecraft:\w+)$/
@@ -24,6 +26,7 @@ export class Player {
     this.journal = new Journal()
     this.connected = false
     this.revision = 0
+    this.epoch=0
     this.trace = []
     this.changes=new Changes()
     this.screens=new Screens()
@@ -38,6 +41,17 @@ export class Player {
 
   get ref() {return this.journal.session+':'+this.revision}
 
+  invalidate(reason){
+    this.epoch++
+    this.revision++
+    this.shopWindow=undefined
+    this.storageWindow=undefined
+    this.screens=new Screens()
+    this.journal.reset()
+    this.journal.append('context',{reason,epoch:this.epoch})
+    this.changes.notify()
+  }
+
   status(){
     return {player:this.name,connected:this.connected,busy:!!(this.operation||this.plan),
       marker:this.journal.mark(),lastError:this.lastError,
@@ -48,7 +62,8 @@ export class Player {
     const b=this.live
     const w=b.currentWindow
     const p=b.entity.position
-    return {...this.status(),client:b.version,protocol:b.protocolVersion,username:b.username,
+    return {...this.status(),evidence:{...evidence('bot','local player'),epoch:this.epoch,
+      login:this.login,spawn:this.connected,inventorySync:this.inventorySync},client:b.version,protocol:b.protocolVersion,username:b.username,
       dimension:b.game.dimension,mode:b.game.gameMode,position:point(p),health:b.health,food:b.food,
       xp:b.experience?.level,yaw:b.entity.yaw,pitch:b.entity.pitch,held:item(b.heldItem),
       inventory:(w||b.inventory).items().map(item),cursorItem:item((w || b.inventory).selectedItem),
@@ -80,6 +95,8 @@ export class Player {
     this.shopWindow=undefined
     this.storageWindow=undefined
     this.connected=false
+    this.login=false
+    this.inventorySync=false
     this.observer?.close()
     this.observer=undefined
     this.changes.notify()
@@ -100,31 +117,37 @@ export class Player {
       const address={host:c.host,port:c.port,version:c.client}
       const {protocol}=this.driver
       let info
-      for(let i=0;i<3;i++){
+      for(let i=0;i<5;i++){
         try {
           info=await protocol.ping({...address,closeTimeout:3500,noPongTimeout:1000})
           break
         } catch(e) {
-          if(i===2) throw new Failure('UNREACHABLE', 'Could not ping the configured server. Check host, port and readiness.')
-          await sleep(350)
+          if(i===4) throw new Failure('UNREACHABLE', 'Could not ping the configured server. Check host, port and readiness.',{reason:safeText(e.code||e.message,100)})
+          requireThat(!abort.aborted,'CANCELLED')
+          await sleep(250*(i+1),undefined,{signal:abort})
         }
       }
-      requireThat(info.version.protocol===c.protocol,'WRONG_PROTOCOL','Select a matching driver.',
+      requireThat(info.version.protocol===c.protocol||c.route==='via'&&info.version.protocol===protocols[c.backend],'WRONG_PROTOCOL','Select a matching driver.',
         {expected:c.protocol,received:info.version.protocol})
-      if (c.managed) requireThat(JSON.stringify(info.description).includes(c.marker),'WRONG_TEST_SERVER')
+      if (c.managed||c.attach&&c.marker) requireThat(JSON.stringify(info.description).includes(c.marker),'WRONG_TEST_SERVER')
       requireThat(!abort.aborted,'CANCELLED')
+      this.epoch++
+      this.login=false
+      this.inventorySync=false
       this.journal.reset()
       this.screens=new Screens()
       this.lastError=undefined
+      this.kickCode=undefined
       const b=this.driver.mineflayer.createBot({...address,username:this.name,auth:c.auth,hideErrors:true,
         logErrors:false,viewDistance:'tiny',defaultChatPatterns:false,
         profilesFolder:join(root,'runtime','auth',this.name),
         onMsaCode:code=>console.error('Microsoft sign-in required. '+code.message)})
+      if(c.id==='264')negotiate264(b._client)
       this.bot=b
       this.watch(b)
       try {
         await this.changes.wait(()=>{
-          if(this.bot!==b || this.lastError) throw new Failure('JOIN_FAILED',this.lastError||'Connection closed during login.')
+          if(this.bot!==b || this.lastError) throw new Failure(this.kickCode??'JOIN_FAILED',this.lastError||'Connection closed during login.')
           return this.connected
         },c.auth==='microsoft'?150000:23000,abort)
         requireThat(b.protocolVersion===c.protocol,'WRONG_PROTOCOL')
@@ -154,9 +177,17 @@ export class Player {
     })
     b.once('spawn',active(this,b,()=>b.inventory.on('updateSlot',active(this,b,changed))))
     on('error',e=>{this.lastError=safeText(e.message);emit('error',{message:this.lastError})})
-    on('kicked',msg=>{this.lastError=display(msg);emit('kick',{reason:this.lastError})})
+    on('kicked',msg=>{
+      const reason=String(msg?.value?.fallback?.value??msg?.fallback??msg?.value?.translate?.value??display(msg))
+      if(/please install (?:neo)?forge|requires? (?:a )?(?:fabric|(?:neo)?forge|client mod)|missing required (?:client )?mods?|multiplayer\.disconnect\.incompatible_mod/i.test(reason))
+        this.kickCode='CLIENT_MOD_REQUIRED'
+      this.lastError=safeText(reason,240)
+      emit('kick',{reason:this.lastError,code:this.kickCode})
+    })
     on('end',reason=>{
       this.connected=false
+      this.login=false
+      this.inventorySync=false
       this.bot=undefined
       this.shopWindow=undefined
       this.storageWindow=undefined
@@ -165,9 +196,21 @@ export class Player {
       this.revision++
       emit('end',{reason:safeText(reason)})
     })
+    let dimension
+    on('login',()=>{
+      if(this.login)this.invalidate('backend')
+      this.login=true
+      dimension=b.game.dimension
+      emit('login')
+    })
+    on('game',()=>{
+      if(dimension!==undefined&&dimension!==b.game.dimension)this.invalidate('dimension')
+      dimension=b.game.dimension
+    })
+    b._client.on('window_items',active(this,b,packet=>{if(packet.windowId===0){this.inventorySync=true;changed()}}))
     on('spawn',()=>{this.connected=true;emit('spawn',{at:point(b.entity.position)})})
     on('death',()=>emit('death'))
-    on('respawn',()=>{this.epoch=(this.epoch??0)+1;emit('respawn',{dimension:b.game.dimension})})
+    on('respawn',()=>{this.invalidate('respawn');emit('respawn',{dimension:b.game.dimension})})
     on('playerJoined',player=>emit('join',{player:safeText(player.username,32)}))
     on('playerLeft',player=>emit('quit',{player:safeText(player.username,32)}))
     on('experience',()=>emit('experience',{level:b.experience?.level}))
@@ -209,7 +252,10 @@ export class Player {
     requireThat(this.cfg.observer,'OBSERVER_DISABLED')
     const b=this.live
     requireThat(this.observer,'OBSERVER_UNAVAILABLE')
+    const check=fence(this)
+    const started=Date.now()
     const reply=await this.observer.read(positions,signal)
+    check()
     requireThat(this.bot===b,'DISCONNECTED')
     {
       if(this.cfg.managed) requireThat(reply.version===this.cfg.server && reply.build===this.cfg.build,'BUILD_MISMATCH')
@@ -232,7 +278,8 @@ export class Player {
         positionDistance:+b.entity.position.distanceTo(new this.driver.Vec3(...position)).toFixed(3),
         blockMatches:at?(clientBlock?'minecraft:'+clientBlock.name===block:null):undefined}
       const paperMarker=markerFor(reply,this.journal.session)
-      return {source:'paper',player:this.name,version,build,uuid,tick,world,position,health,gameMode,
+      return {source:'paper',evidence:evidence('server','player and requested loaded blocks',started,
+          {tick,requested:positions.length,known:reply.blocks.filter(Boolean).length}),player:this.name,version,build,uuid,tick,world,position,health,gameMode,
         tps,mspt,online,plugins,view,inventory,block,events,comparison,paperMarker,
         droppedThrough:reply.droppedThrough,blocks:at?undefined:reply.blocks}
     }
@@ -271,14 +318,16 @@ export class Player {
       const before=this.journal.mark(),start=performance.now()
       const duration=()=>+(performance.now()-start).toFixed(2)
       try{
+        const check=fence(this)
         const result=await perform(this,action,abort)
+        check()
         const after=this.journal.mark()
         const w=this.live.currentWindow
         const state=brief?{player:this.name,marker:after,position:point(this.bot.entity.position),
           menu:w?{id:w.id,ref:this.ref}:null}:{...this.state(),busy:!!this.plan}
         const safe=['chat','command'].includes(action.op)?{op:action.op,redacted:true}:action
         this.trace.push({action:safe,session:before.session,from:before.after,to:after.after,elapsedMs:duration()})
-        return {action:action.op,before,...result,state}
+        return {action:action.op,before,...result,effect:effect(action,result),state}
       }catch(e){
         this.trace.push({op:action.op,error:e.code||'ACTION_FAILED',session:before.session,
           from:before.after,to:this.journal.cursor,elapsedMs:duration()})
@@ -287,7 +336,10 @@ export class Player {
     },signal,20000)
   }
 
-  wait(condition,timeout,signal) {
-    return waitCondition(this,condition,timeout,signal)
+  async wait(condition,timeout,signal) {
+    const check=fence(this)
+    const result=await waitCondition(this,condition,timeout,signal)
+    check()
+    return {...result,evidence:evidence(condition.op.startsWith('paper_')?'server':'bot',condition.op)}
   }
 }
