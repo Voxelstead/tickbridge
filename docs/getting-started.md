@@ -2,6 +2,8 @@
 
 # Getting started
 
+**For automatic setup**, paste the [two-line prompt](../README.md#paste-this-into-your-agent) into your coding agent. The full prompt includes your explicit acceptance of the [Minecraft EULA](https://www.minecraft.net/en-us/eula) for the local test lab. Choose the MCP-only prompt to connect without preparing Paper. Use this guide for manual setup or a custom server.
+
 Choose the world your agent can access. For a first plugin test, use the local Paper lab. For an existing server, start with read-only access and a dedicated test player.
 
 ## Choose a mode
