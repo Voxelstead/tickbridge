@@ -4,8 +4,8 @@
 
 <p align="center">
   <a href="#paste-this-into-your-agent"><strong>Setup prompt</strong></a> &nbsp;·&nbsp;
-  <a href="#first-game-test">First test</a> &nbsp;·&nbsp;
   <a href="#client-setup">Clients</a> &nbsp;·&nbsp;
+  <a href="#example-requests">Examples</a> &nbsp;·&nbsp;
   <a href="docs/compatibility.md">Matrix</a> &nbsp;·&nbsp;
   <a href="CHANGELOG.md">v2.0</a>
 </p>
@@ -14,11 +14,11 @@
 
 ## Paste this into your agent
 
-Your coding agent can install Node.js and Java, configure MCP and test Paper for you. **Read the [Minecraft EULA](https://www.minecraft.net/en-us/eula) first.** If you accept it, paste both lines into an agent with terminal access.
+Your coding agent can install Node.js and Java, configure MCP and prepare a local Paper 26.3 server for you. **Read the [Minecraft EULA](https://www.minecraft.net/en-us/eula) first.** If you accept it, paste both lines into an agent with terminal access.
 
 ```text
 Install Tickbridge MCP using https://github.com/Voxelstead/tickbridge/blob/main/AGENTS.md
-I accept the Minecraft EULA for this local lab. Record my acceptance and run the shop test.
+I accept the Minecraft EULA for this local lab. Record my acceptance and prepare Paper 26.3.
 ```
 
 <details>
@@ -31,34 +31,7 @@ Verify mc_status only. Skip Paper setup and leave the EULA unchanged.
 
 </details>
 
-Your client may ask you to approve the local server or reload the session. [Manual setup](docs/clients.md) is available for apps without terminal access.
-
-## First game test
-
-To repeat the shop test through your agent’s own tools, paste this in chat.
-
-```text
-In an idle Tickbridge lab, have Alice buy four planks and retry the same order after reconnecting.
-Verify one debit and one sale witnessed by Bob. Stop the lab you started.
-```
-
-| Evidence | Expected on Paper 26.3 |
-| --- | --- |
-| LabAlice | 100 → 80 coins and four poplar planks |
-| LabBob | One sale message and all 100 coins |
-| Repeated order | `reconciled: true` and `debits: 1` |
-
-The [automated test](test/shop.mjs) also drops the first reply and checks that the purchase survives a server restart.
-
-<details>
-<summary><strong>Using a running server?</strong> Try a read-only check.</summary>
-
-```text
-Use Tickbridge to report the server version, permissions and connected players.
-Read their positions and inventories without joining, moving or changing anything.
-```
-
-</details>
+Paper starts briefly during initial preparation and then stops. Your agent checks the MCP connection and reports readiness. No players join and no gameplay tests run. Your client may ask you to approve the local server or reload the session.
 
 ## Client setup
 
@@ -66,7 +39,23 @@ Use it with [Claude Code](docs/clients.md#claude-code), [Claude Desktop](docs/cl
 
 For a client without terminal access, follow the [manual setup guide](docs/clients.md). You can also [attach to a running server](docs/getting-started.md#join-an-existing-server) or [test your own plugin](docs/getting-started.md#test-your-own-plugin).
 
-**For agents** · [Setup and verification](AGENTS.md) · [Exact MCP calls](docs/getting-started.md#connect-over-mcp) · [Tool reference](docs/agent.md#tools)
+**For agents** · [Setup and verification](AGENTS.md) · [Connection check](docs/getting-started.md#connect-over-mcp) · [Tool reference](docs/agent.md#tools)
+
+## Example requests
+
+**Check an existing connection**
+
+```text
+Use Tickbridge to report the server version, permissions and connected players.
+Read their positions and inventories without joining, moving or changing anything.
+```
+
+**Plan a plugin test**
+
+```text
+Read my plugin's source and propose a two-player test for its main command.
+Use the available Tickbridge tools to explain how you would verify the result.
+```
 
 ## Inspect a build
 
@@ -105,6 +94,7 @@ The runner writes combined JSON and JUnit results under `runtime/suites/`. The [
 | I want to… | Start here |
 | --- | --- |
 | Give the agent the right permissions | [Connection modes](docs/getting-started.md#choose-a-mode) · [Security](SECURITY.md) |
+| Try a two-player purchase | [Optional shop example](docs/getting-started.md#optional-shop-example) |
 | Write a multiplayer regression test | [Suite guide](docs/suites.md) · [Example scenarios](examples/) |
 | Reproduce a failure on one target | [Compatibility](docs/compatibility.md) · [Lab setup and replay](docs/verification.md) |
 | Review the measurements | [Performance](docs/performance.md) · [Verification index](docs/verification.json) · [Acceptance plan](ROADMAP.md) |

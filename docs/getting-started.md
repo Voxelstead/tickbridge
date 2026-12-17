@@ -56,7 +56,7 @@ node cli.mjs prepare --profile 261 --accept-eula
 
 Preparation verifies the pinned downloads, starts Paper once to fetch libraries and compiles the bundled plugins. It needs internet access on first use. Check `doctor` again for `prepared: true`. The lab listens on `127.0.0.1`. Port `45263` belongs to 263 and `45261` to 261.
 
-**Run a case.** The first command runs four related cases on Paper 26.3. The second runs the same cases across both prepared versions. Drop `--parallel` to reduce peak memory.
+**Optional test suite.** The first command runs four related cases on Paper 26.3. The second runs the same cases across both prepared versions. Drop `--parallel` to reduce peak memory.
 
 ```sh
 node suite.mjs examples/suite.json --profile 263
@@ -67,9 +67,18 @@ Open the reported directory under `runtime/suites/` for JSON and JUnit results. 
 
 ## Connect over MCP
 
-Generate the settings for [your client](clients.md) or adapt the [sample JSON](../examples/mcp.json) or [Codex TOML](clients.md#codex) with your own paths. Launch `server.mjs` with Node directly. The process waits for JSON-RPC on stdio. Call `mc_lab` with `start` or `fresh` when the lab is ready to use.
+Generate the settings for [your client](clients.md) or adapt the [sample JSON](../examples/mcp.json) or [Codex TOML](clients.md#codex) with your own paths. Launch `server.mjs` with Node directly. The process waits for JSON-RPC on stdio. List the tools and call `mc_status` with `{}`. Confirm the mode, version and permissions match the intended target. For a prepared local lab, check `paper.prepared`. This completes setup without joining players or starting a gameplay session.
 
-Use these calls to try a purchase on a prepared lab. Keep the same process open throughout the example. `fresh` starts a new world and disconnects any players in the current lab.
+### Optional shop example
+
+Run this example only when you want to test purchases and retries. Use a stopped, prepared lab with the bundled LabShop plugin. You can paste this request into your agent.
+
+```text
+In an idle Tickbridge lab, have Alice buy four planks and retry the same order after reconnecting.
+Verify one debit and one sale witnessed by Bob. Stop the lab you started.
+```
+
+For the exact MCP calls, keep the same process open throughout the example. `fresh` starts a new world and disconnects any players in the current lab.
 
 | Tool | Arguments |
 | --- | --- |
@@ -77,14 +86,21 @@ Use these calls to try a purchase on a prepared lab. Keep the same process open 
 | `mc_lab` | `{"op":"fresh","requestId":"world-1"}` |
 | `mc_session` | `{"player":"LabAlice","op":"join","requestId":"alice-1"}` |
 | `mc_session` | `{"player":"LabBob","op":"join","requestId":"bob-1"}` |
+| `mc_observe` | `{"player":"LabAlice"}` |
+| `mc_act` | `{"player":"LabAlice","action":{"op":"balance"},"requestId":"balance-1"}` |
 | `mc_purchase` | `{"player":"LabAlice","requestId":"order-1"}` |
 | `mc_session` | `{"player":"LabAlice","op":"leave","requestId":"leave-1"}` |
 | `mc_session` | `{"player":"LabAlice","op":"join","requestId":"alice-2"}` |
 | `mc_purchase` | `{"player":"LabAlice","requestId":"order-1"}` |
 | `mc_inspect` | `{"player":"LabAlice"}` |
-| `mc_lab` | `{"op":"stop","requestId":"stop-1"}` |
+| `mc_act` | `{"player":"LabBob","action":{"op":"balance"},"requestId":"balance-2"}` |
+| `mc_events` | Use Bob’s join marker as described below. |
 
-The second `mc_purchase` should report `reconciled: true`, `debits: 1`, `units: 4` and `balance: 80`. The item is `poplar_planks` on 263 and `oak_planks` on 261. Keep the same order ID when you lose the reply. A new order ID authorizes another purchase. This guarantee belongs to LabShop in the same world. Your own shop needs its own way to reconcile a lost reply.
+Save Bob's join `marker` before the purchase. Read `mc_events` with `player: "LabBob"`, the marker's `session` and `after` fields, and `limit: 64`. Follow the cursor if there are more events. Expect one matching `LAB SALE` message, Alice's balance of 80, Bob's balance of 100, four planks, one debit, `reconciled: true` on retry and no inventory differences in `mc_inspect`. A history gap leaves the message count unverified.
+
+When the task ends or a check fails, call `mc_lab` with `{"op":"stop","requestId":"stop-1"}` only for the test lab you started. For a third-party plugin, use its own commands and postconditions. The LabShop order ledger applies only to LabShop in the same world.
+
+The item is `poplar_planks` on 263 and `oak_planks` on 261. Keep the same order ID when you lose the reply. A new order ID authorizes another purchase.
 
 For menu clicks and preconditions, see the [26.3 purchase scenario](../examples/purchase.json). The [shop test](../test/shop.mjs) also checks Bob's sale message, both balances and persistence across a normal server restart.
 

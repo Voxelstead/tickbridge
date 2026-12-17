@@ -2,7 +2,7 @@
 
 # Tickbridge documentation
 
-Start with the [copyable setup prompt](../README.md#paste-this-into-your-agent) or use the [client configuration guide](clients.md). If your agent can already call `mc_status`, try the [two-player shop test](../README.md#first-game-test).
+Start with the [copyable setup prompt](../README.md#paste-this-into-your-agent) or use the [client configuration guide](clients.md). Once your agent can call `mc_status`, choose a task below.
 
 ## What are you working on?
 
@@ -11,7 +11,7 @@ Start with the [copyable setup prompt](../README.md#paste-this-into-your-agent) 
 | Connect an agent | [Clients and configuration](clients.md) | [JSON settings](../examples/mcp.json) |
 | Use an existing Minecraft server | [Grant player permissions](getting-started.md#join-an-existing-server) | [Read-only target](../examples/target.json) |
 | Test a Paper plugin | [Install a reviewed JAR](getting-started.md#test-your-own-plugin) | [Project configuration](../examples/project.json) |
-| Make a menu purchase | [Exact MCP calls](getting-started.md#connect-over-mcp) | [26.3 click scenario](../examples/purchase.json) |
+| Make a menu purchase | [Optional shop example](getting-started.md#optional-shop-example) | [26.3 click scenario](../examples/purchase.json) |
 | Run a multiplayer test | [Suites and checkpoints](suites.md) | [Four cases on two profiles](../examples/suite.json) |
 | Design and verify a building | [Modeling and Studio](modeling.md) | [Alpine lodge](../examples/lodge.json) |
 | Check resource packs | [Blockbench and real client captures](verification.md#resource-packs-and-client-evidence) | [Two lantern variants](../examples/lantern.bbmodel) |

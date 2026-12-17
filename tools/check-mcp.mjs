@@ -22,7 +22,7 @@ try {
   await client.connect(transport, timeout)
   const { tools } = await client.listTools({}, timeout)
   const names = new Set(tools.map(tool => tool.name))
-  for (const name of ['mc_status', 'mc_lab', 'mc_session', 'mc_observe', 'mc_purchase']) {
+  for (const name of ['mc_status', 'mc_lab', 'mc_session', 'mc_observe']) {
     if (!names.has(name)) throw new Error('Missing tool ' + name)
   }
   const reply = await client.callTool({ name: 'mc_status', arguments: {} }, undefined, timeout)

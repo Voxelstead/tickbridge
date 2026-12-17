@@ -8,7 +8,7 @@ Tickbridge uses **local stdio**. Your client starts a Node process and exchanges
 
 ## Let your agent set it up
 
-If your coding agent can run commands and edit local settings, paste the [two-line setup prompt](../README.md#paste-this-into-your-agent) into its chat. The full prompt authorizes the agent to record your [Minecraft EULA](https://www.minecraft.net/en-us/eula) acceptance for the local test lab and run the shop test. Choose the MCP-only prompt to skip the EULA and Paper. The instructions below are for manual setup.
+If your coding agent can run commands and edit local settings, paste the [two-line setup prompt](../README.md#paste-this-into-your-agent) into its chat. The full prompt authorizes the agent to record your [Minecraft EULA](https://www.minecraft.net/en-us/eula) acceptance for the local test lab and prepare Paper 26.3. Setup ends with a read-only MCP connection check. Choose the MCP-only prompt to skip the EULA and Paper. The instructions below are for manual setup.
 
 ## Before you paste
 
@@ -115,7 +115,7 @@ Tell me if Paper is prepared. Do not start a world or join a server.
 
 To check the generated launch settings separately from the app, run `node tools/check-mcp.mjs 263` in the checkout. This read-only test starts a temporary MCP process and closes it after discovery. A passing result verifies the launch settings. The chat check above confirms the app loaded them.
 
-A fresh default installation should report `mode: lab`, `profile: "263"`, protocol `777` and the players `LabAlice` and `LabBob`. A stopped Paper process is normal. Continue with the [first game test](../README.md#first-game-test).
+A fresh default installation should report `mode: lab`, `profile: "263"`, protocol `777` and the players `LabAlice` and `LabBob`. A stopped Paper process is normal. Once the client can call `mc_status`, setup is complete.
 
 | Symptom | Check |
 | --- | --- |
