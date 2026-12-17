@@ -1,4 +1,8 @@
+[Tickbridge](../README.md) / [Documentation](README.md) / MCP tools
+
 # Using Tickbridge
+
+[First agent session](../AGENTS.md) · [Client setup](clients.md) · [Tools](#tools) · [Actions](#actions-and-limits) · [Recovery](#when-a-request-fails)
 
 ## Architecture
 

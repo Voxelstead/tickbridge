@@ -1,4 +1,8 @@
+[Tickbridge](../README.md) / [Documentation](README.md) / Troubleshooting
+
 # Troubleshooting
+
+If the agent cannot find any Tickbridge tools, start with the [MCP connection check](clients.md#check-the-connection). If it can call `mc_status`, compare the reported profile, mode and grants with the intended target before restarting a server.
 
 ## Installation and startup
 

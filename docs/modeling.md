@@ -1,8 +1,17 @@
+[Tickbridge](../README.md) / [Documentation](README.md) / Modeling
+
 # Modeling a Minecraft world
 
 Tickbridge gives the agent a short design loop. Capture a volume, choose a site, test a material palette, review the geometry from several angles, then compare the result with the live world. All coordinates use Minecraft's +X east, +Y up, +Z south convention.
 
 ## Try a complete build
+
+<p align="center">
+  <img src="lodge.png" width="45%" alt="Completed lodge from the Paper 26.3 survey">
+  <img src="assets/lodge-cutaway.png" width="54%" alt="The same survey with a ceiling at Y minus 57">
+</p>
+
+The two images show the same blocks after placement. For the second view, call `mc_survey` again on the completed plot and pass its new reference to `mc_view` with `view: "se"`, `width: 1000` and `ceiling: -57`. The ceiling hides the upper floors without changing the world.
 
 Start the prepared 26.3 lab with `node server.mjs --profile 263 --compact --studio --static-plot`. The same calls work with `--profile 261`. Use the MCP client for the following requests. Replace angle-bracket references with the UUID from the indicated response.
 

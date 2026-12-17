@@ -1,0 +1,188 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1280" height="400" viewBox="0 0 640 200" role="img" aria-labelledby="name description">
+  <title id="name">Tickbridge by Voxelstead</title>
+  <desc id="description">Minecraft Java MCP server. A lantern-lit bridge crosses a forest river in the moonlight.</desc>
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#111e35"/>
+      <stop offset=".34" stop-color="#19516a"/>
+      <stop offset=".66" stop-color="#64c8bc"/>
+      <stop offset="1" stop-color="#173442"/>
+    </linearGradient>
+    <linearGradient id="river" x2="0" y2="1">
+      <stop stop-color="#71d5c6"/>
+      <stop offset=".31" stop-color="#238a91"/>
+      <stop offset="1" stop-color="#0b3047"/>
+    </linearGradient>
+    <linearGradient id="shade">
+      <stop stop-color="#091a25"/>
+      <stop offset=".33" stop-color="#0a1e2c" stop-opacity=".96"/>
+      <stop offset=".51" stop-color="#0b2232" stop-opacity=".62"/>
+      <stop offset=".68" stop-color="#0a222f" stop-opacity="0"/>
+    </linearGradient>
+    <radialGradient id="moonlight">
+      <stop stop-color="#fff5c3" stop-opacity=".67"/>
+      <stop offset=".4" stop-color="#89ffe2" stop-opacity=".27"/>
+      <stop offset="1" stop-color="#6de6d9" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glow">
+      <stop stop-color="#ffd479" stop-opacity=".84"/>
+      <stop offset=".4" stop-color="#ff9e38" stop-opacity=".21"/>
+      <stop offset="1" stop-color="#ff9b37" stop-opacity="0"/>
+    </radialGradient>
+    <path id="star" d="M-1-3h2v2h2v2H1v2h-2V1h-2v-2h2Z"/>
+    <path id="fir" d="M-2 0v-6h-13v-4h3v-4h4v-3h-5v-4h4v-4h3v-3h-4v-4h3v-4h3v-5h2v-7h4v7h2v5h3v4h3v4H6v3h3v4h4v4H8v3h4v4h3v4H2v6Z"/>
+    <g id="tree">
+      <use xlink:href="#fir" fill="#082934"/>
+      <path fill="#155155" d="M-2-48h2v13h-2v5h-8v-2h3v-4h3v-5h2Zm-4 20h5v4h-3v4h-5v2h-4v-3h4v-4h3Zm-2 11h6v3h-3v4h-5v2h-5v-2h3v-4h4Z"/>
+      <path fill="#338473" d="M-2-48h2v7h-2v5h-2v3h-3v-3h3v-5h2Zm-4 20h2v4h-3v3h-2v-4h3Zm-2 11h2v3h-2v2h-4v-2h4Z"/>
+    </g>
+    <g id="lamp">
+      <circle r="14" fill="url(#glow)"/>
+      <path fill="#472e2b" d="M-3-4h6v8h-6Z"/>
+      <path fill="#ef853a" d="M-3-3h6v6h-6Z"/>
+      <path fill="#fff5a8" d="M-2-2h4v4h-4Z"/>
+      <path fill="#ffb346" d="M-2-5h4v1h-4Z"/>
+    </g>
+    <g id="tower">
+      <!-- The bridge towers share one stepped roof and stone foundation. -->
+      <path fill="#112735" d="M-17 1v-5h3v-14h-3v-5h3v-18h28v18h3v5h-3v14h3v5Z"/>
+      <path fill="#36525a" d="M-12-17H9v13h-21Z"/>
+      <path fill="#58716a" d="M-12-15h8v4h-8Zm10 0h8v4h-8ZM-12-10h4v4h-4Zm6 0h8v4h-8Z"/>
+      <path fill="#253b48" d="M-6-4v-5h2v-3h7v3h2v5Z"/>
+      <path fill="#834c32" d="M-12-37h24v13h-24Z"/>
+      <path fill="#ffb752" d="M-10-37h7v12h-7Zm11 0h8v12H1Z"/>
+      <path fill="#fff0a1" d="M-9-35h4v8h-4Zm12 0h4v8H3Z"/>
+      <path fill="#59382f" d="M-11-32h21v2h-21Z"/>
+      <path fill="#bb7040" d="M-17-23h34v2h-34Zm4 4h16v1h-16Z"/>
+      <path fill="#102c39" d="M-20-35v-5h4v-5h4v-5h4v-5h4v-6h8v6h4v5h4v5h4v5h4v5Z"/>
+      <path fill="#1d6263" d="M-20-39h4v-5h4v-5h4v-5h4v-5h8v5h4v5h4v5h4v5h4v1h-40Z"/>
+      <path fill="#3ba08c" d="M-20-40h4v-5h4v-5h4v-5h4v-5h4v6h-4v5h-4v5h-4v5h-8Z"/>
+      <path fill="#91dab1" d="M-20-41h4v1h-4Zm4-5h4v1h-4Zm4-5h4v1h-4Zm4-5h4v1h-4Zm4-5h8v2h-8Z"/>
+      <path fill="#31887b" d="M-9-44H6v1H-9Zm5-5h8v1h-8Zm4-5h5v1H0Z"/>
+      <path fill="#f3aa53" d="M-2-65h4v4h-4Z"/>
+      <path fill="#fff3ac" d="M-2-65h3v2h-3Z"/>
+      <circle cy="-30" r="20" fill="url(#glow)" opacity=".55"/>
+    </g>
+    <g id="rail">
+      <path fill="#232631" d="M0 0v-9h3v9h5v-6h2v6h6v-8h2v8Z"/>
+      <path fill="#b86438" d="M0-8h18v2H0Z"/>
+      <path fill="#ffca77" d="M0-8h18v1H0Z"/>
+    </g>
+  </defs>
+
+  <g shape-rendering="crispEdges">
+    <path fill="url(#sky)" d="M0 0h640v200H0Z"/>
+    <circle cx="497" cy="45" r="102" fill="url(#moonlight)"/>
+    <g fill="#e1fff1">
+      <path d="M65 19h1v1h-1zm78 5h1v1h-1zm65-11h1v1h-1zm36 32h1v1h-1zm38-13h2v2h-2zm51-18h1v1h-1zm29 18h1v1h-1zm17 19h2v2h-2zm24-35h2v2h-2zm16 16h1v1h-1zm14-22h1v1h-1zm20 16h1v1h-1zm19-13h1v1h-1zm52 10h1v1h-1zm32-9h2v2h-2zm22 24h1v1h-1zm36-26h1v1h-1zm16 26h2v2h-2z"/>
+      <use xlink:href="#star" x="349" y="46"/>
+      <use xlink:href="#star" x="444" y="42"/>
+      <use xlink:href="#star" x="595" y="23"/>
+    </g>
+    <path fill="#fff8d5" d="M488 25h18v3h5v4h4v6h3v15h-3v5h-4v4h-5v3h-18v-3h-5v-4h-4v-5h-3V38h3v-6h4v-4h5Z"/>
+    <path fill="#fae8ae" d="M484 33h6v5h-6Zm24 9h10v11h-3v5h-4v4h-5v3h-18v-3h-5v-4h16v-3h6v-5h3Zm-11 0h5v4h-5Z"/>
+    <path fill="#a2e8d2" opacity=".29" d="M288 54h20v-3h23v-5h17v6h15v3h13v2h-88Zm105-12h14v-3h15v4h10v2h-39Zm62 19h25v-3h19v4h11v2h-55Zm64-23h14v-4h22v-4h12v5h17v2h18v3h-83Z"/>
+    <path fill="#7bdecd" opacity=".42" d="M311 63h30v2h-30Zm102-13h39v1h-39Zm20 17h36v2h-36Zm73-21h48v2h-48Zm67-2h51v2h-51Z"/>
+    <!-- Distant ridges, sunlit snow and pines. -->
+    <path fill="#347988" d="M232 133V98h29V87h35V74h15V62h10v-8h11v10h12v9h9v12h15v12h24V87h11V75h11V63h10v-9h9v8h6v9h6v6h9v9h13v9h10v6h20V91h10V81h10v-9h9V61h10v-8h8v10h7v8h8v10h15V70h14V56h18V45h14v-9h28v100Z"/>
+    <path fill="#83d1bf" d="M403 75h11V63h10v-9h9v8h6v9h6v6h-8v-6h-6v-7h-4v8h-7v7h-7v6h-10Zm104 6h10v-9h9V61h10v-8h8v10h7v8h8v8h-12v-7h-5v-5h-6v8h-7v7h-11v8h-11Z"/>
+    <path fill="#226373" d="M298 145V86h33v9h20v-8h9v-9h7V67h9v10h8v10h10v5h28v-6h9V74h8v8h6v7h13v7h15v10h18v-6h9v-6h12v-7h12v5h13v-7h10V73h9v8h10v9h11v4h30V71h15V60h20V49h11v7h16v95Z"/>
+    <g fill="#164c60">
+      <path d="M250 150V98h65v3h65v8h59v6h24v3h29v-7h50v-12h98v54Z"/>
+      <use xlink:href="#fir" transform="translate(427 119) scale(.5)"/>
+      <use xlink:href="#fir" transform="translate(445 118) scale(.65)"/>
+      <use xlink:href="#fir" transform="translate(458 123) scale(.45)"/>
+      <use xlink:href="#fir" transform="translate(472 124) scale(.35)"/>
+      <use xlink:href="#fir" transform="translate(504 120) scale(.43)"/>
+      <use xlink:href="#fir" transform="translate(519 119) scale(.7)"/>
+      <use xlink:href="#fir" transform="translate(534 119) scale(.52)"/>
+    </g>
+    <path fill="#103b4c" d="M270 151v-45h50V88h55v14h41v9h28v6h12v8h11v7h29v-9h15v-6h13v-7h17v-6h18V85h90v69Z"/>
+    <path fill="#338d92" d="M461 132h47v5h23v7h27v19H403v-16h29v-8h29Z"/>
+    <path fill="url(#river)" d="M447 142h74v4h14v6h28v20h43v28H365v-37h47v-11h15v-6h20Z"/>
+    <path fill="#aceecb" d="M468 142h37v1h-37Zm7 4h20v1h-20Zm-17 4h26v1h-26Zm30 2h13v1h-13Zm-12 3h14v1h-14Zm-6 6h18v1h-18Zm24 6h12v1h-12Z"/>
+    <path fill="#54b5ad" d="M449 156h13v1h-13Zm16 10h14v2h-14Zm19 5h16v1h-16Zm24-14h14v1h-14Zm-63 21h23v2h-23Zm27 7h30v1h-30Zm24 7h28v2h-28Zm30-20h15v1h-15Z"/>
+    <path fill="#0f5160" d="M428 170h21v3h-21Zm44 5h17v2h-17Zm38 5h28v2h-28Zm-60 12h25v2h-25Zm41-6h31v1h-31Z"/>
+    <!-- Spruce forest behind the bridge. -->
+    <g fill="#0c3948">
+      <use xlink:href="#fir" transform="translate(280 131) scale(1.13)"/>
+      <use xlink:href="#fir" transform="translate(308 126) scale(1.35)"/>
+      <use xlink:href="#fir" transform="translate(338 130) scale(1.01)"/>
+      <use xlink:href="#fir" transform="translate(355 124) scale(1.36)"/>
+      <use xlink:href="#fir" transform="translate(408 129) scale(.83)"/>
+      <use xlink:href="#fir" transform="translate(541 119) scale(.82)"/>
+      <use xlink:href="#fir" transform="translate(596 113) scale(1.34)"/>
+      <use xlink:href="#fir" transform="translate(628 122) scale(1.82)"/>
+    </g>
+    <use xlink:href="#tree" transform="translate(320 130) scale(1.26)"/>
+    <use xlink:href="#tree" transform="translate(360 123) scale(.87)"/>
+    <use xlink:href="#tree" transform="translate(588 126) scale(1.1)"/>
+    <use xlink:href="#tree" transform="translate(611 126) scale(1.72)"/>
+    <use xlink:href="#tree" transform="translate(638 132) scale(1.25)"/>
+    <!-- Stone span, copper caps and lanterns. -->
+    <path fill="#102535" d="M383 114h186v32h-16v11h-29v-10h-6v-8h-8v-6h-13v-4h-42v4h-13v6h-8v8h-6v10h-29v-11h-16Z"/>
+    <path fill="#3c545d" d="M401 117h151v32h-22v-6h-6v-8h-9v-6h-13v-4h-52v4h-13v6h-9v8h-6v7h-21Z"/>
+    <path fill="#6b7366" d="M414 143h8v-8h7v-6h8v-5h13v-3h52v3h13v5h8v6h7v8h8v5h-10v-9h-8v-6h-9v-5h-11v-4h-48v4h-11v5h-9v6h-8v9h-10Z"/>
+    <path fill="#223842" d="M412 122h10v4h-10Zm13 0h8v4h-8Zm-15 6h13v4h-13Zm-3 6h7v5h-7Zm110-12h11v4h-11Zm14 0h13v4h-13Zm-3 6h8v4h-8Zm8 6h10v4h-10Z"/>
+    <path fill="#9b6547" d="M381 116h194v3H381Z"/>
+    <path fill="#f3a451" d="M381 115h194v2H381Z"/>
+    <g transform="translate(404 115)">
+      <use xlink:href="#rail"/>
+      <use xlink:href="#rail" x="18"/>
+      <use xlink:href="#rail" x="36"/>
+      <use xlink:href="#rail" x="54"/>
+      <use xlink:href="#rail" x="72"/>
+      <use xlink:href="#rail" x="90"/>
+      <use xlink:href="#rail" x="108"/>
+      <use xlink:href="#rail" x="126"/>
+      <path fill="#402c2a" d="M17 0v-15h4V0Zm54 0v-15h4V0Zm54 0v-15h4V0Z"/>
+      <use xlink:href="#lamp" x="19" y="-17"/>
+      <use xlink:href="#lamp" x="73" y="-17"/>
+      <use xlink:href="#lamp" x="127" y="-17"/>
+    </g>
+    <use xlink:href="#tower" transform="translate(388 119) scale(.91)"/>
+    <use xlink:href="#tower" transform="translate(565 119) scale(1.08)"/>
+    <use xlink:href="#lamp" x="408" y="115"/>
+    <use xlink:href="#lamp" x="544" y="115"/>
+    <!-- Rocks, grassy ledges and waterline. -->
+    <path fill="#0b2533" d="M0 121h354v-5h32v3h27v10h7v21h9v7h20v7h-30v14h-22v22H0Zm640-6h-60v3h-33v5h-8v14h-6v16h-11v5h-8v5h31v14h26v23h69Z"/>
+    <path fill="#18404a" d="M370 122h36v7h8v17h-10v-7h-8v19h-11v-24h-15Zm175 3h7v-4h36v12h-14v17h-12v-15h-9v11h-8Z"/>
+    <path fill="#256563" d="M333 122h24v-5h31v3h26v11h-6v-4h-20v6h-9v-8h-46Zm208 1h7v-5h29v-3h28v8h-21v5h-36v6h-7Z"/>
+    <path fill="#64a776" d="M346 121h12v-5h30v3h26v4h-36v-3h-14v4h-18Zm195 2h7v-6h29v-3h17v4h-14v3h-29v5h-10Z"/>
+    <path fill="#133b44" d="M390 153h23v-6h17v7h10v6h-26v7h-24Zm141-5h9v-6h15v6h10v11h-40v-5h6Z"/>
+    <path fill="#2c7163" d="M413 146h17v3h-17Zm12 6h15v3h-15Zm106-5h9v-6h15v4h-12v5h-12Z"/>
+    <path fill="#f3bd69" d="M422 164h15v1h-15Zm14 4h6v1h-6Zm40-25h6v1h-6Zm-4 5h10v1h-10Zm5 10h7v1h-7Zm42 4h13v1h-13Zm-4 4h10v1h-10Z"/>
+    <path fill="#72dcc4" d="M413 166h12v1h-12Zm27-5h8v1h-8Zm68 4h11v1h-11Zm19 2h17v1h-17Z"/>
+    <use xlink:href="#tree" transform="translate(345 156) scale(1.6)"/>
+    <use xlink:href="#tree" transform="translate(370 164) scale(1.19)"/>
+    <use xlink:href="#tree" transform="translate(587 171) scale(1.29)"/>
+    <use xlink:href="#tree" transform="translate(621 172) scale(1.66)"/>
+    <path fill="#0b202e" d="M0 155h337v-11h30v4h17v9h16v6h9v11h21v6h11v7h-25v5h-20v8H0Zm640 45h-95v-5h-16v-6h36v-6h9v-13h-25v-7h18v-6h19v-7h54Z"/>
+    <path fill="#124b4a" d="M330 150h32v-4h22v9h15v6h10v6h-12v-4h-14v-5h-53Zm214 15h18v-9h26v-5h39v12h-44v4h-39Zm-132 9h20v4h-20Z"/>
+    <path fill="#3d9879" d="M359 145h25v3h-25Zm17 8h23v4h-23Zm32 19h24v3h-24Zm136-9h18v-8h24v4h-20v7h-22Z"/>
+    <g fill="#081722">
+      <path d="M0 160h268v-19h56v17h24v7h25v10h13v7h20v7h28v6h21v5H0Zm640 0h-34v12h-17v6h-26v9h-20v5h-18v4h-17v4h132Z"/>
+      <use xlink:href="#fir" transform="translate(283 184) scale(1.73)"/>
+      <use xlink:href="#fir" transform="translate(310 179) scale(1.1)"/>
+      <use xlink:href="#fir" transform="translate(337 190) scale(.85)"/>
+      <use xlink:href="#fir" transform="translate(375 191) scale(.67)"/>
+      <use xlink:href="#fir" transform="translate(575 194) scale(1.05)"/>
+      <use xlink:href="#fir" transform="translate(602 190) scale(1.95)"/>
+      <use xlink:href="#fir" transform="translate(639 194) scale(2.42)"/>
+    </g>
+    <path fill="#f9de8d" d="M355 136h2v2h-2Zm7 31h2v2h-2Zm32-20h2v2h-2Zm7 33h2v2h-2Zm116-32h1v1h-1Zm40-13h2v2h-2Zm46-9h2v2h-2Zm20 35h2v2h-2Zm-46 11h1v1h-1Z"/>
+    <path fill="url(#shade)" d="M0 0h640v200H0Z"/>
+    <path fill="#a2e8ce" opacity=".8" d="M24 25h1v1h-1Zm119 2h1v1h-1Zm131 15h1v1h-1Zm-33 112h1v1h-1Zm43 16h1v1h-1Zm22-88h1v1h-1ZM52 172h1v1h-1Z"/>
+  </g>
+  <!-- Wordmark stays readable against the same surface in light and dark themes. -->
+  <g transform="translate(34 43)">
+    <path fill="#c6f594" d="M0 5 10 0 20 5 10 10Z"/>
+    <path fill="#64ceaa" d="M0 6.5 9.25 11.1V21L0 16.3Z"/>
+    <path fill="#299c90" d="m10.75 11.1 9.25-4.6v9.8L10.75 21Z"/>
+  </g>
+  <g font-family="Segoe UI, Arial, sans-serif">
+    <text x="62" y="57.5" font-weight="700" font-size="10.5" letter-spacing="2.1" fill="#bef1d9">VOXELSTEAD</text>
+    <text x="31" y="115" font-weight="700" font-size="55" letter-spacing="-2.6" fill="#f5fff6">Tickbridge</text>
+    <text x="35" y="149" font-weight="500" font-size="15" letter-spacing=".15" fill="#b3d6d5">Minecraft Java MCP server</text>
+  </g>
+</svg>

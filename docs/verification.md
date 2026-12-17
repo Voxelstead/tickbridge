@@ -1,5 +1,9 @@
 
+[Tickbridge](../README.md) / [Documentation](README.md) / Verification
+
 # Reproducing Tickbridge 2.0
+
+[Compatibility](compatibility.md) · [Prerequisites](#prepare-a-private-lab) · [Shop test](#purchases) · [Resource packs](#resource-packs-and-client-evidence) · [CI and replays](#verification-and-ci)
 
 A matrix row describes one build, driver and route. The [acceptance plan](../ROADMAP.md) fixes the cases. The [verification index](verification.json) records the measured results. A program that needs to choose a server should match its exact row and check the specific function. A successful ping only establishes network readiness.
 

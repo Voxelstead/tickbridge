@@ -1,154 +1,162 @@
-# Tickbridge
+<h1 align="center">
+  <img src="docs/assets/tickbridge.svg" width="100%" alt="Tickbridge by Voxelstead — Minecraft Java MCP server">
+</h1>
 
-**voxelstead · Minecraft Java, Mineflayer, and the Model Context Protocol**
+<p align="center">
+  <a href="#paste-this-into-your-agent"><strong>Setup prompt</strong></a> &nbsp;·&nbsp;
+  <a href="#first-game-test">First test</a> &nbsp;·&nbsp;
+  <a href="#client-setup">Clients</a> &nbsp;·&nbsp;
+  <a href="docs/compatibility.md">Matrix</a> &nbsp;·&nbsp;
+  <a href="CHANGELOG.md">v2.0</a>
+</p>
 
-Tickbridge lets an AI agent play Minecraft and test Paper plugins. Mineflayer reports what the player sees, and a small Paper plugin reports what the server recorded. An agent can open a shop, click an item, compare the two inventories, and check whether the purchase survives a restart.
+**Tickbridge lets your AI agent play Minecraft Java, test plugins and verify what changed on the server.** It controls Mineflayer players and can compare their observations with live Paper data.
 
-The default 2.0 lab exposes **32 MCP tools** and **26 player actions**. A suite adds `mc_case`, Studio adds `mc_construct`, and the optional Blockbench integration adds `mc_pack`. The agent can inspect up to 32 nearby blocks in one Paper tick, capture a volume of 65,536 client cells, design a building, inspect it from street level and verify the completed work.
+Use it with [Claude Code](docs/clients.md#claude-code), [Claude Desktop](docs/clients.md#claude-desktop), [Codex](docs/clients.md#codex), [Cursor](docs/clients.md#cursor), [Gemini CLI](docs/clients.md#gemini-cli), [GitHub Copilot in VS Code](docs/clients.md#github-copilot-in-vs-code) or **any MCP client that can launch a local stdio server**. Clients that only accept a remote URL need a separate bridge.
 
-| Profile | Paper | Mineflayer | Protocol | Local port |
-| --- | --- | --- | --- | --- |
-| `263` · default | 26.3 build 277 | 26.3 via pinned community forks | 777 | 45263 |
-| `261` | 26.1.2 build 74 | 4.39.1 with the 26.1 client | 775 | 45261 |
+## Paste this into your agent
 
-Both profiles connect directly to Paper. See [profiles.json](profiles.json) for download URLs and SHA-256 checksums. The [dependency notes](THIRD_PARTY.md) explain which forks power the 26.3 port.
+**New setup?** Copy the entire block into a coding agent with terminal access. It can find the paths and generate the right client settings. For a chat app without terminal access, use [manual setup](#client-setup).
 
-## Verify a change
+```text
+Set up Tickbridge as a local MCP server.
+https://github.com/Voxelstead/tickbridge
 
-Run `node verify.mjs` on a [prepared private lab](docs/verification.md) to build the plugins and exercise every required target. Use `node verify.mjs --changed ff0ca5c --plan` to see which targets a change affects. Omit `--plan` to run them. The runner reports the failing step, replay command, hashes and local evidence paths.
+Reuse a checkout or clone it separately.
+Read AGENTS.md. Use Paper 26.3 (263).
+Check Node.js 24, JDK 25 and JAVA_HOME.
+In the repo, run npm ci --ignore-scripts
+and node cli.mjs doctor --profile 263.
 
-```sh
-node matrix.mjs --group attach --jobs 2
-node matrix.mjs --group versions
-node matrix.mjs --group versions --target vanilla-26.4 --case movement
-node test/shop.mjs cli 263
-node test/shop.mjs mcp 263
+Use tools/mcp-config.mjs to generate
+settings for this client. Merge only
+the tickbridge entry or show me exactly
+where to paste it. Keep my other servers.
+
+Leave EULA acceptance and trust to me.
+Guide me through preparation and reload.
+Then list the tools, call mc_status and
+report the profile and readiness.
 ```
 
-[Compatibility and evidence](docs/verification.md) covers the direct protocol matrix, ViaVersion, modded servers, proxy transfers, Folia regions and native Pumpkin startup. The [acceptance plan](ROADMAP.md) tracks required tests and the baseline. Pack testing uses the real Java client and a swapped-item control. [Local pack testing](docs/verification.md#resource-packs-and-client-evidence) explains the supported Blockbench subset and client setup.
+Read the [Minecraft EULA](https://www.minecraft.net/eula). If you accept it for this local lab, run `node cli.mjs prepare --profile 263 --accept-eula` once in the Tickbridge folder. Reload your MCP client and enable the server.
 
-The [verification index](docs/verification.json) lists the exact checked builds, protocol routes, artifact hashes and any failed attempts. The [matched comparison](docs/performance.md) covers latency, evidence quality and memory. After exporting the two reports, open `runtime/verification.html` to filter the results and compare the original client images locally. The 26.4 adapter currently supports offline loopback observation and movement. Pumpkin coverage is limited to startup and status.
+## First game test
 
-## Run locally
+**Already connected?** Paste this into the chat. The default lab includes a shop and two test players.
 
-Install Node.js 24 with npm and JDK 25 with `java`, `javac`, and `jar`. Set `JAVA_HOME` to the JDK directory. Run these commands from the repository root. On Windows, you can use `npm.cmd` in place of `npm`.
+```text
+Use Tickbridge to test a shop retry.
+Call mc_status. Only proceed in an idle,
+prepared lab with LabShop enabled.
+Start a fresh world with mc_lab. Join
+LabAlice and LabBob using mc_session.
+Record Alice's balance and inventory
+and Bob's event marker.
+
+As Alice, buy four planks with mc_purchase.
+Reconnect Alice. Retry mc_purchase
+with the same player and requestId.
+Use mc_inspect to compare inventories
+and mc_events to count sales Bob saw.
+Check both balances. Show me the proof.
+Stop the lab you started on success or
+failure. Leave other servers alone.
+```
+
+| Evidence | Expected on Paper 26.3 |
+| --- | --- |
+| LabAlice | 100 → 80 coins and four poplar planks |
+| LabBob | One sale message and all 100 coins |
+| Repeated order | `reconciled: true` and `debits: 1` |
+
+The [automated version](test/shop.mjs) also drops the first MCP reply and restarts the server to check persistence. Run `node test/shop.mjs mcp 263` after preparing the lab.
+
+<details>
+<summary><strong>Using a running server?</strong> Copy this read-only prompt instead.</summary>
+
+```text
+Call Tickbridge mc_status. Report mode,
+version, player names and grants.
+For an already connected test player,
+use mc_observe to report position and
+inventory. If nobody is connected,
+stop after status. Do not join, move,
+send messages or manage the server.
+```
+
+</details>
+
+**For agents** · [Operating instructions](AGENTS.md) · [Exact tool calls and arguments](docs/getting-started.md#connect-over-mcp) · [All MCP tools](docs/agent.md#tools)
+
+## Client setup
+
+For manual installation, install **Node.js 24** and **JDK 25**, set `JAVA_HOME` to the JDK directory and run these commands in a terminal.
 
 ```sh
-npm ci --ignore-scripts --no-audit --no-fund
-cd drivers/261
-npm ci --ignore-scripts --no-audit --no-fund
-cd ../..
-npm test
+git clone https://github.com/Voxelstead/tickbridge.git
+cd tickbridge
+npm ci --ignore-scripts
 node cli.mjs doctor --profile 263
 ```
 
-The test suite checks both drivers. If you only want to run the 26.3 server, the first `npm ci` command installs everything you need for that profile. Before you prepare the server, `doctor` reports `prepared: false`.
+Run **one** command below from the Tickbridge folder. Paste its output into your client's MCP settings. The helper uses your actual paths and writes nothing to your settings files. If you already have servers, merge just the `tickbridge` entry.
 
-Read the [Minecraft EULA](https://www.minecraft.net/eula). Use `--accept-eula` only if you agree to it for your local server. The `prepare` command downloads and verifies the pinned JARs, starts Paper once to fetch its libraries, stops the server, and compiles the bundled plugins. The first run requires internet access.
+| Client | Print the configuration to copy |
+| --- | --- |
+| [Claude Code](docs/clients.md#claude-code) or [Claude Desktop](docs/clients.md#claude-desktop) | `node tools/mcp-config.mjs claude` |
+| [Codex](docs/clients.md#codex) | `node tools/mcp-config.mjs codex` |
+| [Cursor](docs/clients.md#cursor) | `node tools/mcp-config.mjs cursor` |
+| [Gemini CLI](docs/clients.md#gemini-cli) | `node tools/mcp-config.mjs gemini` |
+| [GitHub Copilot](docs/clients.md#github-copilot-in-vs-code) | `node tools/mcp-config.mjs copilot` |
+| [VS Code editor settings](docs/clients.md#github-copilot-in-vs-code) | `node tools/mcp-config.mjs vscode` |
+| [Other stdio clients](docs/clients.md#other-mcp-clients) | `node tools/mcp-config.mjs stdio` |
 
-```sh
-node cli.mjs prepare --profile 263 --accept-eula
-node test/live.mjs 263
-node test/project.mjs 263
-node test/features.mjs 263
-```
+A new checkout reports `prepared: false`. Complete the [one-time preparation](#paste-this-into-your-agent) before running the [first game test](#first-game-test). To use your own server, see [plugin-free attach](docs/getting-started.md#join-an-existing-server) or [testing your own plugin](docs/getting-started.md#test-your-own-plugin).
 
-For the second profile, repeat those four commands with `261`. If you edit the bundled Java plugins, stop Paper and run `node cli.mjs build --profile 263` for the default profile. The build reuses verified JARs when the source, manifest, compiler version, Paper profile, and library hashes match. The lab binds to `127.0.0.1`. Keep the port private and use isolated test data.
+## Inspect a build
 
-**Upgrading from 1.x** — Refresh the locked Node installations and run `node cli.mjs build --profile 263` and its `261` equivalent for prepared labs. Keep Studio inside the local lab. An existing remote Observer only needs an update if it predates batch reads and event markers.
+<p align="center">
+  <img src="docs/lodge.png" width="45%" alt="The completed lodge with a copper roof, timber frame and stone tower">
+  <img src="docs/assets/lodge-cutaway.png" width="54%" alt="A cutaway of the same lodge showing the staircase, entrance and tower floor">
+</p>
 
-## Design and verify a build
+The [example lodge](examples/lodge.json) uses **1,596 blocks and 51 materials**. Both views come from the same Paper 26.3 build. Mineflayer read the blocks back from the world, then `mc_view` rendered them with schematic colors.
 
-![An isometric view of the completed lodge with copper roofs, a stone tower, timber walls and a small garden](docs/lodge.png)
-
-*Tickbridge rendered this view from the blocks Mineflayer read back on Paper 26.3.*
-
-The [modeling guide](docs/modeling.md) walks through a complete example. Use `mc_survey` to find level ground, `mc_palette` for colors and block states, then `mc_model` for a placement preview. Ask `mc_view` for a cutaway or eye-level PNG and use `mc_compare` to find missing or conflicting blocks. Copy a surveyed structure, rotate it and reuse it in a new design.
-
-The [example lodge](examples/lodge.json) uses 51 materials across 1,596 cells. Preview it offline, export a Sponge v3 schematic or launch the building lab with these commands.
+You can preview the design offline after installing the root dependencies. Use a new output filename each time.
 
 ```sh
 node preview.mjs examples/lodge.json lodge.png 263
-node preview.mjs examples/lodge.json lodge.schem 263
-node server.mjs --profile 263 --studio --static-plot --compact
 ```
 
-Studio places reviewed geometry in air in the managed lab, verifies each change on Paper and supports one undo per player. The optional static plot setting pauses random block ticks. Existing server connections keep their player-level permissions. Run `node test/studio.mjs 263` and `node test/palette.mjs 263` for live modeling and material checks. Repeat with `261` for the other profile.
+[Build the lodge step by step](docs/modeling.md#try-a-complete-build) · [Export a schematic](docs/modeling.md#inspect-and-exchange-geometry) · [Check resource packs on real clients](docs/verification.md#resource-packs-and-client-evidence)
 
-## Run a test suite
+## Run the same suite on two versions
 
-After preparing both profiles, run the [example suite](examples/suite.json) on both versions.
+[Prepare both profiles](docs/getting-started.md#prepare-both-paper-profiles), then run the [four example cases](examples/suite.json) in isolated worlds.
 
 ```sh
 node suite.mjs examples/suite.json --profile both --parallel
 ```
 
-The suite buys an item, checks two balances concurrently, verifies both inventories on the running server, then restarts Paper to check persistence. Each profile gets a separate process, port, and world. Omit `--parallel` to reduce peak memory. The runner writes JSON and JUnit XML under `runtime/suites/`. See the [suite guide](docs/suites.md) for custom projects.
+| Profile | Paper | Protocol | Local port |
+| --- | --- | ---: | ---: |
+| `263` · default | 26.3 build 277 | 777 | 45263 |
+| `261` | 26.1.2 build 74 | 775 | 45261 |
 
-## Connect an AI agent
+The runner writes combined JSON and JUnit results under `runtime/suites/`. The [compatibility matrix](docs/compatibility.md) covers 15 direct Vanilla versions, plugin-free Paper sessions, modded servers, proxies and region tests. Coverage varies by operation. **26.4** currently supports local offline observation and movement. **Pumpkin** was checked for startup and status only.
 
-Configure your MCP client to launch `server.mjs` over stdio. Replace the sample paths in [examples/mcp.json](examples/mcp.json) with absolute paths on your machine. For a client that uses TOML, adapt this configuration.
+## Documentation
 
-```toml
-[mcp_servers.tickbridge]
-command = "node"
-args = ["C:/dev/tickbridge/server.mjs", "--profile", "263"]
-tool_timeout_sec = 180
+| I want to… | Start here |
+| --- | --- |
+| Give the agent the right permissions | [Connection modes](docs/getting-started.md#choose-a-mode) · [Security](SECURITY.md) |
+| Write a multiplayer regression test | [Suite guide](docs/suites.md) · [Example scenarios](examples/) |
+| Reproduce a failure on one target | [Compatibility](docs/compatibility.md) · [Lab setup and replay](docs/verification.md) |
+| Review the measurements | [Performance](docs/performance.md) · [Verification index](docs/verification.json) · [Acceptance plan](ROADMAP.md) |
 
-[mcp_servers.tickbridge.env]
-JAVA_HOME = "C:/Program Files/Java/jdk-25"
-```
+[All documentation](docs/README.md) · [Dependencies and credits](THIRD_PARTY.md) · [Contributing](CONTRIBUTING.md)
 
-Ask the agent to call `mc_status` first. Then try this prompt.
+---
 
-> Start a fresh local test world using `mc_lab` with `fresh`. Join as LabAlice and record the starting inventory. Buy four planks in a single transaction at the test shop. Check the player inventory and compare it with Paper’s inventory. Restart the same run, reconnect LabAlice, and verify the balance and item count. If anything differs, show me the relevant events. Stop the local server when you finish.
-
-### Reproduce a purchase
-
-| Step | Tool | Arguments |
-| --- | --- | --- |
-| 1 | `mc_lab` | `{"op":"fresh","requestId":"run-1"}` |
-| 2 | `mc_session` | `{"player":"LabAlice","op":"join","requestId":"join-1"}` |
-| 3 | `mc_scenario` | [Full 26.3 purchase scenario](examples/purchase.json) |
-| 4 | `mc_inspect` | `{"player":"LabAlice"}` |
-| 5 | `mc_lab` | `{"op":"stop","requestId":"stop-1"}` |
-
-On a fresh 26.3 run, LabAlice should receive four `poplar_planks` and her balance should drop from 100 to 80. For profile `261`, replace `poplar_planks` with `oak_planks` throughout the scenario. If a response gets lost, retry the same request with the same `requestId`. Use a new ID for each new operation.
-
-## Develop your own plugins
-
-1. Build your plugin with Maven or Gradle in its own project. Copy the JAR you reviewed to `local/`. Compute its checksum with `Get-FileHash -Algorithm SHA256 .\local\Example.jar` or `sha256sum local/Example.jar`.
-2. Copy [examples/project.json](examples/project.json) to `examples/project.local.json`. Enter the plugin name from its manifest, the JAR path relative to the configuration file, the lowercase SHA-256 hash, and the exact in-game commands you want to allow.
-3. Append `"--project", "C:/dev/tickbridge/examples/project.local.json"` to the server arguments, adjusting the path for your machine. Reconnect your MCP client and call `mc_lab` with `fresh`.
-4. Check the `plugins` field in `mc_inspect` and review the startup messages with `mc_logs`. Run a command as the player, wait for the menu, and verify the result with `mc_scenario`. See [the plugin integration test](test/project.mjs) for a working example.
-5. After each change, rebuild the JAR, update the checksum, and start a new MCP process. Use `restart` to reopen the same test world with the JARs already staged for that run.
-
-The coding agent edits and builds your plugin in its usual workspace. Tickbridge runs the in-game tests and reports what happened. Its MCP tools expose no shell, arbitrary file access, or server console.
-
-## Keep agent requests small
-
-- Add `--compact` to the MCP arguments to load short tool descriptions. Call `mc_describe` for the exact fields of an operation.
-- Use `mc_act` with `brief: true` for a position, menu reference, and event marker. Request `mc_observe` when you need the full inventory.
-- Use `mc_snapshot` to read several blocks or compare selected client and server fields in one call. Use `mc_events` or `mc_logs` with `waitMs` to receive changes without repeatedly polling.
-- Add `--suite` and an absolute JSON path to expose preconfigured tests through `mc_case`. Use `mc_metrics` to check latency, reply size, and Observer traffic.
-
-## Connect to a running server
-
-For a plugin-free, version-specific connection, use `node server.mjs --attach local/attach.json` with an [operator-selected target](docs/verification.md#attach). Attach exposes player controls within the granted permissions. Server management, Studio, pack generation, lab purchases and Observer tools are absent.
-
-Run `node server.mjs --profile 263 --target examples/target.json` to connect to a server you already operate. The [sample target](examples/target.json) lets a test player join, observe, and leave at `127.0.0.1:25565`. Grant further permissions individually. Remote connections require Microsoft authentication. The automated tests cover local offline sessions.
-
-## Further reading
-
-- [Tools, events, and limits](docs/agent.md)
-- [Feature proposal for agent screenshots](docs/screenshot-plan.md)
-- [Reusable scenarios and test reports](docs/suites.md)
-- [Benchmarks and measurement method](docs/performance.md)
-- [Source review and implementation decisions](docs/research.md)
-- [Security model and operating modes](SECURITY.md)
-- [Troubleshooting](docs/troubleshooting.md)
-- [Dependencies and sources](THIRD_PARTY.md)
-
-Tickbridge stores local worlds and plugins under `runtime/`. Each run gets its own world directory. The pull request workflow runs offline contracts. A separate manual workflow targets a trusted Windows lab with a pre-existing, operator-approved EULA file. Neither workflow publishes results.
-
-Tickbridge is an independent voxelstead project with no affiliation to Mojang or Microsoft.
+Tickbridge is an independent Voxelstead project. It is not affiliated with Mojang or Microsoft.

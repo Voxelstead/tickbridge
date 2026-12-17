@@ -24,6 +24,12 @@ config/
 .DS_Store
 .vscode/
 .idea/
+# Client settings generated for one machine
+.mcp.json
+.cursor/mcp.json
+.gemini/settings.json
+.codex/config.toml
+claude_desktop_config.json
 hs_err_pid*
 auth/
 **/eula.txt

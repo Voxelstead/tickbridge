@@ -1,3 +1,5 @@
+[Tickbridge](../README.md) / [Documentation](README.md) / Suites
+
 # Reusable plugin tests
 
 ## Choose how to run a test
@@ -11,7 +13,7 @@
 
 ## Run the sample
 
-Prepare the selected profiles first, following the [setup guide](../README.md). Run from the repository root.
+Prepare the selected profiles first, following the [setup guide](getting-started.md#prepare-both-paper-profiles). Run from the repository root.
 
 ```sh
 node suite.mjs examples/suite.json --profile 263
