@@ -6,19 +6,25 @@ import { join,relative } from 'node:path'
 import { parseArgs } from 'node:util'
 import { root } from './src/config.mjs'
 import { scratch,digest,cache } from './src/fixtures.mjs'
-import { changed,fingerprint,plan } from './src/verification.mjs'
+import { changed,fingerprint,nativePlan,plan } from './src/verification.mjs'
 
-const {values}=parseArgs({options:{ci:{type:'boolean'},changed:{type:'string'},plan:{type:'boolean'}}})
-const steps=plan(values.changed?changed(values.changed):undefined)
+const {values}=parseArgs({options:{ci:{type:'boolean'},changed:{type:'string'},plan:{type:'boolean'},
+  native:{type:'boolean'},live:{type:'boolean'}}})
+if(values.live&&!values.native)throw new Error('Use --native with --live')
+if(values.native&&values.changed)throw new Error('--changed selects JS checks only')
+const steps=values.native?nativePlan(values.live):plan(values.changed?changed(values.changed):undefined)
 const command=args=>(args[0]==='npm'?args:['node',...args]).join(' ')
 if(values.plan){
   for(const batch of steps)console.log(batch.map(({args})=>command(args)).join(' & '))
   process.exit(0)
 }
 
+const executable=values.native?(await import('./test/client.mjs')).executable:undefined
+if(values.native&&!existsSync(executable))throw new Error('Build the executable with cargo build --release --locked or set TICKBRIDGE_TEST_EXE')
 const output=scratch('verify')
 const target=join(output,'results.json')
 const report={started:new Date().toISOString(),node:process.version,platform:process.platform,arch:process.arch,
+  binary:values.native?digest(executable):undefined,cargo:digest(join(root,'Cargo.lock')),
   runner:values.ci?(process.env.ACT?'act':'ci'):'local',base:values.changed,source:fingerprint(),
   locks:Object.fromEntries(['','drivers/261/','drivers/blockbench/'].map(s=>[s,digest(join(root,s,'package-lock.json'))])),
   fixtures:digest(join(root,'fixtures.json')),profiles:digest(join(root,'profiles.json')),
@@ -35,8 +41,8 @@ async function execute({id,args}){
   const windows=process.platform==='win32'
   const start=performance.now()
   const file=openSync(log,'wx')
-  const child=spawn(unit?(windows?'pwsh.exe':'npm'):process.execPath,
-    unit?(windows?['-NoProfile','-NonInteractive','-Command','npm.cmd test'] : ['test']):args,
+  const child=spawn(unit&&!windows?'npm':process.execPath,
+    unit?(windows?['--test','test/*.test.mjs']:['test']):args,
     {cwd:root,stdio:['ignore',file,file],windowsHide:true,detached:!windows})
   closeSync(file)
   let timeout=false
@@ -56,7 +62,7 @@ async function execute({id,args}){
   const lines=text.split(/\r?\n/).filter(Boolean)
   step.status=code===0&&!timeout?'pass':'fail'
   if(timeout)step.error='TIMEOUT'
-  const raw=text.match(/runtime\/matrix\/[\w.-]+\/(?:report|measurements|context-proof)\.json/)?.[0]
+  const raw=text.match(/runtime\/matrix\/[\w.-]+\/(?:report|measurements|context-proof|gameplay|terrain|lab|batches)\.json/)?.[0]
   const suite=text.match(/Reports .*?(runtime\/[^\r\n]+)/)?.[1]
   const shop=id.match(/^shop-(cli|mcp)-(\d+)$/)
   const proof=shop?'runtime/'+id+'.json':id.startsWith('live-')?'runtime/proof-'+id.slice(5)+'.json':
@@ -69,12 +75,20 @@ async function execute({id,args}){
   else if(suite)step.proof=suite+'/results.json'
   if(step.proof&&existsSync(join(root,step.proof))){
     step.sha256=digest(join(root,step.proof))
-    const {rows}=JSON.parse(readFileSync(join(root,step.proof)))
+    const {rows,binary}=JSON.parse(readFileSync(join(root,step.proof)))
+    if(values.native&&binary&&binary!==report.binary){
+      step.status='fail'
+      step.error='BINARY_CHANGED_DURING_RUN'
+    }
     if(rows){
       step.targets=rows.length
       step.failures=rows.filter(row=>row.status!=='pass').map(({target,at,status,error,replay})=>({target,at,status,error,replay}))
       if(step.failures.length)step.status=step.failures.every(f=>f.status==='blocked')?'blocked':'fail'
     }
+  }
+  if(values.native&&step.status==='pass'&&!step.sha256&&!['stdio','schematic'].includes(id)&&!id.startsWith('build-')){
+    step.status='fail'
+    step.error='MISSING_PROOF'
   }
   if(step.status==='pass'&&id.startsWith('build-'))step.artifacts=JSON.parse(lines.at(-1))
   if(unit)step.tests=Number(text.match(/(?:pass|tests)\s+(\d+)/)?.[1])
@@ -119,6 +133,7 @@ try{
       }
     }
     await Promise.all(batch.map(execute))
+    if(values.native&&batch[0].id==='stdio'&&report.steps[0].status!=='pass')break
   }
 }finally{if(reserved)unlinkSync(lock)}
 report.finished=new Date().toISOString()
@@ -126,6 +141,11 @@ report.status=report.steps.every(s=>s.status==='pass')?'pass':'fail'
 if(fingerprint()!==report.source){
   report.status='fail'
   report.error='SOURCE_CHANGED_DURING_RUN'
+  process.exitCode=1
+}
+if(values.native&&(!existsSync(executable)||digest(executable)!==report.binary)){
+  report.status='fail'
+  report.error='BINARY_CHANGED_DURING_RUN'
   process.exitCode=1
 }
 save()

@@ -248,28 +248,28 @@ export class Player {
     }))
   }
 
-  async inspect(at,signal,positions=at?[at]:[]) {
+  async inspect(at,signal,positions=at?[at]:[],mask=15) {
     requireThat(this.cfg.observer,'OBSERVER_DISABLED')
     const b=this.live
     requireThat(this.observer,'OBSERVER_UNAVAILABLE')
     const check=fence(this)
     const started=Date.now()
-    const reply=await this.observer.read(positions,signal)
+    const reply=await this.observer.read(positions,signal,mask)
     check()
     requireThat(this.bot===b,'DISCONNECTED')
     {
       if(this.cfg.managed) requireThat(reply.version===this.cfg.server && reply.build===this.cfg.build,'BUILD_MISMATCH')
       if(at)requireThat(reply.block,'BLOCK_UNAVAILABLE','The Observer reads only loaded blocks within 8 blocks.')
       const {version,build,uuid,tick,world,position,health,gameMode,tps,mspt,online,plugins,view,inventory,block,events}=reply
-      requireThat(inventory && Object.values(inventory).every(n=>Number.isSafeInteger(n) && n>=0) &&
+      requireThat((!(mask&1) || inventory && Object.values(inventory).every(n=>Number.isSafeInteger(n) && n>=0)) &&
         Array.isArray(position) && position.length===3 && position.every(Number.isFinite),'INVALID_OBSERVATION')
       const counts=new Map()
-      for(const i of (b.currentWindow||b.inventory).items()){
+      if(mask&1)for(const i of (b.currentWindow||b.inventory).items()){
         const key='minecraft:'+i.name
         counts.set(key,(counts.get(key)??0)+i.count)
       }
       const differences=[]
-      for(const name of new Set([...Object.keys(inventory),...counts.keys()])){
+      if(mask&1)for(const name of new Set([...Object.keys(inventory),...counts.keys()])){
         const client=counts.get(name)??0,server=inventory[name]??0
         if(client!==server)differences.push({name,client,server})
       }

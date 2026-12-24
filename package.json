@@ -1,6 +1,6 @@
 {
   "name": "@voxelstead/tickbridge",
-  "version": "2.0.0",
+  "version": "2.1.0-dev.0",
   "private": true,
   "type": "module",
   "engines": {
@@ -22,11 +22,12 @@
     "matrix": "node matrix.mjs",
     "test:shop": "node test/shop.mjs",
     "test:packs": "node test/packs.mjs",
+    "test:pack-files": "node test/pack-files.mjs",
     "test:load": "node test/load.mjs",
     "verify": "node verify.mjs"
   },
   "dependencies": {
-    "@modelcontextprotocol/sdk": "1.32.2",
+    "@modelcontextprotocol/sdk": "1.32.3",
     "minecraft-data": "https://codeload.github.com/lantern-eight/node-minecraft-data/tar.gz/500546874f9ebc3ac1c1a324591c726f34a6ea5f",
     "minecraft-protocol": "https://codeload.github.com/lantern-eight/node-minecraft-protocol/tar.gz/3473413d32ee09af55aa77579000391be3bb9753",
     "mineflayer": "https://codeload.github.com/lantern-eight/mineflayer/tar.gz/dcb626c1657fbee8cd7090a43ddde2ae6c8c2064",
@@ -35,10 +36,10 @@
     "prismarine-nbt": "2.8.0",
     "prismarine-physics": "https://codeload.github.com/lantern-eight/prismarine-physics/tar.gz/e641ceb574e42e8a3cdc8cecbcf2c0d2bf5d729b",
     "vec3": "0.1.10",
-    "zod": "3.25.76",
-    "zod-to-json-schema": "3.25.2"
+    "zod": "4.6.7"
   },
   "overrides": {
+    "uuid": "11.1.1",
     "minecraft-data": "$minecraft-data",
     "mineflayer": "$mineflayer",
     "minecraft-protocol": "$minecraft-protocol",

@@ -22,5 +22,19 @@
     "vanillaSha256": "d052f14d7a173734fba553711e5b570162e2f2a313267ee31a21b975a679be64",
     "vanillaUrl": "https://piston-data.mojang.com/v1/objects/33680f5f2ac32864d6d7cf5e56a705fdb3e05f4c/server.jar",
     "port": 45263
+  },
+  "264": {
+    "server": "26.4.1",
+    "client": "26.4.1",
+    "protocol": 779,
+    "item": "poplar_planks",
+    "build": 88,
+    "channel": "BETA",
+    "nativeOnly": true,
+    "sha256": "063a920abf3c9ee50c1e17dae69cf6b15716790c3bd7c033f799d0e52052c06c",
+    "paperUrl": "https://fill-data.papermc.io/v1/objects/063a920abf3c9ee50c1e17dae69cf6b15716790c3bd7c033f799d0e52052c06c/paper-26.4.1-88.jar",
+    "vanillaSha256": "ca9ff6a1b27e603d4abb3660eb00884019675471f8cfe99a4f4659d2c79ffa96",
+    "vanillaUrl": "https://piston-data.mojang.com/v1/objects/20079a472e74225dc17f924ae69eb7710b372f58/server.jar",
+    "port": 45264
   }
 }

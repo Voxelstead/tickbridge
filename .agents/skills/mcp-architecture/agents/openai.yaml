@@ -1,0 +1,4 @@
+interface:
+  display_name: "MCP Architecture"
+  short_description: "Map Rust boundaries to Tickbridge invariants"
+  default_prompt: "Use $mcp-architecture to map rust boundaries to tickbridge invariants for Tickbridge."

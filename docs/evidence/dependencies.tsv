@@ -1,0 +1,299 @@
+source	name	version	origin	license	role	flags	graphs and consumers
+cargo	adler2	2.0.1	crates.io	0BSD OR MIT OR Apache-2.0	codec	-	rust=miniz_oxide
+cargo	base64	0.22.1	crates.io	MIT OR Apache-2.0	codec	-	rust=direct
+cargo	bitflags	2.13.2	crates.io	MIT OR Apache-2.0	platform	-	rust=png
+cargo	block-buffer	0.12.3	crates.io	MIT OR Apache-2.0	identity	-	rust=digest
+cargo	bumpalo	3.20.4	crates.io	MIT OR Apache-2.0	derive	-	rust=wasm-bindgen-macro-support
+cargo	bytes	1.12.2	crates.io	MIT	async	-	rust=tokio,tokio-util
+cargo	cfg-if	1.0.5	crates.io	MIT OR Apache-2.0	platform	-	rust=crc32fast,getrandom,js-sys,sha2,wasm-bindgen
+cargo	cmov	0.5.4	crates.io	Apache-2.0 OR MIT	identity	-	rust=ctutils
+cargo	const-oid	0.10.3	crates.io	Apache-2.0 OR MIT	identity	-	rust=digest
+cargo	cpufeatures	0.3.2	crates.io	MIT OR Apache-2.0	identity	build.rs	rust=sha2
+cargo	crc32fast	1.5.6	crates.io	MIT OR Apache-2.0	codec	build.rs	rust=flate2,png
+cargo	crypto-common	0.2.2	crates.io	MIT OR Apache-2.0	identity	-	rust=digest
+cargo	ctutils	0.4.9	crates.io	Apache-2.0 OR MIT	identity	-	rust=digest
+cargo	digest	0.11.3	crates.io	MIT OR Apache-2.0	identity	-	rust=hmac,sha2
+cargo	dyn-clone	1.0.20	crates.io	MIT OR Apache-2.0	json	-	rust=schemars
+cargo	equivalent	1.0.3	crates.io	Apache-2.0 OR MIT	json	-	rust=indexmap
+cargo	errno	0.3.15	crates.io	MIT OR Apache-2.0	platform	-	rust=signal-hook-registry
+cargo	fdeflate	0.3.7	crates.io	MIT OR Apache-2.0	codec	-	rust=png
+cargo	flate2	1.1.11	crates.io	MIT OR Apache-2.0	codec	-	rust=direct
+cargo	futures	0.3.34	crates.io	MIT OR Apache-2.0	async	-	rust=rmcp
+cargo	futures-channel	0.3.34	crates.io	MIT OR Apache-2.0	async	-	rust=futures,futures-util
+cargo	futures-core	0.3.34	crates.io	MIT OR Apache-2.0	async	-	rust=futures,futures-channel,futures-executor,futures-util,tokio-util
+cargo	futures-executor	0.3.34	crates.io	MIT OR Apache-2.0	async	-	rust=futures
+cargo	futures-io	0.3.34	crates.io	MIT OR Apache-2.0	async	-	rust=futures,futures-util
+cargo	futures-macro	0.3.34	crates.io	MIT OR Apache-2.0	derive	proc-macro	rust=futures-util
+cargo	futures-sink	0.3.34	crates.io	MIT OR Apache-2.0	async	-	rust=futures,futures-channel,futures-util,tokio-util
+cargo	futures-task	0.3.34	crates.io	MIT OR Apache-2.0	async	-	rust=futures,futures-executor,futures-util
+cargo	futures-util	0.3.34	crates.io	MIT OR Apache-2.0	async	-	rust=direct
+cargo	getrandom	0.4.4	crates.io	MIT OR Apache-2.0	identity	build.rs	rust=uuid
+cargo	hashbrown	0.17.2	crates.io	MIT OR Apache-2.0	json	-	rust=indexmap
+cargo	hmac	0.13.0	crates.io	MIT OR Apache-2.0	identity	-	rust=direct
+cargo	hybrid-array	0.4.16	crates.io	MIT OR Apache-2.0	identity	-	rust=block-buffer,crypto-common
+cargo	indexmap	2.15.0	crates.io	Apache-2.0 OR MIT	json	-	rust=rmcp
+cargo	itoa	1.0.19	crates.io	MIT OR Apache-2.0	json	-	rust=serde_json
+cargo	jiff	1.1.1	crates.io	Unlicense OR MIT	sdk	-	rust=rmcp
+cargo	jiff-core	1.1.1	crates.io	Unlicense OR MIT	sdk	-	rust=jiff,jiff-static
+cargo	jiff-static	1.1.1	crates.io	Unlicense OR MIT	sdk	proc-macro	rust=jiff
+cargo	js-sys	0.3.107	crates.io	MIT OR Apache-2.0	platform	-	rust=uuid
+cargo	libc	0.2.192	crates.io	MIT OR Apache-2.0	platform	build.rs	rust=cpufeatures,errno,getrandom,mio,rmcp,signal-hook-registry,socket2,tokio,tokio-util
+cargo	log	0.4.35	crates.io	MIT OR Apache-2.0	sdk	-	rust=jiff,jiff-core
+cargo	memchr	2.8.4	crates.io	Unlicense OR MIT	json	-	rust=futures-util,serde_json
+cargo	miniz_oxide	0.8.9	crates.io	MIT OR Zlib OR Apache-2.0	codec	-	rust=png
+cargo	miniz_oxide	0.9.1	crates.io	MIT OR Zlib OR Apache-2.0	codec	-	rust=flate2
+cargo	mio	1.2.6	crates.io	MIT	async	-	rust=tokio
+cargo	pastey	0.2.3	crates.io	MIT OR Apache-2.0	derive	proc-macro	rust=rmcp
+cargo	percent-encoding	2.3.2	crates.io	MIT OR Apache-2.0	sdk	-	rust=rmcp
+cargo	pin-project-lite	0.2.19	crates.io	Apache-2.0 OR MIT	async	-	rust=futures-util,rmcp,tokio,tokio-util,tracing
+cargo	png	0.18.1	crates.io	MIT OR Apache-2.0	codec	-	rust=direct
+cargo	portable-atomic	1.15.0	crates.io	Apache-2.0 OR MIT	platform	build.rs	rust=jiff,portable-atomic-util
+cargo	portable-atomic-util	0.2.8	crates.io	Apache-2.0 OR MIT	platform	build.rs	rust=jiff
+cargo	proc-macro2	1.0.107	crates.io	MIT OR Apache-2.0	derive	build.rs	rust=futures-macro,jiff-static,quote,ref-cast-impl,schemars_derive,serde_derive,serde_derive_internals,syn,thiserror-impl,tokio-macros,tracing-attributes,wasm-bindgen-macro-support
+cargo	quote	1.0.47	crates.io	MIT OR Apache-2.0	derive	build.rs	rust=futures-macro,jiff-static,ref-cast-impl,schemars_derive,serde_derive,serde_derive_internals,syn,thiserror-impl,tokio-macros,tracing-attributes,wasm-bindgen-macro,wasm-bindgen-macro-support
+cargo	r-efi	7.2.0	crates.io	MIT OR Apache-2.0 OR LGPL-2.1-or-later	platform	-	rust=getrandom
+cargo	ref-cast	1.0.27	crates.io	MIT OR Apache-2.0	json	build.rs	rust=schemars
+cargo	ref-cast-impl	1.0.27	crates.io	MIT OR Apache-2.0	derive	proc-macro	rust=ref-cast
+cargo	rmcp	3.17.0	crates.io	Apache-2.0	sdk	build.rs	rust=direct
+cargo	rustversion	1.0.23	crates.io	MIT OR Apache-2.0	derive	build.rs,proc-macro	rust=wasm-bindgen
+cargo	schemars	1.2.3	crates.io	MIT	json	-	rust=rmcp
+cargo	schemars_derive	1.2.3	crates.io	MIT	derive	proc-macro	rust=schemars
+cargo	serde	1.0.230	crates.io	MIT OR Apache-2.0	json	build.rs	rust=direct
+cargo	serde_core	1.0.230	crates.io	MIT OR Apache-2.0	json	build.rs	rust=indexmap,jiff,serde,serde_json,uuid
+cargo	serde_derive	1.0.230	crates.io	MIT OR Apache-2.0	derive	proc-macro	rust=serde,serde_core
+cargo	serde_derive_internals	0.30.0	crates.io	MIT OR Apache-2.0	derive	-	rust=schemars_derive
+cargo	serde_json	1.0.157	crates.io	MIT OR Apache-2.0	json	build.rs	rust=direct
+cargo	sha2	0.11.3	crates.io	MIT OR Apache-2.0	identity	-	rust=direct
+cargo	signal-hook-registry	1.4.9	crates.io	MIT OR Apache-2.0	platform	-	rust=tokio
+cargo	simd-adler32	0.3.10	crates.io	MIT	codec	-	rust=fdeflate,miniz_oxide
+cargo	slab	0.4.12	crates.io	MIT	async	-	rust=futures-util
+cargo	socket2	0.6.7	crates.io	MIT OR Apache-2.0	async	-	rust=tokio
+cargo	syn	3.0.10	crates.io	MIT OR Apache-2.0	derive	-	rust=futures-macro,jiff-static,ref-cast-impl,schemars_derive,serde_derive,serde_derive_internals,thiserror-impl,tokio-macros,tracing-attributes,wasm-bindgen-macro-support
+cargo	thiserror	2.0.24	crates.io	MIT OR Apache-2.0	sdk	build.rs	rust=rmcp
+cargo	thiserror-impl	2.0.24	crates.io	MIT OR Apache-2.0	derive	proc-macro	rust=thiserror
+cargo	tinyvec	1.13.3	crates.io	Zlib OR Apache-2.0 OR MIT	sdk	-	rust=unicode-normalization
+cargo	tokio	1.55.0	crates.io	MIT	async	-	rust=direct
+cargo	tokio-macros	2.7.2	crates.io	MIT	derive	proc-macro	rust=tokio
+cargo	tokio-util	0.7.20	crates.io	MIT	async	-	rust=direct
+cargo	tracing	0.1.45	crates.io	MIT	sdk	-	rust=rmcp
+cargo	tracing-attributes	0.1.32	crates.io	MIT	sdk	proc-macro	rust=tracing
+cargo	tracing-core	0.1.37	crates.io	MIT	sdk	-	rust=tracing
+cargo	typenum	1.20.1	crates.io	MIT OR Apache-2.0	identity	-	rust=hybrid-array
+cargo	unicode-general-category	1.1.0	crates.io	Apache-2.0	sdk	build.rs	rust=rmcp
+cargo	unicode-ident	1.0.27	crates.io	(MIT OR Apache-2.0) AND Unicode-3.0	derive	-	rust=proc-macro2,syn,wasm-bindgen-shared
+cargo	unicode-normalization	0.1.26	crates.io	(MIT OR Apache-2.0) AND Unicode-3.0	sdk	-	rust=rmcp
+cargo	uuid	1.26.1	crates.io	Apache-2.0 OR MIT	identity	-	rust=direct
+cargo	wasi	0.11.1+wasi-snapshot-preview1	crates.io	Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT	platform	-	rust=mio
+cargo	wasm-bindgen	0.2.130	crates.io	MIT OR Apache-2.0	platform	build.rs	rust=js-sys,uuid
+cargo	wasm-bindgen-macro	0.2.130	crates.io	MIT OR Apache-2.0	derive	proc-macro	rust=wasm-bindgen
+cargo	wasm-bindgen-macro-support	0.2.130	crates.io	MIT OR Apache-2.0	platform	-	rust=wasm-bindgen-macro
+cargo	wasm-bindgen-shared	0.2.130	crates.io	MIT OR Apache-2.0	platform	build.rs	rust=wasm-bindgen,wasm-bindgen-macro-support
+cargo	windows-link	0.101.0	crates.io	MIT OR Apache-2.0	platform	-	rust=tokio
+cargo	windows-link	0.2.1	crates.io	MIT OR Apache-2.0	platform	-	rust=windows-sys
+cargo	windows-sys	0.61.2	crates.io	MIT OR Apache-2.0	platform	-	rust=errno,mio,socket2
+cargo	zlib-rs	0.6.10	crates.io	Zlib	codec	-	rust=flate2
+cargo	zmij	1.0.23	crates.io	MIT	json	build.rs	rust=serde_json
+npm	@azure/msal-common	14.16.1	npm	MIT	login	-	root=@azure/msal-node 261=@azure/msal-node
+npm	@azure/msal-node	2.16.3	npm	MIT	login	-	root=prismarine-auth 261=prismarine-auth
+npm	@hono/node-server	2.1.13	npm	MIT	http	-	root=@modelcontextprotocol/sdk assets=@modelcontextprotocol/sdk
+npm	@modelcontextprotocol/sdk	1.32.3	npm	MIT	schema	-	root=direct assets=blockbench-mcp
+npm	@oven/bun-darwin-aarch64	1.3.8	npm	MIT	pack	optional,os=darwin,cpu=arm64	assets=direct
+npm	@oven/bun-darwin-aarch64	1.4.5	npm	MIT	pack	optional,os=darwin,cpu=arm64	assets=bun
+npm	@oven/bun-darwin-x64	1.4.5	npm	MIT	pack	optional,os=darwin,cpu=x64	assets=bun
+npm	@oven/bun-freebsd-aarch64	1.4.5	npm	MIT	pack	optional,os=freebsd,cpu=arm64	assets=bun
+npm	@oven/bun-freebsd-x64	1.4.5	npm	MIT	pack	optional,os=freebsd,cpu=x64	assets=bun
+npm	@oven/bun-linux-aarch64	1.4.5	npm	MIT	pack	optional,os=linux,cpu=arm64	assets=bun
+npm	@oven/bun-linux-aarch64-android	1.4.5	npm	MIT	pack	optional,os=android,cpu=arm64	assets=bun
+npm	@oven/bun-linux-aarch64-musl	1.4.5	npm	MIT	pack	optional,os=linux,cpu=arm64	assets=bun
+npm	@oven/bun-linux-x64	1.3.8	npm	MIT	pack	optional,os=linux,cpu=x64	assets=direct
+npm	@oven/bun-linux-x64	1.4.5	npm	MIT	pack	optional,os=linux,cpu=x64	assets=bun
+npm	@oven/bun-linux-x64-android	1.4.5	npm	MIT	pack	optional,os=android,cpu=x64	assets=bun
+npm	@oven/bun-linux-x64-musl	1.4.5	npm	MIT	pack	optional,os=linux,cpu=x64	assets=bun
+npm	@oven/bun-windows-aarch64	1.4.5	npm	MIT	pack	optional,os=win32,cpu=arm64	assets=bun
+npm	@oven/bun-windows-x64	1.3.8	npm	MIT	pack	optional,os=win32,cpu=x64	assets=direct
+npm	@oven/bun-windows-x64	1.4.5	npm	MIT	pack	optional,os=win32,cpu=x64	assets=bun
+npm	@types/node	26.6.12	npm	MIT	types	-	root=@types/node-rsa,@types/readable-stream 261=@types/node-rsa,@types/readable-stream
+npm	@types/node-rsa	1.1.4	npm	MIT	types	-	root=minecraft-protocol 261=minecraft-protocol
+npm	@types/readable-stream	4.0.25	npm	MIT	types	-	root=minecraft-protocol 261=minecraft-protocol
+npm	@xboxreplay/xboxlive-auth	5.1.0	npm	Apache-2.0	login	-	root=prismarine-auth 261=prismarine-auth
+npm	abort-controller	3.0.0	npm	MIT	util	-	root=readable-stream 261=readable-stream
+npm	accepts	2.0.0	npm	MIT	http	-	root=express assets=express
+npm	aes-js	3.1.2	npm	MIT	login	-	root=minecraft-protocol 261=minecraft-protocol
+npm	ajv	6.15.0	npm	MIT	schema	-	root=protodef-validator 261=protodef-validator
+npm	ajv	8.20.0	npm	MIT	schema	-	root=@modelcontextprotocol/sdk,ajv-formats assets=@modelcontextprotocol/sdk,ajv-formats
+npm	ajv-formats	3.0.1	npm	MIT	schema	-	root=@modelcontextprotocol/sdk assets=@modelcontextprotocol/sdk
+npm	asn1	0.2.3	npm	MIT	login	-	root=node-rsa 261=node-rsa
+npm	base64-js	1.5.1	npm	MIT	util	-	root=buffer 261=buffer
+npm	blockbench-mcp	1.10.1	git:97a8a80d3a37	GPL-3.0-only	pack	-	assets=direct
+npm	body-parser	2.4.0	npm	MIT	http	-	root=express assets=express
+npm	buffer	6.0.3	npm	MIT	util	-	root=readable-stream 261=readable-stream
+npm	buffer-equal	1.0.1	npm	MIT	login	-	root=minecraft-protocol 261=minecraft-protocol
+npm	buffer-equal-constant-time	1.0.1	npm	BSD-3-Clause	login	-	root=jwa 261=jwa
+npm	bun	1.4.5	npm	MIT	pack	script-disabled,os=darwin/linux/android/freebsd/win32,cpu=arm64/x64	assets=blockbench-mcp
+npm	bytes	3.1.2	npm	MIT	http	-	root=body-parser,raw-body assets=body-parser,raw-body
+npm	call-bind-apply-helpers	1.0.2	npm	MIT	util	-	root=call-bound,dunder-proto,get-intrinsic assets=call-bound,dunder-proto,get-intrinsic
+npm	call-bound	1.0.4	npm	MIT	util	-	root=side-channel-map,side-channel-weakmap assets=side-channel-map,side-channel-weakmap
+npm	commander	2.20.3	npm	MIT	util	-	root=nearley 261=nearley
+npm	content-disposition	2.0.1	npm	MIT	http	-	root=express assets=express
+npm	content-type	1.0.5	npm	MIT	http	-	root=@modelcontextprotocol/sdk assets=@modelcontextprotocol/sdk
+npm	content-type	2.1.0	npm	MIT	http	-	root=body-parser root=express root=negotiator root=type-is assets=body-parser assets=express assets=negotiator assets=type-is
+npm	cookie	0.7.2	npm	MIT	http	-	root=express assets=express
+npm	cookie-signature	1.2.2	npm	MIT	http	-	root=express assets=express
+npm	cors	2.8.6	npm	MIT	http	-	root=@modelcontextprotocol/sdk assets=@modelcontextprotocol/sdk
+npm	cross-spawn	7.1.2	npm	MIT	util	-	root=@modelcontextprotocol/sdk assets=@modelcontextprotocol/sdk
+npm	debug	4.4.3	npm	MIT	util	-	root=body-parser,express,express-rate-limit,finalhandler,minecraft-protocol,prismarine-auth,prismarine-chat,prismarine-realms,router,send 261=minecraft-protocol,prismarine-auth,prismarine-chat,prismarine-realms assets=body-parser,express,express-rate-limit,finalhandler,router,send
+npm	depd	2.0.0	npm	MIT	http	-	root=express,http-errors,router assets=express,http-errors,router
+npm	discontinuous-range	1.0.0	npm	MIT	schema	-	root=randexp 261=randexp
+npm	dunder-proto	1.0.1	npm	MIT	util	-	root=get-proto assets=get-proto
+npm	ecdsa-sig-formatter	1.0.11	npm	Apache-2.0	login	-	root=jwa 261=jwa
+npm	ee-first	1.1.1	npm	MIT	http	-	root=on-finished assets=on-finished
+npm	encodeurl	2.0.3	npm	MIT	http	-	root=express,finalhandler,send,serve-static assets=express,finalhandler,send,serve-static
+npm	endian-toggle	0.0.0	npm	MIT	game	-	root=minecraft-protocol 261=minecraft-protocol
+npm	es-define-property	1.0.1	npm	MIT	util	-	root=get-intrinsic,qs assets=get-intrinsic,qs
+npm	es-errors	1.3.0	npm	MIT	util	-	root=call-bind-apply-helpers,dunder-proto,es-object-atoms,get-intrinsic,side-channel,side-channel-list,side-channel-map,side-channel-weakmap assets=call-bind-apply-helpers,dunder-proto,es-object-atoms,get-intrinsic,side-channel,side-channel-list,side-channel-map,side-channel-weakmap
+npm	es-object-atoms	1.1.2	npm	MIT	util	-	root=get-intrinsic,get-proto assets=get-intrinsic,get-proto
+npm	escape-html	1.0.3	npm	MIT	http	-	root=express,finalhandler,send,serve-static assets=express,finalhandler,send,serve-static
+npm	etag	1.8.1	npm	MIT	http	-	root=express,send assets=express,send
+npm	event-target-shim	5.0.1	npm	MIT	util	-	root=abort-controller 261=abort-controller
+npm	events	3.3.0	npm	MIT	util	-	root=readable-stream 261=readable-stream
+npm	eventsource	3.0.7	npm	MIT	http	-	root=@modelcontextprotocol/sdk assets=@modelcontextprotocol/sdk
+npm	eventsource-parser	3.1.1	npm	MIT	http	-	root=@modelcontextprotocol/sdk,eventsource assets=@modelcontextprotocol/sdk,eventsource
+npm	express	5.3.0	npm	MIT	http	-	root=@modelcontextprotocol/sdk,express-rate-limit assets=@modelcontextprotocol/sdk,express-rate-limit
+npm	express-rate-limit	8.7.6	npm	MIT	http	-	root=@modelcontextprotocol/sdk assets=@modelcontextprotocol/sdk
+npm	fast-deep-equal	3.1.3	npm	MIT	schema	-	root=ajv 261=ajv assets=ajv
+npm	fast-json-stable-stringify	2.1.0	npm	MIT	schema	-	root=ajv 261=ajv
+npm	fast-uri	3.1.9	npm	BSD-3-Clause	schema	-	root=ajv assets=ajv
+npm	fflate	0.8.4	npm	MIT	pack	-	assets=direct
+npm	finalhandler	2.1.1	npm	MIT	http	-	root=express assets=express
+npm	forwarded	0.2.0	npm	MIT	http	-	root=proxy-addr assets=proxy-addr
+npm	fresh	2.0.0	npm	MIT	http	-	root=express,send assets=express,send
+npm	function-bind	1.1.2	npm	MIT	util	-	root=call-bind-apply-helpers,get-intrinsic,hasown assets=call-bind-apply-helpers,get-intrinsic,hasown
+npm	get-intrinsic	1.3.0	npm	MIT	util	-	root=call-bound,side-channel-map,side-channel-weakmap assets=call-bound,side-channel-map,side-channel-weakmap
+npm	get-proto	1.0.1	npm	MIT	util	-	root=get-intrinsic assets=get-intrinsic
+npm	gopd	1.2.0	npm	MIT	util	-	root=dunder-proto,get-intrinsic assets=dunder-proto,get-intrinsic
+npm	has-symbols	1.1.0	npm	MIT	util	-	root=get-intrinsic assets=get-intrinsic
+npm	hasown	2.0.4	npm	MIT	util	-	root=get-intrinsic assets=get-intrinsic
+npm	hono	4.13.27	npm	MIT	http	-	root=@hono/node-server,@modelcontextprotocol/sdk assets=@hono/node-server,@modelcontextprotocol/sdk
+npm	http-errors	2.0.1	npm	MIT	http	-	root=body-parser,express,raw-body,send assets=body-parser,express,raw-body,send
+npm	iconv-lite	0.7.3	npm	MIT	http	-	root=body-parser,raw-body assets=body-parser,raw-body
+npm	ieee754	1.2.1	npm	BSD-3-Clause	util	-	root=buffer 261=buffer
+npm	inherits	2.0.4	npm	ISC	util	-	root=http-errors assets=http-errors
+npm	ip-address	10.7.7	npm	MIT	http	-	root=express-rate-limit assets=express-rate-limit
+npm	ipaddr.js	1.9.1	npm	MIT	http	-	root=proxy-addr assets=proxy-addr
+npm	is-promise	4.0.0	npm	MIT	util	-	root=router assets=router
+npm	isexe	2.0.0	npm	ISC	util	-	root=which assets=which
+npm	jose	6.3.1	npm	MIT	login	-	root=@modelcontextprotocol/sdk assets=@modelcontextprotocol/sdk
+npm	json-schema-traverse	0.4.1	npm	MIT	schema	-	root=ajv 261=ajv
+npm	json-schema-traverse	1.0.0	npm	MIT	schema	-	root=ajv assets=ajv
+npm	json-schema-typed	8.0.2	npm	BSD-2-Clause	schema	-	root=@modelcontextprotocol/sdk assets=@modelcontextprotocol/sdk
+npm	jsonwebtoken	9.0.3	npm	MIT	login	-	root=@azure/msal-node 261=@azure/msal-node
+npm	jwa	2.0.1	npm	MIT	login	-	root=jws 261=jws
+npm	jws	4.0.1	npm	MIT	login	-	root=jsonwebtoken 261=jsonwebtoken
+npm	lodash.includes	4.3.0	npm	MIT	util	-	root=jsonwebtoken 261=jsonwebtoken
+npm	lodash.isboolean	3.0.3	npm	MIT	util	-	root=jsonwebtoken 261=jsonwebtoken
+npm	lodash.isinteger	4.0.4	npm	MIT	util	-	root=jsonwebtoken 261=jsonwebtoken
+npm	lodash.isnumber	3.0.3	npm	MIT	util	-	root=jsonwebtoken 261=jsonwebtoken
+npm	lodash.isplainobject	4.0.6	npm	MIT	util	-	root=jsonwebtoken 261=jsonwebtoken
+npm	lodash.isstring	4.0.1	npm	MIT	util	-	root=jsonwebtoken 261=jsonwebtoken
+npm	lodash.merge	4.6.2	npm	MIT	util	-	root=minecraft-protocol 261=minecraft-protocol
+npm	lodash.once	4.1.1	npm	MIT	util	-	root=jsonwebtoken 261=jsonwebtoken
+npm	lodash.reduce	4.6.0	npm	MIT	util	-	root=protodef 261=protodef
+npm	macaddress	0.5.4	npm	MIT	login	-	root=uuid-1345 261=uuid-1345
+npm	math-intrinsics	1.1.0	npm	MIT	util	-	root=get-intrinsic assets=get-intrinsic
+npm	media-typer	1.1.1	npm	MIT	http	-	root=type-is assets=type-is
+npm	merge-descriptors	2.0.0	npm	MIT	http	-	root=express assets=express
+npm	mime-db	1.54.0	npm	MIT	http	-	root=mime-types assets=mime-types
+npm	mime-types	3.0.2	npm	MIT	http	-	root=accepts,express,send,type-is assets=accepts,express,send,type-is
+npm	minecraft-data	3.119.0	git:500546874f9e	MIT	game	-	root=direct
+npm	minecraft-data	3.120.0	npm	MIT	game	-	261=direct
+npm	minecraft-folder-path	1.2.0	npm	MIT	login	-	root=minecraft-protocol 261=minecraft-protocol
+npm	minecraft-protocol	1.68.0	git:3473413d32ee	BSD-3-Clause	game	-	root=direct
+npm	minecraft-protocol	1.68.0	npm	BSD-3-Clause	game	-	261=direct
+npm	mineflayer	4.39.0	git:dcb626c1657f	MIT	game	-	root=direct
+npm	mineflayer	4.39.1	npm	MIT	game	-	261=direct
+npm	mineflayer-pathfinder	2.4.5	npm	MIT	game	-	root=direct 261=direct
+npm	mojangson	2.1.0	npm	MIT	game	-	root=mineflayer,prismarine-chat 261=mineflayer,prismarine-chat
+npm	moo	0.5.3	npm	BSD-3-Clause	schema	-	root=nearley 261=nearley
+npm	ms	2.1.3	npm	MIT	util	-	root=debug,jsonwebtoken,send 261=debug,jsonwebtoken assets=debug,send
+npm	nearley	2.20.1	npm	MIT	schema	-	root=mojangson 261=mojangson
+npm	negotiator	1.1.0	npm	MIT	http	-	root=accepts assets=accepts
+npm	node-fetch	2.7.0	npm	MIT	http	-	root=minecraft-protocol,prismarine-realms,yggdrasil 261=minecraft-protocol,prismarine-realms,yggdrasil
+npm	node-rsa	0.4.2	npm	MIT	login	-	root=minecraft-protocol 261=minecraft-protocol
+npm	object-assign	4.1.1	npm	MIT	util	-	root=cors assets=cors
+npm	object-inspect	1.14.0	npm	MIT	util	-	root=side-channel,side-channel-list,side-channel-map,side-channel-weakmap assets=side-channel,side-channel-list,side-channel-map,side-channel-weakmap
+npm	on-finished	2.4.2	npm	MIT	http	-	root=body-parser,express,finalhandler,send assets=body-parser,express,finalhandler,send
+npm	once	1.4.0	npm	ISC	util	-	root=express assets=express
+npm	parseurl	1.3.3	npm	MIT	http	-	root=express,finalhandler,router,serve-static assets=express,finalhandler,router,serve-static
+npm	path-key	3.1.1	npm	MIT	util	-	root=cross-spawn assets=cross-spawn
+npm	path-to-regexp	8.4.2	npm	MIT	http	-	root=router assets=router
+npm	pkce-challenge	5.0.2	npm	MIT	login	-	root=@modelcontextprotocol/sdk assets=@modelcontextprotocol/sdk
+npm	pngjs	7.0.0	npm	MIT	pack	-	assets=direct
+npm	prismarine-auth	3.1.1	npm	MIT	login	-	root=minecraft-protocol 261=minecraft-protocol
+npm	prismarine-biome	1.4.0	npm	MIT	game	-	root=mineflayer,prismarine-block,prismarine-chunk 261=mineflayer,prismarine-block,prismarine-chunk
+npm	prismarine-block	1.23.0	npm	MIT	game	-	root=mineflayer,mineflayer-pathfinder,prismarine-chunk,prismarine-registry 261=mineflayer,mineflayer-pathfinder,prismarine-chunk,prismarine-registry
+npm	prismarine-chat	1.13.0	npm	MIT	game	-	root=minecraft-protocol,mineflayer,prismarine-block,prismarine-entity 261=minecraft-protocol,mineflayer,prismarine-block,prismarine-entity
+npm	prismarine-chunk	1.41.0	git:a96fd7050163	MIT	game	-	root=direct
+npm	prismarine-chunk	1.41.0	npm	MIT	game	-	261=mineflayer
+npm	prismarine-entity	2.6.0	npm	MIT	game	-	root=mineflayer,mineflayer-pathfinder 261=mineflayer,mineflayer-pathfinder
+npm	prismarine-item	1.18.0	npm	MIT	game	-	root=mineflayer,mineflayer-pathfinder,prismarine-block,prismarine-entity,prismarine-windows 261=mineflayer,mineflayer-pathfinder,prismarine-block,prismarine-entity,prismarine-windows
+npm	prismarine-nbt	2.8.0	npm	MIT	game	-	root=direct 261=minecraft-protocol,mineflayer,mineflayer-pathfinder,prismarine-block,prismarine-chat,prismarine-chunk,prismarine-item,prismarine-physics,prismarine-registry
+npm	prismarine-physics	1.11.1	git:e641ceb574e4	MIT	game	-	root=direct
+npm	prismarine-physics	1.11.1	npm	MIT	game	-	261=mineflayer,mineflayer-pathfinder
+npm	prismarine-realms	1.6.0	npm	MIT	login	-	root=minecraft-protocol 261=minecraft-protocol
+npm	prismarine-recipe	1.5.0	npm	MIT	game	-	root=mineflayer 261=mineflayer
+npm	prismarine-registry	1.12.0	npm	MIT	game	-	root=mineflayer,prismarine-biome,prismarine-block,prismarine-chat,prismarine-chunk,prismarine-entity,prismarine-item,prismarine-recipe,prismarine-windows 261=mineflayer,prismarine-biome,prismarine-block,prismarine-chat,prismarine-chunk,prismarine-entity,prismarine-item,prismarine-recipe,prismarine-windows
+npm	prismarine-windows	2.10.0	npm	MIT	game	-	root=mineflayer 261=mineflayer
+npm	prismarine-world	3.7.0	npm	MIT	game	-	root=mineflayer 261=mineflayer
+npm	process	0.11.10	npm	MIT	util	-	root=readable-stream 261=readable-stream
+npm	protodef	1.19.0	npm	MIT	game	-	root=minecraft-protocol,mineflayer,prismarine-nbt 261=minecraft-protocol,mineflayer,prismarine-nbt
+npm	protodef-validator	1.5.0	npm	MIT	game	-	root=protodef 261=protodef
+npm	proxy-addr	2.0.8	npm	MIT	http	-	root=express assets=express
+npm	punycode	2.3.1	npm	MIT	http	-	root=uri-js 261=uri-js
+npm	qs	6.17.2	npm	BSD-3-Clause	http	-	root=body-parser,express assets=body-parser,express
+npm	railroad-diagrams	1.0.0	npm	CC0-1.0	schema	-	root=nearley 261=nearley
+npm	randexp	0.4.6	npm	MIT	schema	-	root=nearley 261=nearley
+npm	range-parser	1.3.0	npm	MIT	http	-	root=express,send assets=express,send
+npm	raw-body	3.0.2	npm	MIT	http	-	root=@modelcontextprotocol/sdk,body-parser assets=@modelcontextprotocol/sdk,body-parser
+npm	readable-stream	4.8.0	npm	MIT	util	-	root=minecraft-protocol,protodef 261=minecraft-protocol,protodef
+npm	require-from-string	2.0.2	npm	MIT	schema	-	root=ajv assets=ajv
+npm	ret	0.1.15	npm	MIT	schema	-	root=randexp 261=randexp
+npm	router	2.3.0	npm	MIT	http	-	root=express assets=express
+npm	rxjs	7.8.2	npm	Apache-2.0	util	optional	root=typed-emitter 261=typed-emitter
+npm	safe-buffer	5.2.1	npm	MIT	util	-	root=ecdsa-sig-formatter,jwa,jws,string_decoder 261=ecdsa-sig-formatter,jwa,jws,string_decoder
+npm	safer-buffer	2.1.2	npm	MIT	util	-	root=iconv-lite assets=iconv-lite
+npm	semver	7.8.6	npm	ISC	util	-	root=jsonwebtoken 261=jsonwebtoken
+npm	send	1.2.1	npm	MIT	http	-	root=express,serve-static assets=express,serve-static
+npm	serve-static	2.2.1	npm	MIT	http	-	root=express assets=express
+npm	setprototypeof	1.2.0	npm	ISC	util	-	root=http-errors assets=http-errors
+npm	shebang-command	2.0.0	npm	MIT	util	-	root=cross-spawn assets=cross-spawn
+npm	shebang-regex	3.0.0	npm	MIT	util	-	root=shebang-command assets=shebang-command
+npm	side-channel	1.1.1	npm	MIT	util	-	root=qs assets=qs
+npm	side-channel-list	1.0.1	npm	MIT	util	-	root=side-channel assets=side-channel
+npm	side-channel-map	1.0.1	npm	MIT	util	-	root=side-channel,side-channel-weakmap assets=side-channel,side-channel-weakmap
+npm	side-channel-weakmap	1.0.2	npm	MIT	util	-	root=side-channel assets=side-channel
+npm	smart-buffer	4.2.0	npm	MIT	game	-	root=prismarine-auth,prismarine-chunk 261=prismarine-auth,prismarine-chunk
+npm	statuses	2.0.2	npm	MIT	http	-	root=express,finalhandler,http-errors,send assets=express,finalhandler,http-errors,send
+npm	string_decoder	1.4.0	npm	MIT	util	-	root=readable-stream 261=readable-stream
+npm	toidentifier	1.0.1	npm	MIT	http	-	root=http-errors assets=http-errors
+npm	tr46	0.0.3	npm	MIT	http	-	root=whatwg-url 261=whatwg-url
+npm	tslib	2.9.1	npm	0BSD	util	optional	root=rxjs 261=rxjs
+npm	type-is	2.1.0	npm	MIT	http	-	root=body-parser,express assets=body-parser,express
+npm	typed-emitter	1.4.0	npm	MIT	types	-	root=mineflayer 261=mineflayer
+npm	typed-emitter	2.1.0	npm	MIT	types	-	root=prismarine-windows 261=prismarine-windows
+npm	uint4	0.1.2	npm	MIT	game	-	root=prismarine-chunk 261=prismarine-chunk
+npm	undici-types	8.9.0	npm	MIT	types	-	root=@types/node 261=@types/node
+npm	unpipe	1.0.0	npm	MIT	http	-	root=raw-body assets=raw-body
+npm	uri-js	4.4.1	npm	BSD-2-Clause	schema	-	root=ajv 261=ajv
+npm	uuid	11.1.1	npm	MIT	login	-	root=@azure/msal-node,yggdrasil 261=@azure/msal-node,yggdrasil
+npm	uuid-1345	1.0.2	npm	MIT	login	-	root=minecraft-protocol,mineflayer,prismarine-auth 261=minecraft-protocol,mineflayer,prismarine-auth
+npm	vary	1.1.2	npm	MIT	http	-	root=cors,express assets=cors,express
+npm	vec3	0.1.10	npm	BSD	game	-	root=direct 261=direct
+npm	vec3	0.2.0	npm	BSD	game	-	root=prismarine-physics 261=prismarine-physics
+npm	webidl-conversions	3.0.1	npm	BSD-2-Clause	http	-	root=whatwg-url 261=whatwg-url
+npm	whatwg-url	5.0.0	npm	MIT	http	-	root=node-fetch 261=node-fetch
+npm	which	2.0.2	npm	ISC	util	-	root=cross-spawn assets=cross-spawn
+npm	wrappy	1.0.2	npm	ISC	util	-	root=once assets=once
+npm	xxhash-wasm	0.4.2	npm	MIT	game	-	root=prismarine-chunk 261=prismarine-chunk
+npm	yggdrasil	1.8.0	npm	MIT	login	-	root=minecraft-protocol 261=minecraft-protocol
+npm	zod	4.6.7	npm	MIT	schema	-	root=direct assets=@modelcontextprotocol/sdk,blockbench-mcp,zod-to-json-schema
+npm	zod-to-json-schema	3.25.2	npm	ISC	schema	-	root=@modelcontextprotocol/sdk assets=@modelcontextprotocol/sdk

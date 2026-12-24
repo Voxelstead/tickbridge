@@ -7,7 +7,8 @@ export const sections=['pose','vitals','inventory','menu','plugins','performance
 export async function snapshot(p,{include,blocks},signal){
   const wanted=new Set(include)
   if(blocks.length)wanted.add('blocks')
-  const s=await p.inspect(undefined,signal,blocks)
+  const mask=['inventory','plugins','performance','events'].reduce((bits,key,i)=>wanted.has(key)?bits|(1<<i):bits,0)
+  const s=await p.inspect(undefined,signal,blocks,mask)
   const b=p.live
   const result={player:p.name,evidence:s.evidence,world:s.world,tick:s.tick,marker:p.journal.mark(),paperMarker:s.paperMarker}
   if(wanted.has('pose'))result.pose={client:point(b.entity.position),server:s.position,

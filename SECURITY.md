@@ -1,5 +1,7 @@
 # Security model
 
+The [Rust driver](docs/native.md#pick-the-authority-boundary) accepts explicit offline loopback targets only. It declines server packs and automatic transfers. Only a staged lab can start a JVM. Keep the staging directory, server home, approved schematic directories, plugins and Java installation under trusted local control. The staging checks guard against drift and mistakes. Local filesystem writes, plugins and servers are outside the client trust boundary. The Microsoft and remote modes below belong to the separate JS driver.
+
 ## Trust boundaries
 
 Tickbridge runs locally over stdio and opens no MCP network port. The operator selects the Minecraft server, player accounts, and lab plugins through startup arguments and local JSON files. MCP tools cannot change the download URLs, supply arbitrary file paths, run shell commands, or access the server console.

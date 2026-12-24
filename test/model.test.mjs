@@ -51,7 +51,7 @@ for(const id of ['263','261']){
     const bytes=schematic(data,grid,at)
     const outer=nbt.simplify(nbt.parseUncompressed(gunzipSync(bytes)))
     assert.equal(outer.Schematic.Version,3)
-    assert.equal(outer.Schematic.DataVersion,id==='263'?5023:4786)
+    assert.equal(outer.Schematic.DataVersion,id==='263'?5023:4790)
     assert.deepEqual(outer.Schematic.Offset,[-13,0,-9])
     const plain=g=>[...voxels(data,g)].map(c=>c.at.join()+':'+c.state.key)
     assert.deepEqual(plain(readSchematic(data,bytes)),plain(grid))

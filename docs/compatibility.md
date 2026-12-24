@@ -2,6 +2,8 @@
 
 # Server compatibility
 
+See the [new matrix](native-verification.md) for the current drivers. This page preserves the original 2.0.0 release record.
+
 **Tickbridge 2.0.0 · 17 December 2026** · [Builds and hashes](verification.json) · [Test setup](verification.md) · [Known failures](../ROADMAP.md#regression-notes)
 
 Choose a managed Paper profile for plugin development. Use `--attach` for player checks on a running server. The matrix runner starts its own disposable fixtures. A passing result applies to the listed operation on that route and build.

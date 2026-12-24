@@ -1,0 +1,4 @@
+interface:
+  display_name: "MCP Performance"
+  short_description: "Locate latency, allocation and queue bottlenecks"
+  default_prompt: "Use $mcp-performance to locate latency, allocation and queue bottlenecks for Tickbridge."

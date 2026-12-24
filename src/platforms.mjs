@@ -24,8 +24,9 @@ export function compileProbe(host,cp,kind,pluginFolder='mods'){
   const out=join(host.dir,pluginFolder)
   mkdirSync(out,{recursive:true})
   const jar=join(out,'probe.jar')
-  const metadata={fabric:'fabric.mod.json',neoforge:'META-INF',folia:'plugin.yml',ticks:'plugin.yml'}[kind]
-  jdkTool(host.jdk,'jar',['--create','--file',jar,'--date=2026-01-01T00:00:00Z','-C',dest,'.','-C',src,metadata],host.dir)
+  const metadata={fabric:'fabric.mod.json',forge:'META-INF',neoforge:'META-INF',folia:'plugin.yml',ticks:'plugin.yml',diagnostics:'plugin.yml'}[kind]
+  const pack=kind==='forge'?['-C',src,'pack.mcmeta']:[]
+  jdkTool(host.jdk,'jar',['--create','--file',jar,'--date=2026-01-01T00:00:00Z','-C',dest,'.','-C',src,metadata,...pack],host.dir)
   host.probe=digest(jar)
   return jar
 }
@@ -42,13 +43,13 @@ export class Platform extends ProcessHost{
     this.pin=artifact(kind,version)
     this.marker='TB-'+randomUUID()
   }
-  async prepare(consent=process.env.TICKBRIDGE_EULA_FILE){
+  async prepare(consent=process.env.TICKBRIDGE_EULA_FILE,{offline=false}={}){
     const {dir,kind,version,pin}=this
     this.port=await freePort()
     if(kind==='pumpkin'){
-      requireThat(process.platform==='win32'&&process.arch==='x64','ARTIFACT_REQUIRED','Pumpkin currently pins Windows x64.')
-      this.executable=await binary('pumpkin.exe',pin)
-      const config='[commands]\nuse_tty=false\n[networking.java]\nenabled=true\naddress="127.0.0.1:'+this.port+'"\nview_distance=4\nsimulation_distance=3\nmotd="'+this.marker+
+      this.executable=await binary(pin.cacheName,pin)
+      const config='seed="1798555181180956319"\n[commands]\nuse_tty=false\n[networking.java]\n'+(offline?'online_mode=false\nencryption=false\n':'')+
+        'enabled=true\naddress="127.0.0.1:'+this.port+'"\nview_distance=4\nsimulation_distance=3\nmotd="'+this.marker+
         '"\n[networking.bedrock]\nenabled=false\n[networking.lan_broadcast]\nenabled=false\n[networking.query]\nenabled=false\n'+
         '[networking.management]\nenabled=false\n[telemetry]\nenabled=false\npublic=false\n[update_checker]\nenabled=false\n'
       mkdirSync(join(dir,'config'))
@@ -80,12 +81,22 @@ export class Platform extends ProcessHost{
       copyFileSync(server,join(dir,'.fabric/server',version+'-server.jar'))
       this.args.push('-jar',await binary('fabric-'+version+'.jar',pin),'nogui')
     }else{
-      const libs=join(cache,'neo','libraries')
-      requireThat(existsSync(libs),'ARTIFACT_REQUIRED','Run the pinned NeoForge installer.')
+      const libs=join(cache,kind==='forge'?'forge':'neo','libraries')
+      requireThat(existsSync(libs),'ARTIFACT_REQUIRED','Run the pinned '+kind+' installer.')
       const work=join(dir,'libraries')
       cpSync(libs,work,{recursive:true})
       this.libraries=inventory(work)
-      requireThat(this.libraries===pin.libraries,'HASH_MISMATCH','NeoForge library set changed.')
+      requireThat(this.libraries===pin.libraries,'HASH_MISMATCH',kind+' library set changed.')
+      if(kind==='forge'){
+        const shim='forge-'+pin.build+'-shim.jar'
+        const path=join(work,'net','minecraftforge')
+        copyFileSync(join(path,'forge',pin.build,shim),join(dir,shim))
+        compileProbe(this,join(path,'javafmllanguage',pin.build,'*'),kind)
+        // Avoid platform-specific native epoll/kqueue probes in Windows JVMs.
+        if(process.platform==='win32')this.args.push('-Dio.netty.transport.noNative=true')
+        this.args.push('-jar',shim,'nogui')
+        return
+      }
       const args=join('libraries/net/neoforged/neoforge',pin.build,(process.platform==='win32'?'win':'unix')+'_args.txt')
       const cp=readFileSync(join(dir,args),'utf8').split(/\r?\n/).find(s=>s.startsWith('libraries/'))
       requireThat(cp,'ARTIFACT_REQUIRED')
@@ -96,7 +107,12 @@ export class Platform extends ProcessHost{
   }
   async start(required=false){
     if(this.kind==='pumpkin'){
-      await this.launch(this.executable,[],line=>line.includes('127.0.0.1:'+this.port)||line.includes('Pumpkin is currently'),45000)
+      // The development warning precedes world creation. Make the actual
+      // address announcement visible even under a restrictive caller log level.
+      const env={RUST_LOG:'info'}
+      for(const key of ['SystemRoot','WINDIR','TEMP','TMP','TMPDIR','LANG'])if(process.env[key])env[key]=process.env[key]
+      const ready=line=>line.includes('Server is now running.')&&line.includes('127.0.0.1:'+this.port)
+      await this.launch(this.executable,[],ready,45000,env)
       return
     }
     let mod=false
@@ -109,6 +125,7 @@ export class Platform extends ProcessHost{
   }
   provenance(){
     return {server:this.kind,version:this.version,build:this.pin.build,sha256:this.pin.sha256,
-      probe:this.probe,libraries:this.libraries,java:this.jdk?.version,boots:this.boots,setup:relative(root,this.dir),log:relative(root,this.log)}
+      artifactTarget:this.pin.artifactTarget,probe:this.probe,libraries:this.libraries,java:this.jdk?.version,
+      boots:this.boots,setup:relative(root,this.dir),log:relative(root,this.log)}
   }
 }

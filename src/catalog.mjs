@@ -1,5 +1,4 @@
 import { z } from 'zod'
-import { zodToJsonSchema } from 'zod-to-json-schema'
 import { action, condition, relativeConditions } from './contracts.mjs'
 import { requireThat } from './core.mjs'
 import { design,primitive } from './model.mjs'
@@ -17,7 +16,7 @@ export function describe({kind,op}){
   const entries=catalog[kind]
   if(!op)return {kind,operations:[...entries.keys()]}
   requireThat(entries.has(op),'UNKNOWN_OPERATION','Omit op to list available operations.')
-  const schema=zodToJsonSchema(entries.get(op),{$refStrategy:'none'})
+  const schema=z.toJSONSchema(entries.get(op),{io:'input',target:'draft-7'})
   return {kind,op,schema}
 }
 

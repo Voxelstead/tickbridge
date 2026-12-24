@@ -4,16 +4,23 @@ import { join } from 'node:path'
 import { root } from '../src/config.mjs'
 
 export async function connect(...args){
+  return connectCommand(process.execPath,[join(root,'server.mjs'),...args])
+}
+
+export const executable=process.env.TICKBRIDGE_TEST_EXE??join(root,'target','release','tickbridge'+(process.platform==='win32'?'.exe':''))
+export const connectNative=(...args)=>connectCommand(executable,args)
+
+export async function connectCommand(command,args){
   const client=new Client({name:'tickbridge-tests',version:'1.0.0'})
   const transport=new StdioClientTransport({
-    command:process.execPath,args:[join(root,'server.mjs'),...args],
+    command,args,
     env:process.env.JAVA_HOME?{JAVA_HOME:process.env.JAVA_HOME}:{},stderr:'inherit'
   })
   await client.connect(transport)
   let seq=0
   async function call(tool,input={},error){
     const args={...input}
-    if(['session','lab','act','scenario','cancel','case','construct'].includes(tool))args.requestId??='test-'+(++seq)
+    if(['session','lab','act','scenario','cancel','case','construct','purchase','schematic'].includes(tool))args.requestId??='test-'+(++seq)
     const result=await client.callTool({name:'mc_'+tool,arguments:args},undefined,{timeout:180000})
     const data=result.structuredContent
     if(!data || (error?(!result.isError||data.error!==error):(result.isError||!data.ok))){

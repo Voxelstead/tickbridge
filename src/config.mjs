@@ -1,12 +1,14 @@
-import { register264 } from '../drivers/264/index.mjs'
+import { register264,releases } from '../drivers/264/index.mjs'
 import { createRequire } from 'node:module'
 import { existsSync,readFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { z } from 'zod'
 import { requireThat } from './core.mjs'
+import manifest from '../package.json' with {type:'json'}
 
 export const root = dirname(dirname(fileURLToPath(import.meta.url)))
+export const userAgent = 'Tickbridge/'+manifest.version+' (https://github.com/Voxelstead/tickbridge)'
 export const profiles = JSON.parse(readFileSync(join(root, 'profiles.json'), 'utf8'))
 export const permissions = ['move', 'chat', 'inventory', 'interact', 'build', 'craft']
 const name = z.string().regex(/^[A-Za-z0-9_]{3,16}$/)
@@ -25,11 +27,24 @@ const baseConnection = z.object({
 }).strict()
 const local = c => c.auth === 'microsoft' || ['127.0.0.1','::1'].includes(c.host)
 export const connection = baseConnection.refine(local,'Offline sessions require a literal loopback address.')
+export const modern = Object.freeze({
+  '1.20.5':766,'1.20.6':766,'1.21':767,'1.21.1':767,'1.21.2':768,'1.21.3':768,
+  '1.21.4':769,'1.21.5':770,'1.21.6':771,'1.21.7':772,'1.21.8':772,'1.21.9':773,'1.21.10':773,'1.21.11':774,
+  '26.1':775,'26.1.1':775,'26.1.2':775,'26.2':776,'26.3':777,
+  ...Object.fromEntries(Object.entries(releases).map(([v,[protocol]])=>[v,protocol]))
+})
 export const protocols = Object.freeze({
   '1.8.8':47,'1.8.9':47,'1.12.2':340,'1.16.5':754,'1.18.2':758,'1.19.4':762,
-  '1.20.1':763,'1.20.4':765,'1.20.6':766,'1.21.8':772,'1.21.11':774,
-  '26.1.2':775,'26.2':776,'26.3':777,'26.4':778
+  '1.20.1':763,'1.20.4':765,...modern
 })
+export const driverVersion=version=>({
+  '1.20.5':'1.20.6','1.21':'1.21.1','1.21.2':'1.21.3',
+  '1.8.9':'1.8.8','1.21.7':'1.21.8','1.21.10':'1.21.9','26.1.1':'26.1','26.1.2':'26.1'
+})[version]??version
+// The shared client speaks the same wire protocol. Files still belong to
+// the selected release. native-data.mjs checks this against each bundle.
+const patchDataVersions=new Map([['1.20.5',3837],['1.21',3953],['1.21.2',4080],
+  ['1.21.7',4438],['1.21.10',4556],['26.1.1',4788],['26.1.2',4790]])
 const attach = baseConnection.extend({
   version:z.enum(Object.keys(protocols)),
   driver:z.enum(['261','263','264']).optional(),
@@ -42,13 +57,12 @@ const attach = baseConnection.extend({
 export function attachConfig(input){
   const {version,driver:choice,...options}=attach.parse(input)
   requireThat(options.route==='via'?!!options.backend&&options.backend!==version:!options.backend,'INVALID_ROUTE')
-  const client=({'1.8.9':'1.8.8','26.1.2':'26.1'})[version]??version
-  const id=version==='26.4'?'264':protocols[version]>775?'263':'261'
+  const client=driverVersion(version)
+  const id=Object.hasOwn(releases,version)?'264':protocols[version]>775?'263':'261'
   requireThat(!choice||choice===id,'DRIVER_MISMATCH','Use the tested driver for this protocol.')
-  if(id==='264')requireThat(version==='26.4'&&options.auth==='offline'&&options.allow.every(a=>a==='move')&&
-    !options.commands.length,'DRIVER_MISMATCH','Protocol 778 supports local movement and observation only.')
+  if(id==='264')requireThat(options.auth==='offline'&&options.allow.every(a=>a==='move')&&
+    !options.commands.length,'DRIVER_MISMATCH','This adapter supports local movement and observation only.')
   const cfg={...options,id,server:version,client,protocol:protocols[version],managed:false,attach:true,shop:false}
-  driver(cfg)
   return cfg
 }
 const extras = z.object({
@@ -59,7 +73,7 @@ const extras = z.object({
   commands,
   shop: z.boolean().default(true)
 }).strict()
-export function parseArgs(args) {
+export function parseArgs(args,options) {
   const studio=args.includes('--studio')
   const staticPlot=args.includes('--static-plot')
   args=args.filter(s=>s!=='--studio'&&s!=='--static-plot')
@@ -71,7 +85,7 @@ export function parseArgs(args) {
   }
   const file=values['--attach']
   requireThat(!file||Object.keys(values).length===1,'CONFLICTING_MODES')
-  const cfg=file?attachConfig(configFile(file,attach)):loadConfig(values['--profile'], values['--target'], values['--project'])
+  const cfg=file?attachConfig(configFile(file,attach)):loadConfig(values['--profile'], values['--target'], values['--project'],options)
   requireThat(!studio||cfg.managed,'NOT_MANAGED','Studio requires a local lab.')
   requireThat(!studio||!cfg.plugins.some(p=>p.name.toLowerCase()==='tickbridgestudio'),'DUPLICATE_PLUGIN')
   requireThat(!staticPlot||studio,'STUDIO_REQUIRED')
@@ -84,8 +98,8 @@ function configFile(file, schema) {
   return parsed.data
 }
 
-export function loadConfig(id = '263', targetPath, projectPath) {
-  requireThat(['261','263'].includes(id), 'BAD_PROFILE')
+export function loadConfig(id = '263', targetPath, projectPath, {native=false}={}) {
+  requireThat(Object.hasOwn(profiles,id)&&(!profiles[id].nativeOnly||native&&!targetPath), 'BAD_PROFILE')
   requireThat(!(targetPath && projectPath), 'CONFLICTING_MODES')
   const profile = profiles[id]
   const home = join(root, 'runtime', 'paper'+id)
@@ -111,14 +125,16 @@ export function driver(conf) {
   const dir = conf.id === '261' ? join(root,'drivers/261') : root
   requireThat(existsSync(join(dir,'node_modules/mineflayer/package.json')),'MISSING_DRIVER','Run npm ci in the driver directory.')
   const load = createRequire(join(dir,'package.json'))
-  if(conf.id==='264')register264(load)
+  if(conf.id==='264')register264(load,conf.client)
   const mineflayer = load('mineflayer')
   const protocol = load('minecraft-protocol')
   const data = load('minecraft-data')(conf.client)
-  const candidate=conf.id==='264'&&conf.client==='26.4'&&conf.protocol===778||
+  const candidate=conf.id==='264'&&releases[conf.client]?.[0]===conf.protocol||
     conf.id==='263'&&conf.client==='26.2'&&conf.protocol===776
   requireThat(data?.version.version === conf.protocol && data.version.minecraftVersion===conf.client &&
     (candidate || mineflayer.testedVersions.includes(conf.client) && protocol.supportedVersions.includes(conf.client)),
     'DRIVER_MISMATCH', 'Install the matching lockfile or choose a compatible protocol.')
-  return {mineflayer,protocol,data,Vec3:load('vec3').Vec3,...load('mineflayer-pathfinder')}
+  const world=patchDataVersions.get(conf.server)
+  const registry=world?{...data,version:{...data.version,dataVersion:world}}:data
+  return {mineflayer,protocol,data:registry,Vec3:load('vec3').Vec3,...load('mineflayer-pathfinder')}
 }

@@ -1,5 +1,9 @@
 # Dependencies and sources
 
+The [review of the four lockfiles](docs/dependencies.md) includes native and JS packages, sources and declared licenses. The Rust executable embeds generated packet numbers, registry names, block state data and display metadata from [the generator](tools/native-data.mjs). See [design and provenance](docs/redesign.md) and [fixture pins](fixtures.json). Review upstream terms before redistributing generated data or binary builds.
+
+Native preview geometry uses compact state boxes derived from [PrismarineJS minecraft-data](https://github.com/PrismarineJS/minecraft-data) through the two locked Node data packages, including the fork below. Their package metadata names Romain Beaumont and declares MIT. The [data project's license note](https://github.com/PrismarineJS/minecraft-data#license) discusses earlier data sources. The generator verifies state mappings and derives simplified connections for walls and fences. No game textures or client models are embedded.
+
 ## Minecraft and Paper
 
 The Java servers, their libraries, and all generated worlds stay on your machine. The `prepare` command downloads the server files listed in [profiles.json](profiles.json). The [Minecraft EULA](https://www.minecraft.net/eula) and the terms of each dependency apply.

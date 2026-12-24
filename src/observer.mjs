@@ -15,14 +15,14 @@ export class Observer {
     this.send=send
   }
 
-  read(blocks=[],signal){
+  read(blocks=[],signal,mask=15){
     requireThat(!this.closed,'DISCONNECTED')
     requireThat(blocks.length<=32,'TOO_MANY_BLOCKS')
     requireThat(this.queue.length<64,'OBSERVER_BUSY')
     if(signal?.aborted)throw new Failure('CANCELLED')
     this.stats.requests++
     return new Promise((resolve,reject)=>{
-      const job={blocks}
+      const job={blocks,mask}
       const abort=()=>job.end(new Failure('CANCELLED'))
       const timer=setTimeout(()=>job.end(new Failure('OBSERVER_UNAVAILABLE',
         'Check the Observer version, permission and plugin messaging.')),3200)
@@ -63,7 +63,9 @@ export class Observer {
     if(!jobs.length)return
     this.stats.merged+=jobs.length-1
     const nonce=randomUUID()
-    const wire=[nonce,...(coords.size>1?['b']:[]),...coords.keys()].join(' ')
+    const mask=jobs.reduce((bits,j)=>bits|j.mask,0)
+    const flags=this.select&&mask!==15?['s'+mask]:coords.size>1?['b']:[]
+    const wire=[nonce,...flags,...coords.keys()].join(' ')
     const batch={nonce,jobs,size:coords.size}
     this.active=batch
     const dispatch=()=>{
@@ -80,6 +82,7 @@ export class Observer {
   receive(reply){
     const batch=this.active
     if(!batch || reply?.nonce!==batch.nonce)return
+    if(reply.select===1)this.select=true
     const values=batch.size>1?reply.blocks:batch.size?[reply.block??null]:[]
     const valid=Array.isArray(values) && values.length===batch.size &&
       values.every(v=>v===null||typeof v==='string'&&v.length<=120)

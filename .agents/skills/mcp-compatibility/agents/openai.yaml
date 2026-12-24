@@ -1,0 +1,4 @@
+interface:
+  display_name: "MCP Compatibility"
+  short_description: "Verify client and protocol compatibility"
+  default_prompt: "Use $mcp-compatibility to verify client and protocol compatibility for Tickbridge."

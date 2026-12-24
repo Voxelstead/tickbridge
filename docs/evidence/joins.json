@@ -1,0 +1,177 @@
+{
+  "test": "node test/native-join.mjs",
+  "fixture": "three synthetic loopback peers",
+  "client": "b870ef20b44fdedf6573567ec10e76d4f9b5f8891194e18b96c0a380c95a1643",
+  "testSha256": "4d4b2680f94948989da143fd7af1a786dad3ce3c36c47cc4141bbfcd40099094",
+  "debug": {
+    "version": "26.4.1",
+    "binary": "17ba891c65b0fe7fd9cd96aed6a7f52a02faa2becf7ae7ff5171ea8da1721db8",
+    "source": "c7059dd4d284035ed361e46960c45bec5c49627a0a3c2bbb41abb6bbde40867a",
+    "rows": [
+      {
+        "mode": "noProfile",
+        "code": "JOIN_TIMEOUT",
+        "elapsedMs": 20010,
+        "pongs": 0,
+        "attempts": 1
+      },
+      {
+        "mode": "noSpawn",
+        "code": "JOIN_TIMEOUT",
+        "elapsedMs": 35014,
+        "pongs": 17,
+        "attempts": 1
+      },
+      {
+        "mode": "cancel",
+        "code": "CANCELLED",
+        "elapsedMs": 22013,
+        "pongs": 10,
+        "attempts": 1
+      }
+    ]
+  },
+  "release": {
+    "version": "26.4.1",
+    "binary": "8982e529f4e8d50b3c826b3764b0ca505da352547c20b1023aef49e99d7eb481",
+    "source": "c7059dd4d284035ed361e46960c45bec5c49627a0a3c2bbb41abb6bbde40867a",
+    "rows": [
+      {
+        "mode": "noProfile",
+        "code": "JOIN_TIMEOUT",
+        "elapsedMs": 20025,
+        "pongs": 0,
+        "attempts": 1
+      },
+      {
+        "mode": "noSpawn",
+        "code": "JOIN_TIMEOUT",
+        "elapsedMs": 35014,
+        "pongs": 17,
+        "attempts": 1
+      },
+      {
+        "mode": "cancel",
+        "code": "CANCELLED",
+        "elapsedMs": 22009,
+        "pongs": 10,
+        "attempts": 1
+      }
+    ]
+  },
+  "previous": {
+    "binary": "c48f3973c928df085e71ef0cbb19fa178aa54d88c9b461c11799b95aac68f453",
+    "source": "7f1e097b3639abd5ceb436ecba311c188f30042f38b992f772068fa63d080c4f",
+    "client": "6cd389e165c67e999e1a57d42680b8c5f30ec8c42b6f6a7c350e45bd68ec3989",
+    "kernel": "7.3.9-0-virt",
+    "release": "26.4",
+    "timeoutMs": 20000,
+    "coldStarts": [
+      {
+        "processors": 8,
+        "relay": false,
+        "attempt": "JOIN_TIMEOUT",
+        "serverReportedJoin": true,
+        "cleanup": "ok",
+        "rawSha256": "1624bb491f710a28653eb6c3ba80bbda25f76ad494e2754432ce91a1f06617ca"
+      },
+      {
+        "processors": 10,
+        "relay": false,
+        "attempt": "JOIN_TIMEOUT",
+        "serverReportedJoin": true,
+        "cleanup": "ok",
+        "rawSha256": "49824594bcc914540cff426aa898a03da61d2c9297d0c7c20a8bf3d55ac38fb5"
+      },
+      {
+        "processors": 10,
+        "relay": true,
+        "attempt": "JOIN_TIMEOUT",
+        "serverReportedJoin": true,
+        "cleanup": "ok",
+        "rawSha256": "e10653e0a1dedc2c65cfc39913f2674bb8ec087ef29a838800e4f48c3e2f186d",
+        "flow": [
+          [
+            5461,
+            "open"
+          ],
+          [
+            5539,
+            "up",
+            44
+          ],
+          [
+            5624,
+            "down",
+            4
+          ],
+          [
+            5672,
+            "down",
+            45
+          ],
+          [
+            5737,
+            "up",
+            2
+          ],
+          [
+            5782,
+            "up",
+            17
+          ],
+          [
+            5808,
+            "down",
+            100
+          ],
+          [
+            5853,
+            "down",
+            24
+          ],
+          [
+            5876,
+            "up",
+            4
+          ],
+          [
+            7439,
+            "down",
+            15857
+          ],
+          [
+            7467,
+            "down",
+            65536
+          ],
+          [
+            7490,
+            "down",
+            1349
+          ],
+          [
+            7617,
+            "up",
+            3
+          ],
+          [
+            8859,
+            "down",
+            104
+          ],
+          [
+            24394,
+            "closed",
+            "up"
+          ]
+        ]
+      }
+    ],
+    "traceFields": [
+      "ms since relay setup",
+      "up to server or down to client",
+      "read bytes or close direction"
+    ]
+  }
+}

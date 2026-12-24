@@ -115,7 +115,8 @@ public final class Studio extends JavaPlugin implements PluginMessageListener {
     }
 
     private static boolean same(Block block, BlockData data) {
-        return block.getBlockData().getAsString().equals(data.getAsString());
+        // CraftBlockData equality compares the entire state, including every property.
+        return block.getBlockData().equals(data);
     }
 
     // A block state ID alone cannot detect an item deposit or edited sign.
@@ -128,7 +129,7 @@ public final class Studio extends JavaPlugin implements PluginMessageListener {
         if (tile instanceof org.bukkit.inventory.InventoryHolder holder && !holder.getInventory().isEmpty()) return false;
         if (tile instanceof org.bukkit.block.Jukebox box && box.hasRecord()) return false;
         if (tile instanceof org.bukkit.block.Beehive hive && hive.getEntityCount()!=0) return false;
-        if (tile instanceof org.bukkit.block.Skull skull && skull.hasOwner()) return false;
+        if (tile instanceof org.bukkit.block.Skull skull && skull.getProfile()!=null) return false;
         if (tile instanceof Banner banner && banner.numberOfPatterns()!=0) return false;
         if (tile instanceof Campfire fire) {
             for (int i=0;i<fire.getSize();i++) if (fire.getItem(i)!=null) return false;

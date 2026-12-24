@@ -6,7 +6,7 @@ import { z } from 'zod'
 import { parseArgs,driver } from './src/config.mjs'
 import { failure, Requests, requireThat } from './src/core.mjs'
 import { Admission,events,fence,evidence } from './src/evidence.mjs'
-import { inspectModel,buildPack } from './src/blockbench.mjs'
+import { inspectModel,buildPack,formats } from './src/blockbench.mjs'
 import { purchase } from './src/orders.mjs'
 import { Paper } from './src/paper.mjs'
 import { Player } from './src/player.mjs'
@@ -253,8 +253,9 @@ tool('model','Plan relative to at. Use spec, example from mc_status.models, or c
 tool('schematic','Export a known survey or model as an embedded Sponge v3 .schem. Geometry only. Holes encode air.',
   {player,ref:region},({player,ref})=>{
     const p=who(player),g=library.get(p,ref)
-    const bytes=schematic(p.live.registry,g,g.anchor)
-    return {ref,size:g.size,dataVersion:p.live.registry.version.dataVersion,bytes:bytes.length,schematic:bytes}
+    const data=getDriver().data
+    const bytes=schematic(data,g,g.anchor)
+    return {ref,size:g.size,dataVersion:data.version.dataVersion,bytes:bytes.length,schematic:bytes}
   })
 const cameraPoint=z.array(z.number().finite().min(-30000000).max(30000000)).length(3)
 tool('view','Render a model or survey as a PNG. Use eye for a perspective camera with block probes, a corner or top. Set a ceiling or overlay on a survey.',
@@ -278,12 +279,17 @@ if(cfg.studio)tool('construct','Local Studio only. Apply a reviewed, ready model
     const p=available(player),g=library.get(p,ref)
     return p.exclusive('construct',abort=>construct(paper,p,g,op,abort),signal)
   },true)
-let compiling=false
+let compiling=false,validatedModel
 if(bbmodel)tool('pack','Validate the configured .bbmodel via Blockbench MCP and build a local resource pack.',
-  {version:z.enum(['26.1.2','26.3'])},async({version},signal)=>{
+  {version:z.enum(Object.keys(formats))},async({version},signal)=>{
     requireThat(!compiling,'BUSY')
     compiling=true
-    try{return buildPack(await inspectModel(bbmodel,signal),version)}
+    try{
+      const input=await inspectModel(bbmodel,signal,validatedModel)
+      const pack=buildPack(input,version)
+      validatedModel=input
+      return pack
+    }
     finally{compiling=false}
   },true)
 if(cfg.shop)tool('purchase','Buy four fixture planks for 20 coins. Retry the identical player and requestId to reconcile the durable order.',

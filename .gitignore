@@ -1,4 +1,5 @@
 node_modules/
+/target/
 runtime/
 logs/
 coverage/
@@ -38,3 +39,4 @@ auth/
 **/ops.json
 **/usercache.json
 **/world*
+!native/world.rs

@@ -2,6 +2,8 @@
 
 # Contributing to Tickbridge
 
+For Rust use `cargo fmt --check`, `cargo clippy --locked --all-targets -- -D warnings`, `cargo test --locked`, `cargo build --locked` and `node test/native-stdio.mjs --debug` with Node dependencies installed. Reproduce the affected [live checks](docs/native-verification.md) when authorized. Preserve unknown states and write guards. Keep private manifests and traces under `runtime/`.
+
 A useful change starts with a game effect someone else can reproduce. For a menu fix, describe the starting inventory, the item clicked and what the player and server should each observe.
 
 ## Start with the small tests

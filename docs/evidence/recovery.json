@@ -1,0 +1,207 @@
+{
+  "binary": "8982e529f4e8d50b3c826b3764b0ca505da352547c20b1023aef49e99d7eb481",
+  "source": "c7059dd4d284035ed361e46960c45bec5c49627a0a3c2bbb41abb6bbde40867a",
+  "failure": {
+    "binary": "3b887b6351d8e6359fa58a16acee22e973f59c935800549a9ca1ee9896ba769e",
+    "source": "021f0eb527af5cfde226f94684bb3ebf68cabfe7b09bcad871f70c01118c8032",
+    "report": "1f973a72ce6d14300b015b77576786ff3051eb6fbeed50cf4ac788cffab134fc",
+    "groupReport": "46621cf09e2e2e5aa8a5a9be2bedfbb7548b5d78d70842ce7eb6b3fa79aa8e9f",
+    "passed": 63,
+    "steps": 64,
+    "failed": [
+      "versions"
+    ],
+    "release": "1.21.1",
+    "jar": "e3bc55693e93cda0188f2e60aea28113fc647c5e85a15fa3d1b347349231b4bb",
+    "jdk": "21.0.13.1",
+    "stage": "stop",
+    "error": "Server exit code null",
+    "timeoutMs": 25000,
+    "lastServerMessage": "Saving worlds",
+    "passedChecks": [
+      "login",
+      "spawn",
+      "position",
+      "inventory",
+      "movement",
+      "reconnect",
+      "start",
+      "rights"
+    ],
+    "afterReconnect": [
+      7.5,
+      -60,
+      6.255999999999998
+    ]
+  },
+  "reruns": [
+    {
+      "report": "11c2148a071e2ad0843f132da138d5d0778933bd53767a73e876351179888e31",
+      "start": [
+        1.5,
+        -60,
+        6.5
+      ],
+      "afterReconnect": [
+        1.5,
+        -60,
+        9.255999999999997
+      ],
+      "shutdownMs": 2577,
+      "exit": 0
+    },
+    {
+      "report": "8b0585ec383a6a55e0f6edcb8c16da31e76a256dc192ef3f367ebbc9b9e2c111",
+      "start": [
+        -7.5,
+        -60,
+        -7.5
+      ],
+      "afterReconnect": [
+        -7.5,
+        -60,
+        -4.744000000000003
+      ],
+      "shutdownMs": 3257,
+      "exit": 0
+    },
+    {
+      "report": "2bd9ef3f02098e69e3c46c833b895ec82063559fab76c41d8c5bf231d15565ac",
+      "start": [
+        0.5,
+        -60,
+        10.5
+      ],
+      "afterReconnect": [
+        0.5,
+        -60,
+        13.255999999999997
+      ],
+      "shutdownMs": 2454,
+      "exit": 0
+    },
+    {
+      "report": "0c83e9326e8a288835465611ac86801f847701246784625ef38bd3192a1288de",
+      "start": [
+        -8.5,
+        -60,
+        10.5
+      ],
+      "afterReconnect": [
+        -8.5,
+        -60,
+        13.255999999999997
+      ],
+      "shutdownMs": 3045,
+      "exit": 0
+    }
+  ],
+  "schema": {
+    "inputs": {
+      "shutdownTide1": {
+        "schemas": 14,
+        "calls": 12,
+        "negative": 1,
+        "expectedRejects": 0
+      },
+      "shutdownTide2": {
+        "schemas": 14,
+        "calls": 12,
+        "negative": 1,
+        "expectedRejects": 0
+      },
+      "shutdownTide3": {
+        "schemas": 14,
+        "calls": 12,
+        "negative": 1,
+        "expectedRejects": 0
+      },
+      "shutdownTide4": {
+        "schemas": 14,
+        "calls": 12,
+        "negative": 1,
+        "expectedRejects": 0
+      },
+      "gameInput": {
+        "schemas": 28,
+        "calls": 151,
+        "negative": 40,
+        "expectedRejects": 0
+      },
+      "paperInput": {
+        "schemas": 38,
+        "calls": 55,
+        "negative": 20,
+        "expectedRejects": 1
+      },
+      "designInput": {
+        "schemas": 20,
+        "calls": 24,
+        "negative": 0,
+        "expectedRejects": 0
+      },
+      "batchInput": {
+        "schemas": 14,
+        "calls": 224,
+        "negative": 5,
+        "expectedRejects": 0
+      }
+    },
+    "tools": {
+      "mc_status": 17,
+      "mc_session": 33,
+      "mc_observe": 49,
+      "mc_wait": 61,
+      "mc_act": 35,
+      "mc_scenario": 229,
+      "mc_survey": 8,
+      "mc_compare": 9,
+      "mc_events": 3,
+      "mc_view": 6,
+      "mc_registry": 5,
+      "mc_path": 8,
+      "mc_cancel": 4,
+      "mc_lab": 6,
+      "mc_logs": 3,
+      "mc_snapshot": 8,
+      "mc_model": 2,
+      "mc_construct": 7,
+      "mc_purchase": 6,
+      "mc_schematic": 3
+    },
+    "successful": 502,
+    "mismatches": 0
+  },
+  "boundary": {
+    "profile": "263",
+    "capacity": 16384,
+    "initialRemaining": 16381,
+    "repeatLeaves": 16380,
+    "exhausted": 0,
+    "toolCancellation": "REQUEST_HISTORY_FULL",
+    "toolStop": "REQUEST_HISTORY_FULL",
+    "notification": "CANCELLED",
+    "stdinCloseExitMs": 999,
+    "released": true,
+    "restartedRemaining": 16381,
+    "recoveryReleased": true,
+    "receiptFields": [
+      "reconciled",
+      "units",
+      "balance",
+      "debits"
+    ],
+    "before": [
+      false,
+      4,
+      80,
+      1
+    ],
+    "after": [
+      true,
+      4,
+      80,
+      1
+    ]
+  }
+}

@@ -1,0 +1,102 @@
+{
+  "source": "c7059dd4d284035ed361e46960c45bec5c49627a0a3c2bbb41abb6bbde40867a",
+  "compiledFrom": "ed881f07aecee42305c9a183abf7c2a7b9f91a8df1d6e14b942ed99d62308415",
+  "compiledInputsSha256": "ef2c4357fb058ca9661595aad90c6ecf24fa7dfe5d43d6baebc2ce6f3346cf42",
+  "compiledInputCount": 48,
+  "stdLibraryNotices": "626556344c12679d7cab2c1aa2ce80de01937b62c2c88c62f0650a469be18799",
+  "inputs": {
+    "tools/dependencies.mjs": "18cc2d79ceaff143dafd349264877439fe8256f1406d48c6ced8fc33d026c3a0",
+    "Cargo.toml": "946c78c9fdc2dafa810b3fd36475a3ef50a84ffaf47f8b38bb2344ae1b08960f",
+    "Cargo.lock": "2feb1e7f9302ba961abc648d6701206ac3bf021b59e3001f88800ac8967a4a64",
+    "profiles.json": "4159dc060122b6280259508bda016a918a973b4f80e74ab3ac05e69bdbc01c02",
+    "tools/native-release.mjs": "eaab97a6e3e8981530747075c41f9bdd0d607593b039052cd4c6fccad8458d40",
+    "test/native-stdio.mjs": "279cdd53a77e5f90277d6b2da1be7ebd8b28df563a1e22193fb59ce6c6f0647c",
+    "test/native-join.mjs": "4d4b2680f94948989da143fd7af1a786dad3ce3c36c47cc4141bbfcd40099094",
+    "examples/native-attach.json": "1c5f3ddd7b274d1f84d57194e97d2af01eee6f5dbe012bd127028efaea897d16"
+  },
+  "windows": {
+    "target": "x86_64-pc-windows-gnu",
+    "compiler": "rustc 1.100.1 (20ddd0171 2026-11-25)",
+    "bytes": 4840448,
+    "sha256": "8982e529f4e8d50b3c826b3764b0ca505da352547c20b1023aef49e99d7eb481",
+    "notices": {
+      "packages": 79,
+      "texts": 60,
+      "sha256": "187bd0bc840813cd045c4f26fcd3a2fa9ff56403a645aa7245b99a2d10ac85b5"
+    },
+    "secondBuild": "8982e529f4e8d50b3c826b3764b0ca505da352547c20b1023aef49e99d7eb481",
+    "identical": true,
+    "peTimestamp": 0,
+    "tests": 54,
+    "minimumRust": "1.88.0",
+    "minimumTests": 54,
+    "stdio": [
+      "2026-07-28",
+      "2025-11-25"
+    ]
+  },
+  "linux": {
+    "emulator": "QEMU 11.2.0 TCG",
+    "qemuSetupSha512": "ce9e978ccf715a9cb987c7097ce7e99eb60567af771672eb215895943e89e3e0fa86dafa21394cd4dcfcb9b3f796515c43daa3dd1bef8983917bcc0466a6d2c8",
+    "vcpus": 2,
+    "ramMiB": 768,
+    "network": "loopback only",
+    "root": "initramfs",
+    "distribution": "Alpine 3.25.1",
+    "node": "24.24.0",
+    "guests": {
+      "x86_64": {
+        "target": "x86_64-unknown-linux-musl",
+        "compiler": "rustc 1.100.1 (20ddd0171 2026-11-25)",
+        "bytes": 5165264,
+        "sha256": "c586a839eac77b7837230ca9b01c09a400455934e406c437e314cc296be090e8",
+        "notices": {
+          "packages": 79,
+          "texts": 61,
+          "sha256": "67eae24f5f49397c6e301337d0a6fb9e2c509119cb5401cee7f55bed241b9a4c"
+        },
+        "tests": 54,
+        "stdio": [
+          "2026-07-28",
+          "2025-11-25"
+        ],
+        "kernel": "7.3.9-0-virt",
+        "inputs": {
+          "iso": "898a1dbca84095f8d154feb34c190d2e7d0c158057bf4013b41b666212d57352",
+          "kernel": "e0d2b6564c86a6979191387635e362b980ae948046dc0e4c85112064245adea2",
+          "baseLayer": "da0a1c98e295b19bf90c5840431e659b00b7b814a34fb0f154b38040131cf2a1",
+          "nodeLayer": "bb13f0333d2bfd72be96f30fd646a54050c49a5dd5dfbf7bc34c1dd99df56b64",
+          "testHarness": "52613b65bcd187fd895dcc88ee2156eb46b3cc337fb37f13e62b8e585da8cedb"
+        }
+      },
+      "aarch64": {
+        "target": "aarch64-unknown-linux-musl",
+        "compiler": "rustc 1.100.1 (20ddd0171 2026-11-25)",
+        "bytes": 4537768,
+        "sha256": "2c0e3e1f1971fd2c13ff28070c9a144d2bfb5ae4ab49bdda6c5c12699c65a445",
+        "notices": {
+          "packages": 79,
+          "texts": 61,
+          "sha256": "98b5787e8b1103c00b92f012b5750039f270dbb1d27e75c401317e0131de83ba"
+        },
+        "tests": 54,
+        "stdio": [
+          "2026-07-28",
+          "2025-11-25"
+        ],
+        "kernel": "7.3.9-0-virt",
+        "inputs": {
+          "iso": "cf1d3e11b10a910f56c09f5c72209f895ad568cc1bf05518958c3d1675bd4ebd",
+          "kernel": "76c75d9e2f489ff3616ab70108891d4a5966e5dd96065a4bd17f0738c213e85a",
+          "baseLayer": "a41bd753a09b7ed72d1914aefb9f61000832301f2027d58baee9489242c1d0cb",
+          "nodeLayer": "3bc3d7e8dc92b92019dc6230ff0e19de1b54e003541ad290cb5f89e00372a10a",
+          "testHarness": "1a1a7ebce4b874fb3faefc488165354561dd75dd0894ae66ef19d4d462a6a038"
+        }
+      }
+    }
+  },
+  "checkOnly": [
+    "aarch64-apple-darwin",
+    "x86_64-unknown-linux-gnu"
+  ]
+}

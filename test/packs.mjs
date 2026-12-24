@@ -56,7 +56,7 @@ async function proof(id){
   // second reload immediately after joining, while chunks are still arriving.
   const options=label=>writeFileSync(path('options.txt'),[
     'resourcePacks:'+JSON.stringify(['vanilla','file/'+label+'.zip']),
-    'version:'+(id==='263'?5023:4786),'pauseOnLostFocus:false','onboardAccessibility:false','soundCategory_master:0.0',
+    'version:'+(id==='263'?5023:4790),'pauseOnLostFocus:false','onboardAccessibility:false','soundCategory_master:0.0',
     ...(id==='263'?['graphicsPreset:"custom"','preferredGraphicsBackend:"vulkan"']:[]),
     'renderDistance:4','simulationDistance:5','bobView:false','maxFps:45','enableVsync:false',
     'tutorialStep:none','gamma:0.65','particles:2','guiScale:2','showSubtitles:false','chatVisibility:2'

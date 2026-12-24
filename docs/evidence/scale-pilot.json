@@ -1,0 +1,185 @@
+{
+  "source": "8e973728314ec7f675f9c0a160cd3e0bcd06918df36478e4c7a4d82e34d5d886",
+  "binary": "0c3234cc35a1996e537dbf5e107aa73bf97bfeeb98b55357e9152216279161f3",
+  "baseline": "0c483f01362987dbfa2e9bfe3a03f570c62df2ff",
+  "node": "v24.24.0",
+  "platform": "win32",
+  "paper": "26.3",
+  "build": 277,
+  "observer": "dc54827c94d3b9772722b3836c80da4def5beed018a3409adfdf4a67c973cb46",
+  "meter": "a1687d10e57f53be4cd7e191ea181d2ac6fed62833664bc6bcca326064ed0b38",
+  "seconds": 60,
+  "rate": 20,
+  "allPlayers": true,
+  "finished": "2026-12-23T19:17:24.712Z",
+  "rows": [
+    {
+      "kind": "baseline",
+      "n": 1,
+      "calls": 1440,
+      "errors": 0,
+      "wrong": 0,
+      "movementWarnings": 0,
+      "verifiedMoves": 60,
+      "waitOutcomes": {
+        "DISCONNECTED": 31,
+        "OVERLOADED": 9
+      },
+      "connectedAfterCancel": false
+    },
+    {
+      "kind": "native",
+      "n": 1,
+      "calls": 1440,
+      "errors": 0,
+      "wrong": 0,
+      "movementWarnings": 0,
+      "verifiedMoves": 60,
+      "waitOutcomes": {
+        "TIMEOUT": 31,
+        "BACKPRESSURE": 9
+      },
+      "connectedAfterCancel": true
+    },
+    {
+      "kind": "native",
+      "n": 1,
+      "calls": 1440,
+      "errors": 0,
+      "wrong": 0,
+      "movementWarnings": 0,
+      "verifiedMoves": 60,
+      "waitOutcomes": {
+        "TIMEOUT": 31,
+        "BACKPRESSURE": 9
+      },
+      "connectedAfterCancel": true
+    },
+    {
+      "kind": "baseline",
+      "n": 1,
+      "calls": 1440,
+      "errors": 0,
+      "wrong": 0,
+      "movementWarnings": 0,
+      "verifiedMoves": 60,
+      "waitOutcomes": {
+        "DISCONNECTED": 31,
+        "OVERLOADED": 9
+      },
+      "connectedAfterCancel": false
+    },
+    {
+      "kind": "baseline",
+      "n": 4,
+      "calls": 1800,
+      "errors": 0,
+      "wrong": 0,
+      "movementWarnings": 0,
+      "verifiedMoves": 240,
+      "waitOutcomes": {
+        "DISCONNECTED": 31,
+        "OVERLOADED": 9
+      },
+      "connectedAfterCancel": false
+    },
+    {
+      "kind": "native",
+      "n": 4,
+      "calls": 1800,
+      "errors": 0,
+      "wrong": 0,
+      "movementWarnings": 0,
+      "verifiedMoves": 240,
+      "waitOutcomes": {
+        "TIMEOUT": 31,
+        "BACKPRESSURE": 9
+      },
+      "connectedAfterCancel": true
+    },
+    {
+      "kind": "native",
+      "n": 4,
+      "calls": 1800,
+      "errors": 0,
+      "wrong": 0,
+      "movementWarnings": 0,
+      "verifiedMoves": 240,
+      "waitOutcomes": {
+        "TIMEOUT": 31,
+        "BACKPRESSURE": 9
+      },
+      "connectedAfterCancel": true
+    },
+    {
+      "kind": "baseline",
+      "n": 4,
+      "calls": 1800,
+      "errors": 0,
+      "wrong": 0,
+      "movementWarnings": 0,
+      "verifiedMoves": 240,
+      "waitOutcomes": {
+        "DISCONNECTED": 31,
+        "OVERLOADED": 9
+      },
+      "connectedAfterCancel": false
+    },
+    {
+      "kind": "baseline",
+      "n": 8,
+      "calls": 2280,
+      "errors": 0,
+      "wrong": 0,
+      "movementWarnings": 0,
+      "verifiedMoves": 480,
+      "waitOutcomes": {
+        "DISCONNECTED": 31,
+        "OVERLOADED": 9
+      },
+      "connectedAfterCancel": false
+    },
+    {
+      "kind": "native",
+      "n": 8,
+      "calls": 2280,
+      "errors": 0,
+      "wrong": 0,
+      "movementWarnings": 0,
+      "verifiedMoves": 480,
+      "waitOutcomes": {
+        "TIMEOUT": 31,
+        "BACKPRESSURE": 9
+      },
+      "connectedAfterCancel": true
+    },
+    {
+      "kind": "native",
+      "n": 8,
+      "calls": 2280,
+      "errors": 0,
+      "wrong": 0,
+      "movementWarnings": 0,
+      "verifiedMoves": 480,
+      "waitOutcomes": {
+        "TIMEOUT": 31,
+        "BACKPRESSURE": 9
+      },
+      "connectedAfterCancel": true
+    },
+    {
+      "kind": "baseline",
+      "n": 8,
+      "calls": 2280,
+      "errors": 0,
+      "wrong": 0,
+      "movementWarnings": 0,
+      "verifiedMoves": 480,
+      "waitOutcomes": {
+        "DISCONNECTED": 31,
+        "OVERLOADED": 9
+      },
+      "connectedAfterCancel": false
+    }
+  ]
+}

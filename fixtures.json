@@ -1,4 +1,69 @@
 {
+  "vanilla-1.20.5": {
+    "url": "https://piston-data.mojang.com/v1/objects/79493072f65e17243fd36a699c9a96b4381feb91/server.jar",
+    "sha256": "f8f6a38fededc12d6bbac21e5341c168a7c9bf4ef90193fcf0abcc1366c42bac",
+    "java": 21
+  },
+  "vanilla-1.21": {
+    "url": "https://piston-data.mojang.com/v1/objects/450698d1863ab5180c25d7c804ef0fe6369dd1ba/server.jar",
+    "sha256": "c96394da86f9d9f9ef7ca2d2ee1f2f0980c29b7aa5c94b43c02c50435dbcf53f",
+    "java": 21
+  },
+  "vanilla-1.21.1": {
+    "url": "https://piston-data.mojang.com/v1/objects/59353fb40c36d304f2035d51e7d6e6baa98dc05c/server.jar",
+    "sha256": "e3bc55693e93cda0188f2e60aea28113fc647c5e85a15fa3d1b347349231b4bb",
+    "java": 21
+  },
+  "vanilla-1.21.2": {
+    "url": "https://piston-data.mojang.com/v1/objects/7bf95409b0d9b5388bfea3704ec92012d273c14c/server.jar",
+    "sha256": "3bcbca82b23b0a13f745e25ca5956e33a6f4ccfb5ed451b961c943c0f790418d",
+    "java": 21
+  },
+  "vanilla-1.21.3": {
+    "url": "https://piston-data.mojang.com/v1/objects/45810d238246d90e811d896f87b14695b7fb6839/server.jar",
+    "sha256": "e153b89b02c0839cdf5e8c1d57c80dd42a3fffb80c60817632080c041bf8afb5",
+    "java": 21
+  },
+  "vanilla-1.21.4": {
+    "url": "https://piston-data.mojang.com/v1/objects/4707d00eb834b446575d89a61a11b5d548d8c001/server.jar",
+    "sha256": "1066970b09e9c671844572291c4a871cc1ac2b85838bf7004fa0e778e10f1358",
+    "java": 21
+  },
+  "vanilla-1.21.5": {
+    "url": "https://piston-data.mojang.com/v1/objects/e6ec2f64e6080b9b5d9b471b291c33cc7f509733/server.jar",
+    "sha256": "ae7681dadce21b6b4017d28e7eb567d86b6c100a6969994f540b9e54f812dc29",
+    "java": 21
+  },
+  "vanilla-1.21.6": {
+    "url": "https://piston-data.mojang.com/v1/objects/6e64dcabba3c01a7271b4fa6bd898483b794c59b/server.jar",
+    "sha256": "08abf384c48afb9e822144ad8a99166482857994389269e26c6a04c6c91d9171",
+    "java": 21
+  },
+  "vanilla-1.21.7": {
+    "url": "https://piston-data.mojang.com/v1/objects/05e4b48fbc01f0385adb74bcff9751d34552486c/server.jar",
+    "sha256": "b955b8f75d811cc326179472174941358eeaf97a68999ee119ccd3873350c4ee",
+    "java": 21
+  },
+  "vanilla-1.21.9": {
+    "url": "https://piston-data.mojang.com/v1/objects/11e54c2081420a4d49db3007e66c80a22579ff2a/server.jar",
+    "sha256": "ebc5161abcd57523c14a04ce108f0b671da0d0d74a28926b19a7d139ebabaf31",
+    "java": 21
+  },
+  "vanilla-1.21.10": {
+    "url": "https://piston-data.mojang.com/v1/objects/95495a7f485eedd84ce928cef5e223b757d2f764/server.jar",
+    "sha256": "5bb64dc47379903e8f288bd6a4b276e889075c5c0f4c0b714e958d835c1874e7",
+    "java": 21
+  },
+  "vanilla-26.1": {
+    "url": "https://piston-data.mojang.com/v1/objects/3872a7f07a1a595e651aef8b058dfc2bb3772f46/server.jar",
+    "sha256": "98ab064389a8b34d48ac3d4c5ed858dd9433d0dfd1a12e1cbbda916448d92994",
+    "java": 25
+  },
+  "vanilla-26.1.1": {
+    "url": "https://piston-data.mojang.com/v1/objects/49c8195703ad0ba4f0a4efbccfd85a4a8ca57431/server.jar",
+    "sha256": "d792784979722dc35144acffb953554e707445c62450550044c4281e632cbbcc",
+    "java": 25
+  },
   "vanilla-1.12.2": {
     "url": "https://piston-data.mojang.com/v1/objects/886945bfb2b978778c3a0288fd7fab09d315b25f/server.jar",
     "sha256": "fe1f9274e6dad9191bf6e6e8e36ee6ebc737f373603df0946aafcded0d53167e",
@@ -70,6 +135,13 @@
     "build": 133,
     "sha256": "2b1e11c038d4ea44d7932c3bbd00c41b120f7e5b7824dd008fdc4dd18e5e8db1"
   },
+  "paper-26.3": {
+    "url": "https://fill-data.papermc.io/v1/objects/4f241ca112ac83c862ef6ccb06fa9b6f89a2e65a3ca20d0d3e0ab90815683a80/paper-26.3-278.jar",
+    "java": 25,
+    "build": 278,
+    "channel": "STABLE",
+    "sha256": "4f241ca112ac83c862ef6ccb06fa9b6f89a2e65a3ca20d0d3e0ab90815683a80"
+  },
   "purpur-1.21.11": {
     "url": "https://api.purpurmc.org/v2/purpur/1.21.11/2568/download",
     "java": 21,
@@ -93,6 +165,13 @@
     "url": "https://maven.fabricmc.net/net/fabricmc/fabric-loader/0.20.1/fabric-loader-0.20.1.jar",
     "sha256": "d0c5a082e07410aaff9de7ab196aa6b4236002870f9ba3ad5c1260fcce5110ad"
   },
+  "forge-1.21.11": {
+    "java": 21,
+    "build": "1.21.11-61.2.6",
+    "libraries": "7c578f78df893be69f0686ecf4c194e378c881f2ed54a63d106c2a5552609d1d",
+    "url": "https://maven.minecraftforge.net/net/minecraftforge/forge/1.21.11-61.2.6/forge-1.21.11-61.2.6-installer.jar",
+    "sha256": "f02cb46e0fff3d4a5ae6ee573880bff07b0f38e48438cea431af2fc00c082319"
+  },
   "neoforge-1.21.11": {
     "java": 21,
     "build": "21.11.48",
@@ -113,6 +192,12 @@
     "url": "https://fill-data.papermc.io/v1/objects/f52c408490a0225611e67907a3ca19f7e6da2c6bc899e715d5f46844e7103c39/folia-1.21.11-14.jar",
     "sha256": "f52c408490a0225611e67907a3ca19f7e6da2c6bc899e715d5f46844e7103c39"
   },
+  "bungeecord-1.21.11": {
+    "java": 25,
+    "build": "b2119",
+    "url": "https://github.com/SpigotMC/BungeeCord/releases/download/build/b2119/BungeeCord.jar",
+    "sha256": "3c5465b7800e6be44837450d57684c2f48c9fcb8f30be168d57b9f128704bfbb"
+  },
   "velocity-1.21.11": {
     "java": 25,
     "build": "4.4.1+1",
@@ -128,7 +213,22 @@
   "pumpkin-26.4": {
     "java": 0,
     "build": "0.3.0+26.4-26.70",
-    "url": "https://github.com/Pumpkin-MC/Pumpkin/releases/download/0.3.0%2B26.4-26.70/pumpkin-X64-Windows.exe",
-    "sha256": "ad006e79c42ce080fab60cf88704b7a740981d85ad6c57e56ba91a7e26d022d2"
+    "targets": {
+      "win32-x64": {
+        "cacheName": "pumpkin.exe",
+        "url": "https://github.com/Pumpkin-MC/Pumpkin/releases/download/0.3.0%2B26.4-26.70/pumpkin-X64-Windows.exe",
+        "sha256": "ad006e79c42ce080fab60cf88704b7a740981d85ad6c57e56ba91a7e26d022d2"
+      },
+      "linux-x64": {
+        "cacheName": "pumpkin-linux-x64",
+        "url": "https://github.com/Pumpkin-MC/Pumpkin/releases/download/0.3.0%2B26.4-26.70/pumpkin-X64-Linux",
+        "sha256": "2faa9a85fe88d8d11769e2d9fd470ca16a649e9d96ca4efbc4be7f8ca9751739"
+      },
+      "linux-arm64": {
+        "cacheName": "pumpkin-linux-arm64",
+        "url": "https://github.com/Pumpkin-MC/Pumpkin/releases/download/0.3.0%2B26.4-26.70/pumpkin-ARM64-Linux",
+        "sha256": "efc452c70f00671ea88db0ebb44d357ed977217578fd5500c4ceb9b56d81f155"
+      }
+    }
   }
 }

@@ -1,23 +1,34 @@
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
-import { copyFileSync,existsSync,mkdirSync,mkdtempSync,readFileSync,statSync,writeFileSync } from 'node:fs'
+import { existsSync,mkdirSync,mkdtempSync,readFileSync,rmdirSync,rmSync,statSync,writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { createRequire } from 'node:module'
 import { root } from './config.mjs'
+import manifest from '../package.json' with {type:'json'}
 import { requireThat,sha } from './core.mjs'
 import { evidence } from './evidence.mjs'
 
 const dir=join(root,'drivers/blockbench')
 const deps=join(dir,'node_modules')
 const load=createRequire(join(dir,'package.json'))
-export const formats={'26.1.2':[84,0],'26.3':[97,1]}
+export const formats={'26.1':[84,0],'26.1.1':[84,0],'26.1.2':[84,0],'26.2':[88,0],'26.3':[97,1],'26.4':[104,0],'26.4.1':[104,0]}
 const itemNames=['stick','feather']
 const faces=['north','east','south','west','up','down']
 const vector=(v,n)=>Array.isArray(v)&&v.length===n&&v.every(x=>Number.isFinite(x)&&x>=-16&&x<=32)
 export const pngCodec=()=>load('pngjs').PNG
 
-export async function inspectModel(file,signal){
-  requireThat(file.endsWith('.bbmodel')&&statSync(file).size<=2_000_000,'MODEL_LIMIT')
+function readModel(file){
+  const stat=statSync(file)
+  requireThat(file.endsWith('.bbmodel')&&stat.isFile()&&stat.size<=2_000_000,'MODEL_LIMIT')
+  const bytes=readFileSync(file)
+  requireThat(bytes.length===stat.size,'MODEL_CHANGED')
+  return bytes
+}
+
+export async function inspectModel(file,signal,previous){
+  signal?.throwIfAborted()
+  const bytes=readModel(file),sourceHash=sha(bytes)
+  if(previous?.sourceHash===sourceHash)return previous
   const platform=process.platform==='win32'?'windows':process.platform
   const arch=process.arch==='arm64'?'aarch64':process.arch
   const command=join(deps,'@oven','bun-'+platform+'-'+arch,'bin',platform==='windows'?'bun.exe':'bun')
@@ -27,22 +38,26 @@ export async function inspectModel(file,signal){
   mkdirSync(home,{recursive:true})
   const workspace=mkdtempSync(join(home,'input-'))
   const name='source.bbmodel',source=join(workspace,name)
-  copyFileSync(file,source)
-  const bytes=readFileSync(source)
-  const client=new Client({name:'tickbridge',version:'2.0.0'})
-  const transport=new StdioClientTransport({command,cwd,args:['headless/index.ts','--root',workspace,'--no-web-links'],stderr:'pipe'})
+  const client=new Client({name:'tickbridge',version:manifest.version})
+  const transport=new StdioClientTransport({command,cwd,args:['headless/index.ts','--root',workspace,'--no-web-links'],stderr:'ignore'})
   const call=async(tool,options={})=>{
     const response=await client.callTool({name:tool,arguments:{file:name,...options}},undefined,{timeout:10000,signal})
     requireThat(!response.isError,'BLOCKBENCH_REJECTED',response.content?.[0]?.text?.slice(0,200))
     return response.structuredContent??JSON.parse(response.content[0].text)
   }
   try{
-    await client.connect(transport,{timeout:10000,signal})
+    writeFileSync(source,bytes,{flag:'wx',mode:0o600})
+    await client.connect(transport,{timeout:30000,signal})
     const info=await call('bbmodel_info')
     const result=await call('bbmodel_validate',{gates:['outliner','unlisted_nodes','degenerate','block_limits'],block_limits:'java_block'})
-    requireThat(info.revision===result.revision&&sha(readFileSync(source))===sha(bytes),'MODEL_CHANGED')
-    return {model:JSON.parse(bytes),sourceHash:sha(bytes),validation:result,server:client.getServerVersion()}
-  }finally{await client.close()}
+    requireThat(info.revision===result.revision&&sha(readModel(source))===sourceHash&&sha(readModel(file))===sourceHash,'MODEL_CHANGED')
+    return {model:JSON.parse(bytes),sourceHash,validation:result,server:client.getServerVersion()}
+  }finally{
+    try{await client.close()}finally{
+      rmSync(source,{force:true})
+      rmdirSync(workspace)
+    }
+  }
 }
 
 function texture(entry){

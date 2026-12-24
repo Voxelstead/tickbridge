@@ -1,0 +1,156 @@
+{
+  "finished": "2026-12-23T18:13:31.817Z",
+  "source": "eed368ae18756f5eaf3b072b75bf917455e30a6c757e971d8ac18fa002dc3149",
+  "order": "012120201210102021",
+  "profiles": [
+    {
+      "lto": "thin",
+      "optLevel": 3,
+      "codegenUnits": 16,
+      "binary": "c8da7b175e5b0b46f312b213c332f814a16c0eb3ef277d7406afe5946488355d",
+      "bytes": 6437376,
+      "startMs": [
+        64.7393,
+        24.3992,
+        23.2685,
+        20.4348,
+        20.414,
+        24.6073
+      ],
+      "modelUs37": [
+        13737,
+        13399,
+        15995,
+        14443,
+        13587,
+        17334
+      ],
+      "renderUs165": [
+        1839530,
+        1833616,
+        2067225,
+        1909101,
+        1836270,
+        1993042
+      ],
+      "p50SetMs": 1839.53,
+      "warmViewMs": {
+        "n": 900,
+        "p50": 7.011,
+        "p95": 33.4707,
+        "p99": 37.6809
+      },
+      "detailMs": {
+        "n": 180,
+        "p50": 21.0325,
+        "p95": 23.012,
+        "p99": 25.5151
+      }
+    },
+    {
+      "lto": "fat",
+      "optLevel": 3,
+      "codegenUnits": 1,
+      "binary": "5602a21a1f5cf02f7dbfdca720e429abd3ae7a3d02edbea8dc52411b15956769",
+      "bytes": 4789760,
+      "startMs": [
+        31.0248,
+        23.0452,
+        20.8757,
+        19.8,
+        22.1143,
+        22.8852
+      ],
+      "modelUs37": [
+        15013,
+        14947,
+        15980,
+        14708,
+        15155,
+        16273
+      ],
+      "renderUs165": [
+        1895369,
+        1862887,
+        1883940,
+        1892111,
+        1867384,
+        1861324
+      ],
+      "p50SetMs": 1867.384,
+      "warmViewMs": {
+        "n": 900,
+        "p50": 5.6323,
+        "p95": 34.629,
+        "p99": 36.3885
+      },
+      "detailMs": {
+        "n": 180,
+        "p50": 21.2795,
+        "p95": 23.6215,
+        "p99": 25.1612
+      }
+    },
+    {
+      "lto": "thin",
+      "optLevel": "s",
+      "codegenUnits": 1,
+      "binary": "fefb83681815ee5ed6c3685adc9aa325b6bfa224767015c8073d14295163b142",
+      "bytes": 4122112,
+      "startMs": [
+        26.8843,
+        24.5956,
+        22.1491,
+        25.6183,
+        23.2853,
+        23.6963
+      ],
+      "modelUs37": [
+        17546,
+        17584,
+        17170,
+        16941,
+        17370,
+        17507
+      ],
+      "renderUs165": [
+        2851299,
+        2840606,
+        2822277,
+        2815544,
+        2982148,
+        2819460
+      ],
+      "p50SetMs": 2822.277,
+      "warmViewMs": {
+        "n": 900,
+        "p50": 10.101,
+        "p95": 50.47,
+        "p99": 51.9053
+      },
+      "detailMs": {
+        "n": 180,
+        "p50": 29.6137,
+        "p95": 34.4445,
+        "p99": 35.7217
+      }
+    }
+  ],
+  "hashes": {
+    "flat.iso": "8170b333846093ecaf112ebb9ab2f3b604dda5b6b360c51808f57215c2f39f28",
+    "flat.side": "67aab84ba98cbcd864813377b449d13adc41d9a25ebb5e4d135db387980b51d1",
+    "flat.inside": "642f47e41eb5031e870b51f9c52bb2d62b8bfc5071fe6cd052f434df3a8ff65b",
+    "tower.iso": "d23951f9910d66e4753e36846b760c5a328dfcf7b008e4a1dbc3f90bc1b84ca8",
+    "tower.side": "f6d52788bacf6a56336e242ff6519e7371b30d150c01ffad5739059fd0373ce0",
+    "tower.inside": "038ac54f3bdb5867578738ef055081cdf39d1fe5666ae8fa2107046a9570bbea",
+    "solid.iso": "7485b055f3a4b1473d870293d3055f0574992abf0a4736eda3d0ae9c4c7ff840",
+    "solid.side": "04bce3ea3468c423b49bab75042bf81db5367b0fd19c8f1ba6c6e55f84931355",
+    "solid.inside": "9246ac12af0c6ff43361a6ae74bb7683fb4fd0facca2cbfc0934d437878c4d40",
+    "empty.iso": "db3b901666f7e3e2cf7cfb42801f6875b2724eb8554d98c9479ea89e37ab5903",
+    "empty.side": "642f47e41eb5031e870b51f9c52bb2d62b8bfc5071fe6cd052f434df3a8ff65b",
+    "empty.inside": "642f47e41eb5031e870b51f9c52bb2d62b8bfc5071fe6cd052f434df3a8ff65b",
+    "architecture.iso": "1a71032bd0e7ca8cd8b3317acad94a8060719a4842c10a4af50ef4b664644a44",
+    "architecture.side": "e1173db492a0ef3055f632c4249440432223843315b443dc20ac177f3b75438d",
+    "architecture.inside": "3c12b5b345d5891c65a2e20de72e060c6255ae8e0bb36c148f90a99ea20ec53a"
+  }
+}

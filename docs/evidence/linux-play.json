@@ -1,0 +1,396 @@
+{
+  "source": "c7059dd4d284035ed361e46960c45bec5c49627a0a3c2bbb41abb6bbde40867a",
+  "files": {
+    "matrix.mjs": "7a8d0f8655f3748226b93ae859ca911580e2aba33aae5044ee718b879210b913",
+    "src/fixtures.mjs": "6f81c4b45bedebca6563ab6f20467029bfe46b5211fa552c2d5f4053f98c6db5",
+    "src/conformance.mjs": "3024a739993e6526f8f04cc7ae1d456e4464c3824169839dd547be2b8fb3a899",
+    "src/platforms.mjs": "86fd038ff83026ca3511b8f39587d364b37b4b105d1ee54ec40043303d334980",
+    "test/client.mjs": "5aea7abf578832091dffea1fcc11bdb9a03d3033d187b44c42cda9367863255d",
+    "fixtures.json": "bb3dfe78c383692ac5a359253a374645524d962e4434f27fe0e74bb85a4db3db",
+    "Cargo.lock": "2feb1e7f9302ba961abc648d6701206ac3bf021b59e3001f88800ac8967a4a64",
+    "package-lock.json": "d27930fea597495d63616f0d37273d7ccda030af134029530ca7f258893df0c6",
+    "profiles.json": "4159dc060122b6280259508bda016a918a973b4f80e74ab3ac05e69bdbc01c02"
+  },
+  "server": "Pumpkin",
+  "build": "0.3.0+26.4-26.70",
+  "version": "26.4",
+  "seed": "1798555181180956319",
+  "host": "TCG",
+  "ramMiB": 2048,
+  "clock": "QEMU default",
+  "nic": "none",
+  "loopback": true,
+  "dynamicLibraries": "Ubuntu Base 26.04.1 for Pumpkin",
+  "guests": {
+    "x86_64": {
+      "target": "linux-x64",
+      "joinMs": 22598,
+      "processors": 8,
+      "cpu": "max",
+      "node": "v24.24.0",
+      "binary": "c586a839eac77b7837230ca9b01c09a400455934e406c437e314cc296be090e8",
+      "server": "2faa9a85fe88d8d11769e2d9fd470ca16a649e9d96ca4efbc4be7f8ca9751739",
+      "base": "a496a960472ce474a59590b8987d3a1135d3cbef1991f3b1abe8cacfea8bf85a",
+      "checks": {
+        "start": {
+          "status": "pass",
+          "source": "server"
+        },
+        "rights": {
+          "status": "pass",
+          "source": "mcp",
+          "allowed": [
+            "move"
+          ]
+        },
+        "login": {
+          "status": "pass",
+          "source": "bot",
+          "protocol": 778,
+          "advertised": 778
+        },
+        "spawn": {
+          "status": "pass",
+          "source": "bot",
+          "dimension": "minecraft:overworld"
+        },
+        "position": {
+          "status": "pass",
+          "source": "bot",
+          "at": [
+            24.5,
+            219,
+            8.5
+          ]
+        },
+        "inventory": {
+          "status": "pass",
+          "source": "bot",
+          "item": "stone",
+          "count": 3,
+          "fullWindow": true
+        },
+        "movement": {
+          "status": "pass",
+          "source": "bot",
+          "from": [
+            24.5,
+            219,
+            8.5
+          ],
+          "to": [
+            24.5,
+            219,
+            11.255999999999997
+          ],
+          "afterReconnect": [
+            24.5,
+            219,
+            11.255999999999997
+          ]
+        },
+        "reconnect": {
+          "status": "pass",
+          "source": "bot",
+          "sessionChanged": true,
+          "stone": 3
+        }
+      },
+      "logs": {
+        "bedrockKeyFetchErrors": 1,
+        "flushOnDisconnect": 0
+      }
+    },
+    "aarch64": {
+      "target": "linux-arm64",
+      "joinMs": 20477,
+      "processors": 10,
+      "cpu": "max,sve=off",
+      "node": "v24.24.0",
+      "binary": "2c0e3e1f1971fd2c13ff28070c9a144d2bfb5ae4ab49bdda6c5c12699c65a445",
+      "server": "efc452c70f00671ea88db0ebb44d357ed977217578fd5500c4ceb9b56d81f155",
+      "base": "5a1906794ced63a71a8119c3f211ef5f0bbe0a243001b4bbd41fdf80c5b219fd",
+      "checks": {
+        "start": {
+          "status": "pass",
+          "source": "server"
+        },
+        "rights": {
+          "status": "pass",
+          "source": "mcp",
+          "allowed": [
+            "move"
+          ]
+        },
+        "login": {
+          "status": "pass",
+          "source": "bot",
+          "protocol": 778,
+          "advertised": 778
+        },
+        "spawn": {
+          "status": "pass",
+          "source": "bot",
+          "dimension": "minecraft:overworld"
+        },
+        "position": {
+          "status": "pass",
+          "source": "bot",
+          "at": [
+            24.5,
+            219,
+            8.5
+          ]
+        },
+        "inventory": {
+          "status": "pass",
+          "source": "bot",
+          "item": "stone",
+          "count": 3,
+          "fullWindow": true
+        },
+        "movement": {
+          "status": "pass",
+          "source": "bot",
+          "from": [
+            24.5,
+            219,
+            8.5
+          ],
+          "to": [
+            24.5,
+            219,
+            11.255999999999997
+          ],
+          "afterReconnect": [
+            24.5,
+            219,
+            11.255999999999997
+          ]
+        },
+        "reconnect": {
+          "status": "pass",
+          "source": "bot",
+          "sessionChanged": true,
+          "stone": 3
+        }
+      },
+      "logs": {
+        "bedrockKeyFetchErrors": 1,
+        "flushOnDisconnect": 1
+      }
+    }
+  },
+  "previous": {
+    "additionalTimeouts": "joins.json",
+    "source": "27faf760183bdff47084f0420a31bfefd5e23b1f27346bb99a611ccc379e0edb",
+    "binaries": {
+      "x86_64": "24037ae81bf9e109847382baf31ea715b7ff644d9a452060b24b5108910634e4",
+      "aarch64": "1b779dbda2ae1a07f6d6b181f1d1b2c1b0043221c8bb315f2006d812a946652b"
+    },
+    "coldFailures": [
+      {
+        "arch": "x86_64",
+        "processors": 2,
+        "ramMiB": 1280,
+        "status": "fail",
+        "phase": "login",
+        "error": "JOIN_TIMEOUT",
+        "cleanup": "failed",
+        "previousStartSignal": true,
+        "source": "d4a4f31cd44387ba6eca4b957e725ebef2b43d4b5637fa01a3dfa71e7abeee2a"
+      },
+      {
+        "arch": "x86_64",
+        "processors": 4,
+        "ramMiB": 2048,
+        "status": "fail",
+        "phase": "login",
+        "error": "JOIN_TIMEOUT",
+        "cleanup": "ok",
+        "previousStartSignal": true,
+        "source": "d4a4f31cd44387ba6eca4b957e725ebef2b43d4b5637fa01a3dfa71e7abeee2a"
+      },
+      {
+        "arch": "aarch64",
+        "processors": 8,
+        "ramMiB": 2048,
+        "status": "fail",
+        "phase": "login",
+        "error": "JOIN_TIMEOUT",
+        "cleanup": "ok",
+        "previousStartSignal": false,
+        "source": "86fd038ff83026ca3511b8f39587d364b37b4b105d1ee54ec40043303d334980"
+      }
+    ]
+  },
+  "additionalColdStarts": [
+    {
+      "arch": "x86_64",
+      "cores": 10,
+      "status": "pass",
+      "joinMs": 22122,
+      "elapsedMs": 40530,
+      "shutdown": "clean",
+      "rawSha256": "a05da97336c5f0d279d34e5ec3bc4b54abb49ac8ca74f475212eb077742a6e79",
+      "reconnected": {
+        "stone": 3,
+        "from": [
+          24.5,
+          219,
+          8.5
+        ],
+        "to": [
+          24.5,
+          219,
+          11.255999999999997
+        ],
+        "afterReconnect": [
+          24.5,
+          219,
+          11.255999999999997
+        ]
+      }
+    },
+    {
+      "arch": "aarch64",
+      "cores": 8,
+      "status": "pass",
+      "joinMs": 25577,
+      "elapsedMs": 44288,
+      "shutdown": "clean",
+      "rawSha256": "5ec072260192f5f86331ae8b49216ae38a0ae649aebb80b886ccf8275617ac04",
+      "reconnected": {
+        "stone": 3,
+        "from": [
+          24.5,
+          219,
+          8.5
+        ],
+        "to": [
+          24.5,
+          219,
+          11.255999999999997
+        ],
+        "afterReconnect": [
+          24.5,
+          219,
+          11.255999999999997
+        ]
+      }
+    },
+    {
+      "arch": "x86_64",
+      "cores": 4,
+      "status": "pass",
+      "joinMs": 29400,
+      "elapsedMs": 42625,
+      "shutdown": "clean",
+      "rawSha256": "f6fa0290f7673bf766dc39f60d1cdf825e2aa5cf5d173229e5ab20a5297e6406",
+      "reconnected": {
+        "stone": 3,
+        "from": [
+          24.5,
+          219,
+          8.5
+        ],
+        "to": [
+          24.5,
+          219,
+          11.255999999999997
+        ],
+        "afterReconnect": [
+          24.5,
+          219,
+          11.255999999999997
+        ]
+      }
+    },
+    {
+      "arch": "x86_64",
+      "cores": 2,
+      "status": "fail",
+      "joinMs": null,
+      "elapsedMs": 57963,
+      "shutdown": "clean",
+      "rawSha256": "84161fc3112b0020877fa35b6b1285d090f9dc2e11eb238f3ce86482d77f7d6d",
+      "stage": "login",
+      "error": "JOIN_TIMEOUT"
+    }
+  ],
+  "restart": {
+    "cores": 2,
+    "arch": "x86_64",
+    "rawSha256": "6fcac73458471b9ab8fe8a3190d818d5b5afb58794da09e7ed727b4bc16ae48f",
+    "stops": 2,
+    "first": "JOIN_TIMEOUT",
+    "seed": "1798555181180956319",
+    "firstMs": 37693,
+    "observedJoin": true,
+    "observedLeave": true,
+    "extraWaitMs": 14147,
+    "boots": 2,
+    "joinMs": 978,
+    "checks": {
+      "login": {
+        "status": "pass",
+        "source": "bot",
+        "protocol": 778,
+        "advertised": 778
+      },
+      "spawn": {
+        "status": "pass",
+        "source": "bot",
+        "dimension": "minecraft:overworld"
+      },
+      "position": {
+        "status": "pass",
+        "source": "bot",
+        "at": [
+          24.5,
+          219,
+          8.5
+        ]
+      },
+      "inventory": {
+        "status": "pass",
+        "source": "bot",
+        "item": "stone",
+        "count": 3,
+        "fullWindow": true
+      },
+      "movement": {
+        "status": "pass",
+        "source": "bot",
+        "from": [
+          24.5,
+          219,
+          8.5
+        ],
+        "to": [
+          24.5,
+          219,
+          11.255999999999997
+        ],
+        "afterReconnect": [
+          24.5,
+          219,
+          11.255999999999997
+        ]
+      },
+      "reconnect": {
+        "status": "pass",
+        "source": "bot",
+        "sessionChanged": true,
+        "stone": 3
+      },
+      "rights": {
+        "status": "pass",
+        "source": "mcp",
+        "allowed": [
+          "move"
+        ]
+      }
+    }
+  }
+}

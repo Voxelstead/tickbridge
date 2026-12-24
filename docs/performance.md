@@ -2,6 +2,8 @@
 
 # Performance measurements
 
+For the new paired runs against the original 2.0.0 checkout, see [native performance](native-performance.md). This page preserves the historical measurements.
+
 ## 2.0 matched runs
 
 The [numeric results](benchmark-v2.json) cover two runs on the same host. The second used the private workflow with `act` and a fresh source copy. Each run had exclusive use of the managed lab during measurement. The [verification index](verification.json) identifies the source fingerprint, test setup, target builds, raw result hashes and replay commands. Use `node test/load.mjs` after the [lab setup](verification.md). The shorter `--smoke` run checks instrumentation only.

@@ -1,0 +1,109 @@
+{
+  "baseline": "0c483f01362987dbfa2e9bfe3a03f570c62df2ff",
+  "platform": "win32",
+  "source": "d053a5bd4ca1e1b56bd781504afa35c204f80269901ddf43defa5af8ee5d320b",
+  "binary": "d0c57a65d8ae1e6428d071c5a404498cd41b25acca0c5bb6f8ecde3e75e44290",
+  "report": "bdda18dea4f496ea935d1c411b783d2106522e35c5b07f3056dfaaf1692f8309",
+  "node": "v24.24.0",
+  "paper": "26.3",
+  "build": 277,
+  "workflow": "test/crossover.mjs --sustained",
+  "spacingMs": 1250,
+  "policy": "Delay",
+  "runs": [
+    {
+      "kind": "baseline",
+      "errors": 0,
+      "ms": {
+        "n": 100,
+        "p50": 438.7436,
+        "p95": 453.5768,
+        "p99": 454.4231,
+        "max": 455.1712
+      },
+      "first20Ms": 439.846,
+      "last20Ms": 437.5777
+    },
+    {
+      "kind": "native",
+      "errors": 0,
+      "ms": {
+        "n": 100,
+        "p50": 1450.1594,
+        "p95": 1498.0622,
+        "p99": 1502.7303,
+        "max": 1503.1377
+      },
+      "first20Ms": 406.7998,
+      "last20Ms": 1463.1154
+    },
+    {
+      "kind": "native",
+      "errors": 0,
+      "ms": {
+        "n": 100,
+        "p50": 1451.8994,
+        "p95": 1496.6225,
+        "p99": 1500.1742,
+        "max": 1504.5393
+      },
+      "first20Ms": 406.4582,
+      "last20Ms": 1456.7893
+    },
+    {
+      "kind": "baseline",
+      "errors": 0,
+      "ms": {
+        "n": 100,
+        "p50": 438.6025,
+        "p95": 452.0699,
+        "p99": 453.609,
+        "max": 454.8563
+      },
+      "first20Ms": 440.9682,
+      "last20Ms": 438.5695
+    }
+  ],
+  "probe": {
+    "rust": "1.88.0",
+    "tokio": "1.55.0",
+    "workers": 2,
+    "periodMs": 50,
+    "excludedInitialTick": true,
+    "ticks": 240,
+    "intervals": [
+      {
+        "mode": "Skip",
+        "seconds": 12.0093429,
+        "windowsOf24TicksMs": [
+          1209,
+          1194,
+          1196,
+          1203,
+          1202,
+          1200,
+          1199,
+          1199,
+          1212,
+          1190
+        ]
+      },
+      {
+        "mode": "Delay",
+        "seconds": 14.957355,
+        "windowsOf24TicksMs": [
+          1487,
+          1492,
+          1494,
+          1501,
+          1495,
+          1496,
+          1501,
+          1492,
+          1498,
+          1496
+        ]
+      }
+    ]
+  }
+}

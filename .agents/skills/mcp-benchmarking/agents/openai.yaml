@@ -1,0 +1,4 @@
+interface:
+  display_name: "MCP Benchmarking"
+  short_description: "Compare matched runs and verified task costs"
+  default_prompt: "Use $mcp-benchmarking to compare matched runs and verified task costs for Tickbridge."

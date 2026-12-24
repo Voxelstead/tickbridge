@@ -7,7 +7,7 @@ import { render } from './render.mjs'
 import { failure } from './core.mjs'
 
 const load=createRequire(join(root,workerData.id==='261'?'drivers/261/package.json':'package.json'))
-if(workerData.id==='264')register264(load)
+if(workerData.id==='264')register264(load,workerData.client)
 const registry=load('minecraft-data')(workerData.client)
 parentPort.on('message',({grid,args})=>{
   try{

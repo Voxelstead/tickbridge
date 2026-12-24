@@ -1,0 +1,3 @@
+interface:
+  display_name: "Rust Serde"
+  short_description: "Validate wire formats at Rust domain boundaries"

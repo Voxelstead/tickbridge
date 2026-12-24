@@ -7,7 +7,7 @@ import { root } from './config.mjs'
 import { Failure,requireThat } from './core.mjs'
 import { Fixture,ProcessHost,scratch,artifact,binary,freePort,java } from './fixtures.mjs'
 import { compileProbe,jvmFlags } from './platforms.mjs'
-import { connect } from '../test/client.mjs'
+import { connect,connectNative } from '../test/client.mjs'
 
 const player='LabAlice'
 async function until(test,ms=12000){
@@ -45,21 +45,36 @@ export async function folia(host,row){
 }
 
 export class ProxyFixture extends ProcessHost{
-  constructor(version){
-    super(scratch('velocity'))
+  constructor(version,kind='velocity'){
+    super(scratch(kind))
+    this.kind=kind
     this.version=version
-    this.pin=artifact('velocity',version)
+    this.pin=artifact(kind,version)
     this.marker='TB-'+randomUUID()
     this.backends=[]
   }
   async prepare(){
     this.jdk=java(this.pin.java)
-    this.jar=await binary('velocity.jar',this.pin)
+    this.jar=await binary(this.kind==='velocity'?'velocity.jar':'bungee.jar',this.pin)
     this.port=await freePort()
     this.backends=[new Fixture('vanilla',this.version),new Fixture('vanilla',this.version)]
     for(const backend of this.backends)await backend.prepare()
     const [a,b]=this.backends
     requireThat(new Set([this.port,a.port,b.port]).size===3,'PORT_CONFLICT')
+    if(this.kind==='bungeecord'){
+      const backend=port=>({address:'127.0.0.1:'+port,restricted:false,motd:this.marker})
+      writeFileSync(join(this.dir,'modules.yml'),'version: 3\nmodules:\n- bootstrap://cmd_server\n')
+      // JSON is a strict YAML subset. Keep both backends and every listener local.
+      writeFileSync(join(this.dir,'config.yml'),JSON.stringify({
+        online_mode:false,ip_forward:false,enforce_secure_profile:false,connection_throttle:-1,
+        prevent_proxy_connections:false,network_compression_threshold:256,
+        servers:{alpha:backend(a.port),beta:backend(b.port)},permissions:{default:['bungeecord.command.server']},
+        listeners:[{host:'127.0.0.1:'+this.port,motd:this.marker,priorities:['alpha'],forced_hosts:{},
+          force_default_server:true,proxy_protocol:false,query_enabled:false,bind_local_address:true,
+          ping_passthrough:false,max_players:8,tab_list:'GLOBAL_PING'}]
+      }))
+      return
+    }
     writeFileSync(join(this.dir,'velocity.toml'),[
       'config-version = "2.9"','bind = "127.0.0.1:'+this.port+'"','online-mode = false',
       'force-key-authentication = false','player-info-forwarding-mode = "NONE"',
@@ -70,14 +85,20 @@ export class ProxyFixture extends ProcessHost{
   }
   async start(){
     for(const server of this.backends)await server.start()
-    await this.launch(this.jdk.path,[...jvmFlags,'-jar',this.jar],l=>l.includes('Done ('))
+    if(this.kind==='bungeecord'){
+      // The bundled command module needs no downloads. Restrict HTTP(S)
+      // reporting by this test JVM to the local machine.
+      const local=['http','https'].flatMap(s=>['-D'+s+'.proxyHost=127.0.0.1','-D'+s+'.proxyPort=1'])
+      await this.launch(this.jdk.path,[...jvmFlags,...local,'-jar',this.jar,'--nojline'],
+        l=>l.includes('Listening on')&&l.includes('127.0.0.1:'+this.port))
+    }else await this.launch(this.jdk.path,[...jvmFlags,'-jar',this.jar],l=>l.includes('Done ('))
   }
   async proof(row){
     const target=join(this.dir,'proxy.local.json')
     writeFileSync(target,JSON.stringify({host:'127.0.0.1',port:this.port,auth:'offline',version:this.version,
       players:[player],commands:['/server beta'],marker:this.marker}))
     const [a,b]=this.backends
-    const {client,call}=await connect('--attach',target)
+    const {client,call}=await (row.driver==='native'?connectNative:connect)('--attach',target)
     const inventory=(item,count)=>call('wait',{player,expect:{op:'inventory',item,count},timeoutMs:10000})
     const joined=server=>server.lines.some(l=>l.includes(player+' joined the game'))
     try{
@@ -90,11 +111,14 @@ export class ProxyFixture extends ProcessHost{
       pass(row,'alpha',{item:'stone',count:3,epoch:first.evidence.epoch})
       const survey=await call('survey',{player,size:[3,3,3]})
       row.at='transfer'
-      const command=await call('act',{player,action:{op:'command',text:'/server beta'}})
-      assert.equal(command.effect.status,'unconfirmed')
+      const native=row.driver==='native'
+      const command=await call('act',{player,action:{op:'command',text:'/server beta'},
+        ...(native?{expect:{op:'next_world',name:'overworld'},timeoutMs:10000}:{})})
+      assert.equal(command.effect.status,native?'observed':'unconfirmed')
       await until(()=>joined(b)&&a.lines.some(l=>l.includes(player+' left the game')))
       await until(async()=> (await call('observe',{player})).evidence.epoch>first.evidence.epoch)
       const now=await call('observe',{player})
+      if(native)assert.deepEqual(command.condition.marker,now.marker)
       assert.notEqual(now.marker.session,first.marker.session)
       await call('compare',{player,ref:survey.ref},'STALE_REGION')
       b.send('give LabAlice minecraft:dirt 5')
@@ -106,7 +130,7 @@ export class ProxyFixture extends ProcessHost{
     }finally{await client.close()}
   }
   async stop(){
-    try{await super.stop('shutdown')}
+    try{await super.stop(this.kind==='bungeecord'?'end':'shutdown')}
     finally{for(const b of this.backends)await b.stop()}
   }
   provenance(){

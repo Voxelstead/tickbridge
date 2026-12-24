@@ -2,13 +2,33 @@
 
 # Connect your MCP client
 
-Tickbridge uses **local stdio**. Your client starts a Node process and exchanges MCP messages with it. You do not need an API key, browser port or Tickbridge account. A client that accepts only HTTP or SSE URLs cannot start this server directly.
+Tickbridge uses **local stdio**. Your MCP client starts the executable and exchanges messages through standard input and output. A client that accepts only HTTP or SSE URLs requires a separate bridge.
 
-[Claude Code](#claude-code) · [Claude Desktop](#claude-desktop) · [Codex](#codex) · [Cursor](#cursor) · [Gemini CLI](#gemini-cli) · [GitHub Copilot](#github-copilot-in-vs-code) · [Other clients](#other-mcp-clients)
+## Native setup
 
-## Let your agent set it up
+Start with the [setup prompt](../README.md#paste-this-into-your-agent) or use the [manual instructions](../README.md#native-quick-start). Check `mc_status` before joining a game. No Paper setup or EULA decision is needed for an offline preview.
 
-If your coding agent can run commands and edit local settings, paste the [two-line setup prompt](../README.md#paste-this-into-your-agent) into its chat. The full prompt authorizes the agent to record your [Minecraft EULA](https://www.minecraft.net/en-us/eula) acceptance for the local test lab and prepare Paper 26.3. Setup ends with a read-only MCP connection check. Choose the MCP-only prompt to skip the EULA and Paper. The instructions below are for manual setup.
+If you have Node.js 24, print the native entry from the repository root. Set `CLIENT` to the name in the table. Use `--lab FILE` for a prepared Paper run or `--target FILE` for an Observer target in place of `--attach attach.local.json`.
+
+```sh
+node tools/mcp-config.mjs CLIENT --native --attach attach.local.json
+```
+
+| Client | `CLIENT` | Destination |
+| --- | --- | --- |
+| [Codex](#codex) | `codex` | `~/.codex/config.toml` or trusted project settings |
+| [Claude Code](#claude-code) | `claude` | Project `.mcp.json` |
+| [Claude Desktop](#claude-desktop) | `claude` | `claude_desktop_config.json` |
+| [Cursor](#cursor) | `cursor` | `.cursor/mcp.json` |
+| [Gemini CLI](#gemini-cli) | `gemini` | `.gemini/settings.json` |
+| [VS Code](#github-copilot-in-vs-code) | `vscode` | `.vscode/mcp.json` |
+| [Other clients](#other-mcp-clients) | `stdio` | Client's local command and arguments |
+
+Merge only the native entry, reload and [check the connection](#check-the-connection). For a [managed Paper lab](../README.md#optional-paper-lab), read the Minecraft EULA before authorizing preparation.
+
+## JavaScript setup
+
+The commands below start the JS driver with Node.js. Use this path for features such as Microsoft login or Mineflayer-specific actions. The examples default to a managed Paper profile. For an existing server, follow [the JS attach guide](getting-started.md#join-an-existing-server) and use those arguments instead.
 
 ## Before you paste
 
@@ -109,19 +129,19 @@ Paste this into your agent's chat. This check is read-only.
 
 ```text
 Find the Tickbridge MCP tools and call mc_status with {}.
-Report the mode, profile, protocol, player names, grants and readiness.
-Tell me if Paper is prepared. Do not start a world or join a server.
+Report the driver, mode, version, player names, grants and connection state.
+If a lab is configured, include its readiness. Do not start a world or join a server.
 ```
 
-To check the generated launch settings separately from the app, run `node tools/check-mcp.mjs 263` in the checkout. This read-only test starts a temporary MCP process and closes it after discovery. A passing result verifies the launch settings. The chat check above confirms the app loaded them.
+With the [native example](../examples/native-attach.json) expect `driver: native`, `mode: attach`, version `26.4.1` and two disconnected players. With the default JS lab expect `mode: lab`, profile `263` and protocol `777`. A stopped lab is normal.
 
-A fresh default installation should report `mode: lab`, `profile: "263"`, protocol `777` and the players `LabAlice` and `LabBob`. A stopped Paper process is normal. Once the client can call `mc_status`, setup is complete.
+To check the launch settings separately from the app, install the locked SDK with `npm ci --ignore-scripts`. For native attach run `node tools/check-mcp.mjs --native --attach attach.local.json`. For the default JS lab run `node tools/check-mcp.mjs 263`. Each probe starts a temporary MCP process and closes it after discovery. The chat check above confirms the app loaded the entry.
 
 | Symptom | Check |
 | --- | --- |
 | The client asks for a URL | Look for a local command or stdio option. Do not enter a Minecraft game port. |
-| No tools after reload | Check the parent key, absolute paths and trust prompt. The client must be able to run Node on the machine containing the checkout. |
+| No tools after reload | Check the parent key, absolute paths and trust prompt. The client must be able to run the selected executable on this machine. |
 | `mc_status` works but Paper will not start | Run `node cli.mjs doctor --profile 263`. Check the JDK, preparation status and [startup errors](troubleshooting.md). |
 | Tools have a prefix | Match the tool name by its `mc_` suffix. Some clients include the server name in the displayed tool ID. |
 
-The examples were checked with the MCP SDK against a real stdio server. The Codex CLI also parsed the generated TOML. The individual desktop applications and their permission dialogs were not part of this test.
+See the [verification record](native-verification.md) for the tested SDKs, Codex and Inspector. Generating settings for an editor does not exercise its permission dialogs.

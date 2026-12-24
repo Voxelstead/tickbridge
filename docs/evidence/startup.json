@@ -1,0 +1,234 @@
+{
+  "version": "26.4",
+  "platform": "win32",
+  "arch": "x64",
+  "source": "c7059dd4d284035ed361e46960c45bec5c49627a0a3c2bbb41abb6bbde40867a",
+  "binary": "8982e529f4e8d50b3c826b3764b0ca505da352547c20b1023aef49e99d7eb481",
+  "quick": false,
+  "arms": [
+    {
+      "kind": "vanilla",
+      "build": "26.4",
+      "sha256": "1b7108022d738aa558ae4834cc361f9fc0082f63b9d4962f21b191866e62465d",
+      "java": "25.0.5.1",
+      "fresh": {
+        "logMs": 15697.8,
+        "joinMs": 19611.9,
+        "regionMs": 19654.4,
+        "at": [
+          8,
+          218,
+          -8
+        ],
+        "before": "air",
+        "after": "stone",
+        "changedMs": 19744.8,
+        "server": {
+          "rss": 802586624,
+          "cpuMs": 70843.75
+        },
+        "client": {
+          "rss": 9535488,
+          "cpuMs": 15.625
+        },
+        "stopMs": 2046.5,
+        "flushWarnings": 0,
+        "totalMs": 21815.2,
+        "status": "pass"
+      },
+      "restart": {
+        "logMs": 12876.8,
+        "joinMs": 15099.5,
+        "regionMs": 15154.2,
+        "at": [
+          8,
+          218,
+          -8
+        ],
+        "before": "stone",
+        "after": "dirt",
+        "changedMs": 15209.5,
+        "server": {
+          "rss": 569585664,
+          "cpuMs": 50078.125
+        },
+        "client": {
+          "rss": 9596928,
+          "cpuMs": 31.25
+        },
+        "stopMs": 880.8,
+        "flushWarnings": 0,
+        "totalMs": 16112.5,
+        "status": "pass"
+      }
+    },
+    {
+      "kind": "pumpkin",
+      "build": "0.3.0+26.4-26.70",
+      "sha256": "ad006e79c42ce080fab60cf88704b7a740981d85ad6c57e56ba91a7e26d022d2",
+      "fresh": {
+        "logMs": 435.4,
+        "joinMs": 1172.5,
+        "regionMs": 1173.7,
+        "at": [
+          24,
+          218,
+          8
+        ],
+        "before": "air",
+        "after": "stone",
+        "changedMs": 1179.2,
+        "server": {
+          "rss": 94625792,
+          "cpuMs": 5718.75
+        },
+        "client": {
+          "rss": 9478144,
+          "cpuMs": 109.375
+        },
+        "stopMs": 720.7,
+        "flushWarnings": 1,
+        "totalMs": 1920.4,
+        "status": "pass"
+      },
+      "restart": {
+        "logMs": 501,
+        "joinMs": 691.2,
+        "regionMs": 692.1,
+        "at": [
+          24,
+          218,
+          8
+        ],
+        "before": "stone",
+        "after": "dirt",
+        "changedMs": 698,
+        "server": {
+          "rss": 68648960,
+          "cpuMs": 3234.375
+        },
+        "client": {
+          "rss": 9777152,
+          "cpuMs": 62.5
+        },
+        "stopMs": 1145.4,
+        "flushWarnings": 0,
+        "totalMs": 1859.4,
+        "status": "pass"
+      }
+    },
+    {
+      "kind": "pumpkin",
+      "build": "0.3.0+26.4-26.70",
+      "sha256": "ad006e79c42ce080fab60cf88704b7a740981d85ad6c57e56ba91a7e26d022d2",
+      "fresh": {
+        "logMs": 591.8,
+        "joinMs": 1116.2,
+        "regionMs": 1117.1,
+        "at": [
+          24,
+          218,
+          8
+        ],
+        "before": "air",
+        "after": "stone",
+        "changedMs": 1179,
+        "server": {
+          "rss": 103419904,
+          "cpuMs": 6046.875
+        },
+        "client": {
+          "rss": 9625600,
+          "cpuMs": 15.625
+        },
+        "stopMs": 124,
+        "flushWarnings": 0,
+        "totalMs": 1323.4,
+        "status": "pass"
+      },
+      "restart": {
+        "logMs": 461.4,
+        "joinMs": 702.1,
+        "regionMs": 702.9,
+        "at": [
+          24,
+          218,
+          8
+        ],
+        "before": "stone",
+        "after": "dirt",
+        "changedMs": 717.6,
+        "server": {
+          "rss": 73945088,
+          "cpuMs": 3578.125
+        },
+        "client": {
+          "rss": 9760768,
+          "cpuMs": 46.875
+        },
+        "stopMs": 249.8,
+        "flushWarnings": 0,
+        "totalMs": 981.7,
+        "status": "pass"
+      }
+    },
+    {
+      "kind": "vanilla",
+      "build": "26.4",
+      "sha256": "1b7108022d738aa558ae4834cc361f9fc0082f63b9d4962f21b191866e62465d",
+      "java": "25.0.5.1",
+      "fresh": {
+        "logMs": 17035.2,
+        "joinMs": 21940.5,
+        "regionMs": 22009.9,
+        "at": [
+          8,
+          218,
+          8
+        ],
+        "before": "air",
+        "after": "stone",
+        "changedMs": 22111.3,
+        "server": {
+          "rss": 943235072,
+          "cpuMs": 81812.5
+        },
+        "client": {
+          "rss": 9572352,
+          "cpuMs": 15.625
+        },
+        "stopMs": 1869,
+        "flushWarnings": 0,
+        "totalMs": 24001.3,
+        "status": "pass"
+      },
+      "restart": {
+        "logMs": 13139.5,
+        "joinMs": 15341.3,
+        "regionMs": 15398,
+        "at": [
+          8,
+          218,
+          8
+        ],
+        "before": "stone",
+        "after": "dirt",
+        "changedMs": 15452.2,
+        "server": {
+          "rss": 576000000,
+          "cpuMs": 50921.875
+        },
+        "client": {
+          "rss": 9609216,
+          "cpuMs": 31.25
+        },
+        "stopMs": 1883.5,
+        "flushWarnings": 0,
+        "totalMs": 17368.8,
+        "status": "pass"
+      }
+    }
+  ],
+  "finished": "2026-12-24T01:34:53.477Z",
+  "status": "pass"
+}

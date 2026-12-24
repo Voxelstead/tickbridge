@@ -4,7 +4,8 @@ import { requireThat } from '../../src/core.mjs'
 // A process-local adapter for the pinned 26.3 Prismarine fork. No edits to
 // node_modules or another driver's protocol tables. Use only in a dedicated
 // stdio process. Registry insertions come from Mojang's --reports generator.
-const version={minecraftVersion:'26.4',majorVersion:'26.4',version:778,dataVersion:5136,usesNetty:true,releaseType:'release'}
+// Both pinned bundles emit byte-identical block, registry and packet reports.
+export const releases={'26.4':[778,5136],'26.4.1':[779,5141]}
 const label=name=>name.split('_').map(s=>s[0].toUpperCase()+s.slice(1)).join(' ')
 function extend(rows,key,make=()=>({})){
   const copy=rows.filter(v=>!delta[key].remove.includes(v.name))
@@ -41,9 +42,12 @@ function protocol264(base){
   return p
 }
 
-export function register264(load){
+export function register264(load,client='26.4'){
+  requireThat(Object.hasOwn(releases,client),'DRIVER_MISMATCH')
+  const [protocol,dataVersion]=releases[client]
+  const version={minecraftVersion:client,majorVersion:client,version:protocol,dataVersion,usesNetty:true,releaseType:'release'}
   const tables=load('minecraft-data/data.js').pc
-  if(tables['26.4'])return
+  if(tables[client])return
   const mc=load('minecraft-data')
   const base=tables['26.3']
   requireThat(base.version.version===777,'DRIVER_MISMATCH')
@@ -74,11 +78,11 @@ export function register264(load){
     effects:extend(base.effects,'mob_effect'),version:{...version,majorVersion:'26.3'}}
   // The chunk format is still the 26.3 implementation. The actual wire
   // version, item IDs and state IDs above are all 26.4.
-  tables['26.4']=data
+  tables[client]=data
   mc.versions.pc.unshift(version)
-  mc.versionsByMinecraftVersion.pc['26.4']=version
-  mc.postNettyVersionsByProtocolVersion.pc[778]=[version]
-  load('mineflayer/lib/version.js').latestSupportedVersion='26.4'
+  mc.versionsByMinecraftVersion.pc[client]=version
+  mc.postNettyVersionsByProtocolVersion.pc[protocol]=[version]
+  load('mineflayer/lib/version.js').latestSupportedVersion=client
 }
 
 export function negotiate264(client){

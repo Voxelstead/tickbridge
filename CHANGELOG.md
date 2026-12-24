@@ -2,6 +2,12 @@
 
 # Changelog
 
+## Unreleased · native 3.0.0 and JS 2.1.0-dev.0
+
+- Added the [standalone Rust server](docs/native.md), offline multiplayer client, per-player worlds, guarded scenarios, Paper lifecycle, independent snapshots and Studio verification.
+- Added generated protocol data, native maps, menu inspection, model previews and Sponge v3 geometry exchange. Extended JS compatibility and reduced the cost of selected Paper reads.
+- Added [live platform tests](docs/native-verification.md), [paired benchmarks](docs/native-performance.md) against the original 2.0.0 release and a [dependency review](docs/dependencies.md).
+
 ## 2.0.0 · 17 December 2026
 
 [Upgrade from 1.x](docs/getting-started.md#upgrade-from-1x) · [Compatibility](docs/compatibility.md) · [Acceptance plan](ROADMAP.md)

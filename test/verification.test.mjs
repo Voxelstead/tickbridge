@@ -1,12 +1,29 @@
 
 import { test } from 'node:test'
 import { execFileSync } from 'node:child_process'
-import { mkdtempSync,readFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { mkdtempSync,readFileSync,writeFileSync } from 'node:fs'
+import { join,resolve } from 'node:path'
 import { tmpdir } from 'node:os'
 import assert from 'node:assert/strict'
-import { plan,affected } from '../src/verification.mjs'
+import { plan,nativePlan,affected } from '../src/verification.mjs'
+import { modern,parseArgs,profiles } from '../src/config.mjs'
 import { paperEvents } from '../src/observer.mjs'
+import { labOptions } from '../tools/native-prepare.mjs'
+import { artifact } from '../src/fixtures.mjs'
+
+test('Pumpkin requires a pinned executable for this OS and architecture',()=>{
+  const target=process.platform+'-'+process.arch
+  const files={'win32-x64':'pumpkin.exe','linux-x64':'pumpkin-linux-x64','linux-arm64':'pumpkin-linux-arm64'}
+  if(!Object.hasOwn(files,target)){
+    assert.throws(()=>artifact('pumpkin','26.4'),{code:'ARTIFACT_REQUIRED'})
+    return
+  }
+  const pin=artifact('pumpkin','26.4')
+  assert.equal(pin.cacheName,files[target])
+  assert.equal(pin.artifactTarget,target)
+  assert.match(pin.sha256,/^[a-f0-9]{64}$/)
+  assert.equal(new URL(pin.url).hostname,'github.com')
+})
 
 test('changed artifacts cover both managed profiles and route changes stay isolated',()=>{
   const keys=paths=>plan(paths).flat().map(x=>x.id)
@@ -22,6 +39,56 @@ test('changed artifacts cover both managed profiles and route changes stay isola
   for(const path of ['server.mjs','fixtures.json','new-file.mjs','src/config.mjs','package-lock.json'])
     assert.deepEqual(keys([path]),keys())
   assert(keys().includes('packs')&&keys().includes('load')&&keys().includes('both'))
+})
+
+test('native verification opts into game access and covers each supported release once',()=>{
+  assert.deepEqual(nativePlan().flat().map(x=>x.id),['stdio','schematic','render'])
+  const plan=nativePlan(true)
+  const keys=plan.flat().map(x=>x.id)
+  assert.equal(new Set(keys).size,keys.length)
+  for(const prefix of ['game-','terrain-']){
+    assert.deepEqual(keys.filter(k=>k.startsWith(prefix)).map(k=>k.slice(prefix.length)),Object.keys(modern))
+  }
+  assert(plan.every(batch=>batch.length<=2))
+  for(const id of Object.keys(profiles)){
+    assert(keys.indexOf('build-'+id)>0)
+    assert(keys.indexOf('lab-'+id)>keys.indexOf('build-'+id))
+    assert(keys.includes('lab-'+id+'-project'))
+    assert(keys.indexOf('lodge-'+id)>keys.indexOf('lab-'+id+'-project'))
+  }
+})
+
+test('staging confines designs and create-only exports to operator choices',()=>{
+  const dir=mkdtempSync(join(tmpdir(),'tickbridge export '))
+  const out=join(dir,'copy.schem')
+  const args=['--profile','263','--design','examples/lodge.json','--export','capture='+out]
+  const opts=labOptions(args)
+  assert.equal(opts.design,resolve('examples/lodge.json'))
+  assert.deepEqual({...opts.write},{capture:out})
+  assert.equal(opts.config.id,'263')
+  assert.equal(labOptions([]).write,undefined)
+  assert.throws(()=>parseArgs(args),{code:'BAD_ARGUMENT'})
+  assert.throws(()=>labOptions([...args,'--design','another.schem']),/EXPECTED_ONE_DESIGN/)
+  assert.throws(()=>labOptions([...args,'--export','capture=two.schem']),{code:'EXPECTED_UNIQUE_ALIAS'})
+  assert.throws(()=>labOptions([...args,'--export','design='+join(dir,'second.schem')]),/RESERVED_ALIAS/)
+  assert.throws(()=>labOptions([...args,'--export','other='+out]),/OUTPUT_UNAVAILABLE/)
+  assert.throws(()=>labOptions(['--export','../file='+out]),{code:'EXPECTED_UNIQUE_ALIAS'})
+  assert.throws(()=>labOptions(['--export','log='+out+'.txt']),{code:'EXPECTED_UNIQUE_ALIAS'})
+  assert.throws(()=>labOptions(['--design','--studio']),/EXPECTED_ONE_DESIGN/)
+  assert.throws(()=>labOptions(Array.from({length:33},(_,i)=>['--export','x'+i+'='+join(dir,i+'.schem')]).flat()),/FILE_LIMIT/)
+  writeFileSync(out,'preserve')
+  assert.throws(()=>labOptions(args),/OUTPUT_UNAVAILABLE/)
+  assert.equal(readFileSync(out,'utf8'),'preserve')
+})
+
+test('the 26.4.1 beta lab is native-only and opt-in',()=>{
+  assert.equal(parseArgs([]).id,'263')
+  assert.throws(()=>parseArgs(['--profile','264']),/BAD_PROFILE/)
+  const cfg=parseArgs(['--profile','264','--studio'],{native:true})
+  assert.equal(cfg.server,'26.4.1')
+  assert.equal(cfg.channel,'BETA')
+  assert(cfg.managed&&cfg.studio)
+  assert(!plan().flat().some(t=>t.id.includes('-264')))
 })
 
 test('Paper ring overflow yields a current snapshot without validating a lost event',()=>{

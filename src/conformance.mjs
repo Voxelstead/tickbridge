@@ -3,7 +3,7 @@ import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { protocols } from './config.mjs'
-import { connect } from '../test/client.mjs'
+import { connect,connectNative } from '../test/client.mjs'
 
 const player='LabAlice'
 const distance=(a,b)=>Math.hypot(a[0]-b[0],a[2]-b[2])
@@ -15,7 +15,7 @@ export const emptyChecks=()=>Object.fromEntries(features.map(name=>[name,{status
 export async function missingMod(host,row){
   await host.stop()
   await host.start(true)
-  const {client}=await connect('--attach',join(host.dir,'attach.local.json'))
+  const {client}=await (row.driver==='native'?connectNative:connect)('--attach',join(host.dir,'attach.local.json'))
   try{
     const reply=await client.callTool({name:'mc_session',arguments:{player,op:'join',requestId:'missing-mod'}})
     const result=reply.structuredContent
@@ -27,8 +27,10 @@ export async function conformance(host,row,restart=false){
   const file=join(host.dir,'attach.local.json')
   const target={host:'127.0.0.1',port:host.port,auth:'offline',version:row.client??row.version,
     players:[player],allow:['move'],marker:host.marker,driver:row.driver,route:row.route,backend:row.route==='via'?row.version:undefined}
+  const native=row.driver==='native'
+  if(native)delete target.driver
   writeFileSync(file,JSON.stringify(target))
-  const {client,call}=await connect('--attach',file)
+  const {client,call}=await (native?connectNative:connect)('--attach',file)
   const session=op=>call('session',{op,player})
   const observe=()=>call('observe',{player})
   const pass=(name,evidence)=>{row.checks[name]={status:'pass',source:'bot',time:Date.now(),...evidence}}
@@ -61,6 +63,21 @@ export async function conformance(host,row,restart=false){
     pass('spawn',{dimension:first.dimension})
     if(stopAfter('spawn'))return
     row.at='position'
+    if(host.kind==='pumpkin'){
+      // Pumpkin generates normal terrain. Use a short isolated, level lane
+      // high above the spawn column and wait for both block and pose packets.
+      // Reproduce the original failing seed. A loaded spawn block does not
+      // imply that a /fill spanning four columns will be accepted.
+      const [x,,z]=first.position.map(v=>Math.floor(v/16)*16+8)
+      const lane=await call('survey',{player,origin:[x-6,218,z-6],size:[13,4,13],waitMs:8000})
+      assert.equal(lane.unknown,0,'Pumpkin lane is not entirely loaded')
+      host.send('fill '+[x-6,218,z-6,x+6,218,z+6,'minecraft:stone'].join(' '))
+      await call('wait',{player,expect:{op:'block',at:[x,218,z],expected:'stone'},timeoutMs:8000})
+      host.send('fill '+[x-6,219,z-6,x+6,221,z+6,'minecraft:air'].join(' '))
+      await call('wait',{player,expect:{op:'block',at:[x,219,z],expected:'air'},timeoutMs:8000})
+      host.send('tp '+player+' '+[x+0.5,219,z+0.5].join(' '))
+      await call('wait',{player,expect:{op:'position',at:[x,219,z],radius:0.1},timeoutMs:8000})
+    }
     const start=(await observe()).position
     assert(start.length===3&&start.every(Number.isFinite))
     pass('position',{at:start})

@@ -1,0 +1,8 @@
+modLoader="javafml"
+loaderVersion="[61,62)"
+license="All Rights Reserved"
+[[mods]]
+modId="tickbridge_probe"
+version="1.0.0"
+displayName="Tickbridge server conformance probe"
+displayTest="IGNORE_SERVER_VERSION"

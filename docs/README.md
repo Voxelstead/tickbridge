@@ -2,14 +2,16 @@
 
 # Tickbridge documentation
 
+**Start here for the Rust build** · [Setup and operations](native.md) · [Coverage](native-verification.md) · [Measurements](native-performance.md) · [Architecture](redesign.md) · [Dependency inventory](dependencies.md) · [Codex skills](agent-skills.md)
+
 Start with the [copyable setup prompt](../README.md#paste-this-into-your-agent) or use the [client configuration guide](clients.md). Once your agent can call `mc_status`, choose a task below.
 
 ## What are you working on?
 
 | Task | Guide | Example |
 | --- | --- | --- |
-| Connect an agent | [Clients and configuration](clients.md) | [JSON settings](../examples/mcp.json) |
-| Use an existing Minecraft server | [Grant player permissions](getting-started.md#join-an-existing-server) | [Read-only target](../examples/target.json) |
+| Connect an agent | [Native setup](clients.md#native-setup) · [JS setup](clients.md#javascript-setup) | [Codex and JSON examples](../README.md#client-setup) |
+| Use an existing Minecraft server | [Native](../README.md#connect-to-a-world) · [JS](getting-started.md#join-an-existing-server) | [Native attach](../examples/native-attach.json) · [JS target](../examples/target.json) |
 | Test a Paper plugin | [Install a reviewed JAR](getting-started.md#test-your-own-plugin) | [Project configuration](../examples/project.json) |
 | Make a menu purchase | [Optional shop example](getting-started.md#optional-shop-example) | [26.3 click scenario](../examples/purchase.json) |
 | Run a multiplayer test | [Suites and checkpoints](suites.md) | [Four cases on two profiles](../examples/suite.json) |

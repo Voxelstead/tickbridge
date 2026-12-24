@@ -122,9 +122,16 @@ public final class Observer extends JavaPlugin implements Listener, PluginMessag
     @Override public void onPluginMessageReceived(String channel, Player p, byte[] request) {
         if (!CHANNEL.equals(channel) || request.length > 1100 || !allowed(p)) return;
         String[] parts = new String(request, StandardCharsets.US_ASCII).split(" ");
-        boolean batch = parts.length >= 5 && parts.length <= 98 && (parts.length - 2) % 3 == 0
-            && "b".equals(parts[1]);
-        if ((!batch && parts.length != 1 && parts.length != 4) || !parts[0].matches("[a-f0-9-]{36}")) return;
+        if (parts.length == 0 || !parts[0].matches("[a-f0-9-]{36}")) return;
+        // Existing clients request all sections. After capability discovery,
+        // s<mask> selects inventory, plugins, timings and events (1/2/4/8).
+        boolean select = parts.length > 1 && parts[1].matches("s([0-9]|1[0-5])");
+        boolean batch = parts.length > 1 && "b".equals(parts[1]);
+        int mask = select ? Integer.parseInt(parts[1].substring(1)) : 15;
+        int offset = select || batch ? 2 : 1;
+        int coords = parts.length - offset;
+        if (coords % 3 != 0 || coords > 96 || (batch && coords == 0)
+                || (!select && !batch && coords > 3)) return;
         UUID id = p.getUniqueId();
         int tick = Bukkit.getCurrentTick();
         if (!Bukkit.isPrimaryThread() || deferred.contains(id)) return;
@@ -135,6 +142,7 @@ public final class Observer extends JavaPlugin implements Listener, PluginMessag
             if (!p.isOnline() || !allowed(p)) return;
             last.put(id, Bukkit.getCurrentTick());
             JsonObject data = new JsonObject();
+            data.addProperty("select", 1);
             data.addProperty("nonce", parts[0]);
             data.addProperty("uuid", id.toString());
             data.addProperty("version", Bukkit.getMinecraftVersion());
@@ -146,18 +154,22 @@ public final class Observer extends JavaPlugin implements Listener, PluginMessag
             data.addProperty("world", p.getWorld().getKey().toString());
             data.addProperty("gameMode", p.getGameMode().name());
             data.addProperty("health", p.getHealth());
-            data.addProperty("online", getServer().getOnlinePlayers().size());
-            JsonObject plugins = new JsonObject();
-            for (String name : tracked) {
-                var plugin = getServer().getPluginManager().getPlugin(name);
-                JsonObject details = new JsonObject();
-                details.addProperty("enabled", plugin != null && plugin.isEnabled());
-                if (plugin != null) details.addProperty("version", plugin.getPluginMeta().getVersion());
-                plugins.add(name, details);
+            if ((mask & 2) != 0) {
+                JsonObject plugins = new JsonObject();
+                for (String name : tracked) {
+                    var plugin = getServer().getPluginManager().getPlugin(name);
+                    JsonObject details = new JsonObject();
+                    details.addProperty("enabled", plugin != null && plugin.isEnabled());
+                    if (plugin != null) details.addProperty("version", plugin.getPluginMeta().getVersion());
+                    plugins.add(name, details);
+                }
+                data.add("plugins", plugins);
             }
-            data.add("plugins", plugins);
-            data.addProperty("tps", Math.min(20.0, Bukkit.getTPS()[0]));
-            data.addProperty("mspt", Bukkit.getAverageTickTime());
+            if ((mask & 4) != 0) {
+                data.addProperty("online", getServer().getOnlinePlayers().size());
+                data.addProperty("tps", Math.min(20.0, Bukkit.getTPS()[0]));
+                data.addProperty("mspt", Bukkit.getAverageTickTime());
+            }
             Location pos = p.getLocation();
             JsonArray xyz = new JsonArray();
             xyz.add(pos.getX());
@@ -165,24 +177,29 @@ public final class Observer extends JavaPlugin implements Listener, PluginMessag
             xyz.add(pos.getZ());
             data.add("position", xyz);
             data.addProperty("view", p.getOpenInventory().getType().name());
-            JsonObject inventory = new JsonObject();
-            for (ItemStack stack : p.getInventory().getStorageContents()) {
-                if (stack == null || stack.getType().isAir()) continue;
-                String key = stack.getType().getKey().toString();
-                int count = inventory.has(key) ? inventory.get(key).getAsInt() : 0;
-                inventory.addProperty(key, count + stack.getAmount());
+            if ((mask & 1) != 0) {
+                JsonObject inventory = new JsonObject();
+                for (ItemStack stack : p.getInventory().getStorageContents()) {
+                    if (stack == null || stack.getType().isAir()) continue;
+                    String key = stack.getType().getKey().toString();
+                    int count = inventory.has(key) ? inventory.get(key).getAsInt() : 0;
+                    inventory.addProperty(key, count + stack.getAmount());
+                }
+                data.add("inventory", inventory);
             }
-            data.add("inventory", inventory);
-            if (batch) {
+            if (batch || coords > 3) {
                 JsonArray blocks = new JsonArray();
-                for (int i = 2; i < parts.length; i += 3) blocks.add(material(pos, parts, i));
+                for (int i = offset; i < parts.length; i += 3) blocks.add(material(pos, parts, i));
                 data.add("blocks", blocks);
-            } else if (parts.length == 4) {
-                data.addProperty("block", material(pos, parts, 1));
+            } else if (coords == 3) {
+                data.addProperty("block", material(pos, parts, offset));
             }
-            JsonArray recent = new JsonArray();
-            events.getOrDefault(id, new ArrayDeque<>()).forEach(recent::add);
-            data.add("events", recent);
+            if ((mask & 8) != 0) {
+                JsonArray recent = new JsonArray();
+                var ring = events.get(id);
+                if (ring != null) ring.forEach(recent::add);
+                data.add("events", recent);
+            }
             p.sendPluginMessage(this, CHANNEL, data.toString().getBytes(StandardCharsets.UTF_8));
         };
         if (Objects.equals(last.get(id), tick)) {

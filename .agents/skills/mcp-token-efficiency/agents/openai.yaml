@@ -1,0 +1,4 @@
+interface:
+  display_name: "MCP Token Efficiency"
+  short_description: "Measure catalog and result context costs"
+  default_prompt: "Use $mcp-token-efficiency to measure catalog and result context costs for Tickbridge."

@@ -1,0 +1,83 @@
+{
+  "kind": "files",
+  "clientPixels": false,
+  "source": "1ac567e83a6d6de447c345a771e5e8c3ec9f77b1e769d298e8e200cf0c2d4df2",
+  "server": {
+    "name": "blockbench-mcp-headless",
+    "version": "1.10.1"
+  },
+  "gates": {
+    "errors": 0,
+    "warnings": 0,
+    "passed": true
+  },
+  "versions": [
+    {
+      "version": "26.1",
+      "format": [
+        84,
+        0
+      ],
+      "sha256": "6d8e3ac49868c39018e4c08ee326d7254a2325f2e88ab2b6f0dc158946a43952",
+      "negativeControl": "rejected"
+    },
+    {
+      "version": "26.1.1",
+      "format": [
+        84,
+        0
+      ],
+      "sha256": "8dfcab6a31d1c8fd606c11a7c0730c1e1333dc05c92311fa294adb96d0d8bd1d",
+      "negativeControl": "rejected"
+    },
+    {
+      "version": "26.1.2",
+      "format": [
+        84,
+        0
+      ],
+      "sha256": "a85dee87b5ea8aca927c69bfa9d2ab19da0322ca2f7196389fcd8913c014ac65",
+      "negativeControl": "rejected"
+    },
+    {
+      "version": "26.2",
+      "format": [
+        88,
+        0
+      ],
+      "sha256": "89a4832f367748d18509b40053d43a1176073f3ecce280093ec1425ffc8a9313",
+      "negativeControl": "rejected"
+    },
+    {
+      "version": "26.3",
+      "format": [
+        97,
+        1
+      ],
+      "sha256": "226f72b1eee64a70134b3c9d2b107a078dabbb93238097f3f0e8877ab5bce6e5",
+      "negativeControl": "rejected"
+    },
+    {
+      "version": "26.4",
+      "format": [
+        104,
+        0
+      ],
+      "sha256": "4e4140b0565fa05d6c320ec28f1c999bd623d43ccefb206c33e6262855aa97c1",
+      "negativeControl": "rejected"
+    },
+    {
+      "version": "26.4.1",
+      "format": [
+        104,
+        0
+      ],
+      "sha256": "3c88e4f8743fed2a87b2bad54fe8d794166b86e2ab01ad4a3b07182c72f6c734",
+      "negativeControl": "rejected"
+    }
+  ],
+  "edits": {
+    "changedHash": true,
+    "invalidEdit": "rejected"
+  }
+}

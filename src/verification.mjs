@@ -2,11 +2,12 @@
 import { execFileSync } from 'node:child_process'
 import { readdirSync,readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { root } from './config.mjs'
+import { modern,profiles as managedProfiles,root } from './config.mjs'
 import { requireThat,sha } from './core.mjs'
 
 const groups=['attach','versions','lifecycle','platforms','routing','via']
-const profiles=['261','263']
+const nativeProfiles=Object.keys(managedProfiles)
+const profiles=nativeProfiles.filter(id=>!managedProfiles[id].nativeOnly)
 const managed=['live','project','features','studio','palette','shop-cli','shop-mcp']
 const all=['unit',...groups,'context',...managed,'both','packs','load']
 export function changed(base){
@@ -34,7 +35,7 @@ export function affected(paths){
       run.add('packs')
     }else if(/^(fixtures\/(ticks\/|baseline\.mjs|load-monitor\.mjs)|test\/load\.mjs)/.test(name)){
       run.add('load')
-    }else if(/^fixtures\/(fabric|minestom|neoforge)\//.test(name)){
+    }else if(/^fixtures\/(fabric|forge|minestom|neoforge)\//.test(name)){
       run.add('platforms')
     }else if(/^(fixtures\/folia\/|src\/routing\.mjs)/.test(name)){
       run.add('routing');run.add('via')
@@ -47,21 +48,46 @@ export function affected(paths){
 }
 
 // Identical across an exported CI workspace and the working checkout. Ignore
-// run output, user configurations and dependencies, include all three locks.
+// run output, user configurations and dependencies, include all four locks.
 export function fingerprint(){
-  const files=[['tools/context-proof.mjs',sha(readFileSync(join(root,'tools/context-proof.mjs')))]]
+  const files=['Cargo.lock'].map(name=>[name,sha(readFileSync(join(root,name)))])
   function visit(base){
     for(const entry of readdirSync(join(root,base),{withFileTypes:true})){
       const name=base+entry.name
       if(entry.isDirectory()){
         if(['node_modules','runtime','.git','config','local','auth','.cache'].includes(entry.name))continue
-        if(base||['src','fixtures','test','drivers','plugins','examples','vendor'].includes(name))visit(name+'/')
-      }else if(entry.isFile()&&!name.includes('.local.')&&/\.(mjs|js|java|json|bbmodel|toml|xml|yml)$/.test(name))
+        if(base||['native','src','fixtures','test','tools','drivers','plugins','examples','vendor'].includes(name))visit(name+'/')
+      }else if(entry.isFile()&&!name.includes('.local.')&&/\.(rs|zlib|mjs|js|java|json|bbmodel|toml|xml|yml)$/.test(name))
         files.push([name,sha(readFileSync(join(root,name)))])
     }
   }
   visit('')
   return sha(JSON.stringify(files.sort(([a],[b])=>a<b?-1:1)))
+}
+
+// Exercise the exact executable selected by the operator. Building, accepting
+// terms, benchmarking and signing in to external clients stay separate.
+export function nativePlan(live=false){
+  const task=(id,...args)=>({id,args})
+  const steps=['stdio','schematic','render'].map(name=>[task(name,'test/native-'+name+'.mjs')])
+  if(!live)return steps
+  for(const name of groups)steps.push([task(name,'matrix.mjs','--native','--group',name,'--jobs','2')])
+  const versions=Object.keys(modern)
+  for(const [kind,file] of [['game','test/native.mjs'],['terrain','test/native-terrain.mjs']]){
+    // Concurrent first-generation of two normal worlds can starve login.
+    const jobs=kind==='terrain'?1:2
+    for(let i=0;i<versions.length;i+=jobs)
+      steps.push(versions.slice(i,i+jobs).map(v=>task(kind+'-'+v,file,v)))
+  }
+  steps.push([task('batch','test/native-batch.mjs','--quick')])
+  for(let i=0;i<nativeProfiles.length;i+=2){
+    const batch=nativeProfiles.slice(i,i+2)
+    steps.push(batch.map(id=>task('build-'+id,'fixtures/prepare.mjs',id)))
+    for(const project of [false,true])steps.push(batch.map(id=>
+      task('lab-'+id+(project?'-project':''),'test/native-lab.mjs',id,'--studio',...(project?['--project']:[]))))
+    steps.push(batch.map(id=>task('lodge-'+id,'test/native-lodge.mjs',id)))
+  }
+  return steps
 }
 
 export function plan(paths){

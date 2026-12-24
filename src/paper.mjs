@@ -4,7 +4,7 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, unlinkS
 import { join, delimiter, relative } from 'node:path'
 import { spawn, execFileSync } from 'node:child_process'
 import { createInterface } from 'node:readline'
-import { root } from './config.mjs'
+import { root,userAgent } from './config.mjs'
 import { Failure, requireThat, Journal, safeText, sha } from './core.mjs'
 
 const jdk = executable => process.env.JAVA_HOME
@@ -91,7 +91,7 @@ export class Paper {
     for (const [name,url,expected] of this.jars) {
       if (existsSync(this.file(name))) continue
       const response = await fetch(url, {
-        headers:{'User-Agent':'Tickbridge/2.0 (local Paper development)'}, signal:AbortSignal.timeout(180000)
+        headers:{'User-Agent':userAgent}, signal:AbortSignal.timeout(180000)
       })
       requireThat(response.ok,'DOWNLOAD_FAILED',name+' HTTP '+response.status)
       const bytes = Buffer.from(await response.arrayBuffer())
@@ -172,7 +172,7 @@ export class Paper {
         const dir=join(plugins,'TickbridgeStudio')
         mkdirSync(dir,{recursive:true})
         writeFileSync(join(dir,'config.yml'),'key: "'+this.studioKey.toString('hex')+'"\nplayers: '+
-          JSON.stringify(c.players)+'\nstatic-plot: '+Boolean(c.staticPlot)+'\nblocks: '+JSON.stringify(studioBlocks())+'\n')
+          JSON.stringify(c.players)+'\nstatic-plot: '+Boolean(c.staticPlot)+'\nblocks: '+JSON.stringify(studioBlocks())+'\n',{mode:0o600})
       }
       writeFileSync(join(plugins,'AgentObserver','config.yml'),'players: '+JSON.stringify(c.players)+'\nplugins: '+JSON.stringify(tracked)+'\n')
     }
