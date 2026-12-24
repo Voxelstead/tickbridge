@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="124" height="38" viewBox="0 0 124 38">
+  <title>Quick start</title>
+  <g shape-rendering="crispEdges">
+    <path fill="#12363d" d="M4 0h116v4h4v30h-4v4H4v-4H0V4h4z"/>
+    <path fill="#239180" d="M4 2h116v3h2v27h-4v4H6v-4H2V5h2z"/>
+    <path fill="#62e2bc" d="M5 2h114v3h3v24h-3v3H5v-3H2V5h3z"/>
+    <path fill="#aeffda" d="M5 2h114v2H5zM2 5h2v24H2z"/>
+    <path fill="#103743" d="M14 10h3v2h3v2h3v2h3v3h-3v2h-3v2h-3v2h-3z"/>
+  </g>
+  <text x="34" y="22.5" font-family="Segoe UI,Arial,sans-serif" font-weight="700" font-size="15" fill="#0c303b">Quick start</text>
+</svg>

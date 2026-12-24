@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="154" height="38" viewBox="0 0 154 38">
+  <title>Documentation</title>
+  <g shape-rendering="crispEdges">
+    <path fill="#487681" d="M4 0h146v4h4v30h-4v4H4v-4H0V4h4z"/>
+    <path fill="#0b2533" d="M4 2h146v3h2v27h-4v4H6v-4H2V5h2z"/>
+    <path fill="#153d4b" d="M5 2h144v3h3v24h-3v3H5v-3H2V5h3z"/>
+    <path fill="#2c5a68" d="M5 2h144v2H5zM2 5h2v24H2z"/>
+    <path fill="#ea993e" d="M11 13h18v12h-7v2h-4v-2h-7z"/>
+    <path fill="#fff3cd" d="M12 10h5v2h2v12h-2v-2h-5z"/>
+    <path fill="#ffd987" d="M28 10h-5v2h-2v12h2v-2h5z"/>
+  </g>
+  <text x="36" y="22.5" font-family="Segoe UI,Arial,sans-serif" font-weight="700" font-size="14.5" fill="#fff9e8">Documentation</text>
+</svg>
