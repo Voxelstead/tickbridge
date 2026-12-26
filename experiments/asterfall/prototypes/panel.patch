@@ -1,0 +1,353 @@
+diff --git a/native/catalog.rs b/native/catalog.rs
+index 7927495..012c801 100644
+--- a/native/catalog.rs
++++ b/native/catalog.rs
+@@ -222,14 +222,18 @@ pub fn tools(c: &Config) -> Vec<Tool> {
+         json!({"player":player,"ref":reference,"against":reference,"offset":offset,"limit":limit}),
+         &["player", "ref"],
+     );
++    let mut view = json!({"player":player,"ref":reference,"origin":at,"size":size,"mode":{"type":"string","enum":["map","height","slice","iso","camera","entities","slots"]},
++            "x":{"type":"integer"},"y":{"type":"integer"},"z":{"type":"integer"},"width":{"type":"integer","minimum":96,"maximum":512},
++            "eye":{"type":"array","minItems":3,"maxItems":3,"items":{"type":"number"}},"focus":{"type":"array","minItems":3,"maxItems":3,"items":{"type":"number"}},
++            "fov":{"type":"number","minimum":20,"maximum":115},"pick":{"type":"array","minItems":2,"maxItems":2,"items":{"type":"number","minimum":0,"maximum":1}}});
++    if c.schematics.has_read() {
++        view["scene"] = json!({"type":"string","description":"Read-only camera on a configured schematic name. Pass eye + focus in offset coordinates. No ref or live bounds."});
++    }
+     add(
+         "mc_view",
+         "Schematic PNG. Slice at one absolute x, y or z. Camera uses player or eye + focus. Live entities or slots (width >=288) omit ref. pick=[u,v] from top left (0..1) returns entity, slot or voxel. Null state is unknown.",
+         true,
+-        json!({"player":player,"ref":reference,"origin":at,"size":size,"mode":{"type":"string","enum":["map","height","slice","iso","camera","entities","slots"]},
+-            "x":{"type":"integer"},"y":{"type":"integer"},"z":{"type":"integer"},"width":{"type":"integer","minimum":96,"maximum":512},
+-            "eye":{"type":"array","minItems":3,"maxItems":3,"items":{"type":"number"}},"focus":{"type":"array","minItems":3,"maxItems":3,"items":{"type":"number"}},
+-            "fov":{"type":"number","minimum":20,"maximum":115},"pick":{"type":"array","minItems":2,"maxItems":2,"items":{"type":"number","minimum":0,"maximum":1}}}),
++        view,
+         &["player"],
+     );
+     if c.observer {
+diff --git a/native/render.rs b/native/render.rs
+index d584b9b..4de448a 100644
+--- a/native/render.rs
++++ b/native/render.rs
+@@ -33,6 +33,7 @@ enum View {
+ #[derive(Deserialize)]
+ #[serde(deny_unknown_fields)]
+ struct Request {
++    scene: Option<String>,
+     origin: Option<Pos>,
+     size: Option<[usize; 3]>,
+     r#ref: Option<String>,
+@@ -382,8 +383,31 @@ impl Scene<'_> {
+     }
+ }
+ 
+-pub async fn view(p: &Player, args: Value) -> Outcome {
++enum Source {
++    Capture(crate::region::Capture),
++    File(String, Grid),
++}
++
++impl Source {
++    fn grid(&self) -> &Grid {
++        match self {
++            Self::Capture(c) => &c.grid,
++            Self::File(_, grid) => grid,
++        }
++    }
++    fn meta(&self) -> Value {
++        match self {
++            Self::Capture(c) => c.meta(),
++            Self::File(name, grid) => {
++                json!({"source":"file","scene":name,"origin":grid.origin,"size":grid.size,
++                "known":grid.ids.len(),"unknown":0,"live":false})
++            }
++        }
++    }
++}
++pub async fn view(p: &Player, args: Value, files: &crate::schematic::Files) -> Outcome {
+     let Request {
++        scene,
+         origin,
+         size,
+         r#ref,
+@@ -417,6 +441,15 @@ pub async fn view(p: &Player, args: Value) -> Outcome {
+     {
+         return Err("INVALID_CAMERA".into());
+     }
++    if scene.is_some()
++        && (!matches!(mode, View::Camera)
++            || eye.is_none()
++            || origin.is_some()
++            || size.is_some()
++            || r#ref.is_some())
++    {
++        return Err("FILE_CAMERA_ONLY".into());
++    }
+     if matches!(mode, View::Slots) {
+         if origin.is_some() || size.is_some() || r#ref.is_some() {
+             return Err("SLOTS_USE_CURRENT_WINDOW".into());
+@@ -429,24 +462,35 @@ pub async fn view(p: &Player, args: Value) -> Outcome {
+         size,
+         r#ref,
+     };
+-    let (c, actors) = if matches!(mode, View::Entities) {
+-        if region.r#ref.is_some() {
+-            return Err("LIVE_MAP_REQUIRED".into());
+-        }
+-        let mut s = p.state();
+-        let c = region.capture_locked(&mut s)?;
+-        let actors = overlay::Actors::capture(&s, &c.grid)?;
+-        (c, Some(actors))
++    let (permit, content, actors, g) = if let Some(name) = scene {
++        let path = files.camera_file(&name)?;
++        let db = p.db.clone();
++        let g = p.state().generation;
++        let (permit, grid) = crate::jobs::compute("SCHEMATIC_FAILED", move || -> Outcome<_> {
++            let grid = crate::schematic::read(path, &db, crate::schematic::Purpose::Camera)?;
++            Ok((permit, grid))
++        })
++        .await??;
++        (permit, Source::File(name, grid), None, g)
+     } else {
+-        (region.capture(p)?, None)
++        let (c, actors) = if matches!(mode, View::Entities) {
++            let mut s = p.state();
++            let c = region.capture_locked(&mut s)?;
++            let actors = overlay::Actors::capture(&s, &c.grid)?;
++            (c, Some(actors))
++        } else {
++            (region.capture(p)?, None)
++        };
++        let g = c.generation;
++        (permit, Source::Capture(c), actors, g)
+     };
+-    let g = c.generation;
++    let grid = content.grid();
+     let axis = planes.iter().position(Option::is_some).unwrap_or(1);
+     let layer = if let Some(level) = planes[axis] {
+         let index = level
+-            .checked_sub(c.grid.origin[axis])
++            .checked_sub(grid.origin[axis])
+             .ok_or("INVALID_SLICE")? as usize;
+-        if index >= c.grid.size[axis] {
++        if index >= grid.size[axis] {
+             return Err("INVALID_SLICE".into());
+         }
+         index
+@@ -454,7 +498,7 @@ pub async fn view(p: &Player, args: Value) -> Outcome {
+         0
+     };
+     let (eye, rotation) = if let (Some(pos), Some(look)) = (eye, focus) {
+-        let local: Point = std::array::from_fn(|i| pos[i] - c.grid.origin[i] as f64);
++        let local: Point = std::array::from_fn(|i| pos[i] - grid.origin[i] as f64);
+         let [dx, dy, dz]: Point = std::array::from_fn(|i| look[i] - pos[i]);
+         let horizontal = dx.hypot(dz);
+         if local.iter().any(|n| n.abs() > 2048.) || !(1e-6..=4096.).contains(&horizontal.hypot(dy))
+@@ -473,8 +517,8 @@ pub async fn view(p: &Player, args: Value) -> Outcome {
+         s.check(g)?;
+         let mut pos = s.position.ok_or("NOT_CONNECTED")?;
+         pos[1] += 1.62;
+-        let eye: Point = std::array::from_fn(|i| pos[i] - c.grid.origin[i] as f64);
+-        if (0..3).any(|i| eye[i] < 0. || eye[i] >= c.grid.size[i] as f64) {
++        let eye: Point = std::array::from_fn(|i| pos[i] - grid.origin[i] as f64);
++        if (0..3).any(|i| eye[i] < 0. || eye[i] >= grid.size[i] as f64) {
+             return Err("CAMERA_OUTSIDE_REGION".into());
+         }
+         (eye, s.rotation)
+@@ -484,10 +528,8 @@ pub async fn view(p: &Player, args: Value) -> Outcome {
+     let db = Arc::clone(&p.db);
+     let result = crate::jobs::compute("RENDER_FAILED", move || -> Outcome {
+         let _slot = permit;
+-        let scene = Scene {
+-            grid: &c.grid,
+-            db: &db,
+-        };
++        let grid = content.grid();
++        let scene = Scene { grid, db: &db };
+         let (w, h, mut pixels, probe) = if matches!(mode, View::Camera | View::Iso) {
+             let camera = Camera {
+                 eye,
+@@ -501,7 +543,7 @@ pub async fn view(p: &Player, args: Value) -> Outcome {
+             let voxel = if actors.is_some() { None } else { pick };
+             scene.plan(mode, axis, layer, width, voxel)
+         };
+-        let mut value = c.meta();
++        let mut value = content.meta();
+         value["render"] = json!({
+             "kind":"schematic","clientPixels":false,"width":w,"height":h,"unknownColor":"#605373"
+         });
+@@ -509,7 +551,7 @@ pub async fn view(p: &Player, args: Value) -> Outcome {
+             value["render"]["geometry"] = "approximateBoxes".into();
+         }
+         if let Some(actors) = actors {
+-            actors.paint(&db, &c.grid, w, &mut pixels, pick, &mut value["render"])?;
++            actors.paint(&db, grid, w, &mut pixels, pick, &mut value["render"])?;
+         }
+         if !probe.is_null() {
+             value["render"]["probe"] = probe;
+diff --git a/native/schematic.rs b/native/schematic.rs
+index 679c075..a9684af 100644
+--- a/native/schematic.rs
++++ b/native/schematic.rs
+@@ -45,6 +45,15 @@ enum Request {
+ }
+ 
+ impl Files {
++    pub fn camera_file(&self, alias: &str) -> Outcome<PathBuf> {
++        self.read
++            .get(alias)
++            .cloned()
++            .ok_or_else(|| "NOT_ALLOWED".into())
++    }
++    pub fn has_read(&self) -> bool {
++        !self.read.is_empty()
++    }
+     pub fn enabled(&self) -> bool {
+         !self.read.is_empty() || !self.write.is_empty()
+     }
+@@ -85,7 +94,7 @@ impl Files {
+         };
+         match parse(args)? {
+             Request::Load { name, r#ref } => {
+-                let path = self.read.get(&name).ok_or("NOT_ALLOWED")?.clone();
++                let path = self.camera_file(&name)?;
+                 let base = r#ref.map(capture).transpose()?;
+                 if base.as_ref().is_some_and(|c| c.plan.is_some()) {
+                     return Err("SURVEY_REQUIRED".into());
+@@ -96,20 +105,7 @@ impl Files {
+                 let mut grid =
+                     crate::jobs::compute("SCHEMATIC_FAILED", move || -> Outcome<Grid> {
+                         let _slot = permit;
+-                        if !path.is_file() {
+-                            return Err("SCHEMATIC_UNAVAILABLE".into());
+-                        }
+-                        let mut data = Vec::new();
+-                        File::open(path)
+-                            .and_then(|f| f.take(MAX_FILE + 1).read_to_end(&mut data))
+-                            .map_err(|_| "SCHEMATIC_UNAVAILABLE")?;
+-                        decode(&data, &db).map_err(|e| {
+-                            if e.kind() == io::ErrorKind::Unsupported {
+-                                "DATA_VERSION_MISMATCH".into()
+-                            } else {
+-                                "INVALID_SCHEMATIC".into()
+-                            }
+-                        })
++                        read(path, &db, Purpose::Plan)
+                     })
+                     .await??;
+                 let offset = grid.origin;
+@@ -252,7 +248,35 @@ fn empty_list(r: &mut Input<'_>) -> io::Result<()> {
+     Ok(())
+ }
+ 
+-fn decode(data: &[u8], db: &Registry) -> io::Result<Grid> {
++#[derive(Clone, Copy)]
++pub enum Purpose {
++    Plan,
++    Camera,
++}
++
++pub fn read(path: PathBuf, db: &Registry, purpose: Purpose) -> Outcome<Grid> {
++    if !path.is_file() {
++        return Err("SCHEMATIC_UNAVAILABLE".into());
++    }
++    let mut data = Vec::new();
++    File::open(path)
++        .and_then(|f| f.take(MAX_FILE + 1).read_to_end(&mut data))
++        .map_err(|_| "SCHEMATIC_UNAVAILABLE")?;
++    decode(&data, db, purpose).map_err(|e| {
++        if e.kind() == io::ErrorKind::Unsupported {
++            "DATA_VERSION_MISMATCH".into()
++        } else {
++            "INVALID_SCHEMATIC".into()
++        }
++    })
++}
++
++fn decode(data: &[u8], db: &Registry, purpose: Purpose) -> io::Result<Grid> {
++    // Camera-only grids never enter plan storage, Studio or the snapshot LRU.
++    let (axis, volume) = match purpose {
++        Purpose::Plan => (128, 65536),
++        Purpose::Camera => (256, 3 * 1024 * 1024),
++    };
+     if data.len() > MAX_FILE as usize {
+         return Err(invalid("compressed size"));
+     }
+@@ -311,7 +335,7 @@ fn decode(data: &[u8], db: &Registry) -> io::Result<Grid> {
+                 match b {
+                     (7, "Data") => {
+                         let n = r.int()? as usize;
+-                        if n > 3 * 65536 {
++                        if n > 3 * volume {
+                             return Err(invalid("schematic block array"));
+                         }
+                         stream = Some(Input(r.take(n)?))
+@@ -341,8 +365,8 @@ fn decode(data: &[u8], db: &Registry) -> io::Result<Grid> {
+         || !fields.contains("DataVersion")
+         || r.byte()? != 0
+         || !r.0.is_empty()
+-        || size.iter().any(|v| !(1..=128).contains(v))
+-        || size.iter().product::<usize>() > 65536
++        || size.iter().any(|v| !(1..=axis).contains(v))
++        || size.iter().product::<usize>() > volume
+     {
+         return Err(invalid("schematic header"));
+     }
+@@ -371,6 +395,25 @@ fn decode(data: &[u8], db: &Registry) -> io::Result<Grid> {
+ mod tests {
+     use super::*;
+     #[test]
++    fn large_file_is_camera_only() {
++        let db = Registry::load("26.3").unwrap();
++        for (size, supported) in [
++            ([181, 2, 181], true),
++            ([257, 1, 1], false),
++            ([256, 49, 256], false),
++        ] {
++            let ids = vec![0; size.iter().product()];
++            let g = Grid {
++                origin: [0; 3],
++                size,
++                ids,
++            };
++            let data = encode(&g, [0; 3], &db).unwrap();
++            assert!(decode(&data, &db, Purpose::Plan).is_err());
++            assert_eq!(decode(&data, &db, Purpose::Camera).is_ok(), supported);
++        }
++    }
++    #[test]
+     fn exact_geometry_bounded_and_versioned() {
+         let db = Registry::load("1.21.9").unwrap();
+         let mut grid = Grid {
+@@ -379,14 +422,14 @@ mod tests {
+             ids: (0..512).collect(),
+         };
+         let mut data = encode(&grid, [3, -7, 8], &db).unwrap();
+-        let result = decode(&data, &db).unwrap();
++        let result = decode(&data, &db, Purpose::Plan).unwrap();
+         assert_eq!(result.ids, grid.ids);
+         assert_eq!(result.size, grid.size);
+         assert_eq!(result.origin, [3, -7, 8]);
+-        assert!(decode(&data, &Registry::load("1.21.10").unwrap()).is_err());
+-        assert!(decode(&data[..data.len() - 1], &db).is_err());
++        assert!(decode(&data, &Registry::load("1.21.10").unwrap(), Purpose::Plan).is_err());
++        assert!(decode(&data[..data.len() - 1], &db, Purpose::Plan).is_err());
+         data.push(0);
+-        assert!(decode(&data, &db).is_err());
++        assert!(decode(&data, &db, Purpose::Plan).is_err());
+         grid.ids[0] = UNKNOWN;
+         assert!(encode(&grid, [0; 3], &db).is_err());
+     }
+diff --git a/native/server.rs b/native/server.rs
+index ab204c1..475615c 100644
+--- a/native/server.rs
++++ b/native/server.rs
+@@ -273,7 +273,7 @@ impl Server {
+                 }
+                 "mc_snapshot" => crate::observer::snapshot(p, args).await,
+                 "mc_compare" => crate::region::compare(p, args).await,
+-                "mc_view" => crate::render::view(p, args).await,
++                "mc_view" => crate::render::view(p, args, &self.cfg.schematics).await,
+                 "mc_wait" => {
+                     #[derive(Deserialize)]
+                     #[serde(deny_unknown_fields, rename_all = "camelCase")]

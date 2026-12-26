@@ -42,13 +42,33 @@ for(const profile of ['261','263']){
     const args=['--profile',profile,...options]
     const prev=await catalog(before,args)
     const next=await catalog(root,args)
-    for(const [name,schema] of Object.entries(prev.tools))assert.deepEqual(next.tools[name],schema,name)
+    // The pinned inputs only gained these optional fields. Compare the rest
+    // exactly, including required keys, constraints and all other alternatives.
+    const extended=[]
+    for(const [name,schema] of Object.entries(prev.tools)){
+      const fields=schema.properties
+      if(name==='mc_model'){
+        fields.detached={type:'boolean'}
+        fields.links={type:'string',enum:['auto','preserve']}
+        extended.push(name)
+      }
+      if(!options.includes('--compact')&&(name==='mc_wait'||name==='mc_scenario')){
+        const expect=name==='mc_wait'?fields.expect:fields.steps.items.anyOf
+          .find(step=>step.properties.expect).properties.expect.anyOf.find(option=>option.oneOf)
+        for(const op of ['inventory','paper_inventory']){
+          const {properties}=expect.oneOf.find(item=>item.properties.op.const===op)
+          properties.atLeast={type:'boolean'}
+        }
+        extended.push(name)
+      }
+      assert.deepEqual(next.tools[name],schema,name)
+    }
     assert.deepEqual(next.resources,prev.resources)
     assert.deepEqual(next.prompts,prev.prompts)
     for(const name of prev.status)assert(next.status.includes(name),'Missing status field '+name)
     const checked=Object.keys(prev.tools).length
-    checks.push({args,checked,added:Object.keys(next.tools).filter(key=>!Object.hasOwn(prev.tools,key))})
-    console.log('PASS',args.join(' '),checked,'unchanged input schemas')
+    checks.push({args,checked,extended,added:Object.keys(next.tools).filter(key=>!Object.hasOwn(prev.tools,key))})
+    console.log('PASS',args.join(' '),checked,'compatible input schemas, extensions:',extended.join(', '))
   }
 }
 writeFileSync(join(root,'runtime/api-audit.json'),JSON.stringify({baseline,checks},null,2)+'\n')

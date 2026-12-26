@@ -1,0 +1,170 @@
+diff --git a/native/play.rs b/native/play.rs
+index 8a62aaa..485f2de 100644
+--- a/native/play.rs
++++ b/native/play.rs
+@@ -132,6 +132,44 @@ fn block(s: &mut State, pos: Pos, id: usize) {
+     }
+ }
+ 
++// 26.3 changed absolute and relative entity motion together. Keep only the
++// endpoint, do not allocate a path, and never publish a partially read vector.
++fn sync_endpoint(r: &mut Input<'_>) -> Result<Point> {
++    match r.var()? {
++        0 => point(r),
++        1 => {
++            let steps = r.count(128)?;
++            if steps == 0 {
++                return Err(invalid("empty entity path"));
++            }
++            let mut end = [0.; 3];
++            for _ in 0..steps {
++                end = point(r)?;
++                r.var()?; // tick offset
++            }
++            Ok(end)
++        }
++        _ => Err(invalid("unknown entity path type")),
++    }
++}
++
++fn relative_endpoint(r: &mut Input<'_>, mut at: Point) -> Result<Point> {
++    // Bits 1.. carry the step count. Bit 0 is onGround.
++    let steps = r.count(2 * 128 + 1)? >> 1;
++    for _ in 0..steps.max(1) {
++        if steps > 0 {
++            r.var()?; // tick offset
++        }
++        for x in &mut at {
++            let delta = r.short()? as i16;
++            if delta != 0 {
++                *x = ((*x * 4096. + 0.5).floor() + f64::from(delta)) / 4096.;
++            }
++        }
++    }
++    Ok(at)
++}
++
+ fn entity(s: &mut State, r: &mut Input<'_>, key: &str, db: &Registry) -> Result<()> {
+     if key == "remove_entities" {
+         for _ in 0..r.count(65536)? {
+@@ -151,6 +189,28 @@ fn entity(s: &mut State, r: &mut Input<'_>, key: &str, db: &Registry) -> Result<
+         }
+     } else if let Some(e) = s.entities.get_mut(&id) {
+         match key {
++            "entity_position_sync" if db.protocol >= 777 => {
++                let at = sync_endpoint(r)?;
++                r.float()?;
++                r.float()?;
++                if db.protocol >= 778 {
++                    r.float()?;
++                }
++                if r.byte()? > 1 || !r.0.is_empty() {
++                    return Err(invalid("bad entity sync trailer"));
++                }
++                e.at = at;
++            }
++            "move_entity_pos" | "move_entity_pos_rot" if db.protocol >= 777 => {
++                let at = relative_endpoint(r, e.at)?;
++                if key == "move_entity_pos_rot" {
++                    r.take(2)?;
++                }
++                if !r.0.is_empty() {
++                    return Err(invalid("bad entity motion trailer"));
++                }
++                e.at = at;
++            }
+             "move_entity_pos" | "move_entity_pos_rot" => {
+                 for x in &mut e.at {
+                     *x = ((*x * 4096.).round() + f64::from(r.short()? as i16)) / 4096.;
+@@ -436,3 +496,46 @@ pub fn handle(
+     }
+     Ok(true)
+ }
++
++#[cfg(test)]
++mod endpoint_tests {
++    use super::*;
++
++    fn vec3(at: Point) -> Vec<u8> {
++        at.into_iter().flat_map(f64::to_be_bytes).collect()
++    }
++
++    #[test]
++    fn linear_and_stepped_paths_preserve_negative_and_fractional_coordinates() {
++        let a = [0.5, 97.52, -78.5];
++        let b = [-2.25, 96., 32.5];
++        let linear = [vec![0], vec3(a)].concat();
++        assert_eq!(sync_endpoint(&mut Input(&linear)).unwrap(), a);
++        let stepped = [vec![1, 2], vec3(a), vec![0], vec3(b), vec![3]].concat();
++        assert_eq!(sync_endpoint(&mut Input(&stepped)).unwrap(), b);
++        for i in 0..stepped.len() {
++            assert!(sync_endpoint(&mut Input(&stepped[..i])).is_err());
++        }
++        for bad in [&[1, 0][..], &[2], &[1, 129, 1]] {
++            assert!(sync_endpoint(&mut Input(bad)).is_err());
++        }
++        let nan = [vec![0], vec3([0., f64::NAN, 0.])].concat();
++        assert!(sync_endpoint(&mut Input(&nan)).is_err());
++    }
++
++    #[test]
++    fn relative_frame_count_is_packed_with_ground_and_deltas_accumulate() {
++        let a = [0.5, 97.52, -78.5];
++        let mut bytes = vec![1, 16, 0, 0, 0, 240, 0];
++        let b = relative_endpoint(&mut Input(&bytes), a).unwrap();
++        assert_eq!(b, [1.5, 97.52, -79.5]);
++        bytes[0] = 5;
++        bytes.insert(1, 0);
++        bytes.extend([1, 8, 0, 0, 0, 0, 0]);
++        for i in 0..bytes.len() {
++            assert!(relative_endpoint(&mut Input(&bytes[..i]), a).is_err());
++        }
++        let end = relative_endpoint(&mut Input(&bytes), a).unwrap();
++        assert_eq!(end, [2., 97.52, -79.5]);
++    }
++}
+diff --git a/native/inventory.rs b/native/inventory.rs
+index 058be7b..79fc343 100644
+--- a/native/inventory.rs
++++ b/native/inventory.rs
+@@ -151,7 +151,13 @@ impl Inventory {
+             "set_player_inventory" => {
+                 let id = r.count(45)?;
+                 let item = Item::read(r, db)?;
+-                self.direct_slot(id, item)?;
++                // Paper's Inventory.clear emits empty BODY and SADDLE updates.
++                // Neither maps to window 0. Keep failing closed on unknown data.
++                if (775..=779).contains(&db.protocol) && matches!(id, 41 | 42) && item.is_none() {
++                    changed = false;
++                } else {
++                    self.direct_slot(id, item)?;
++                }
+             }
+             "container_set_content" | "container_set_slot" => {
+                 let id = Window::read_id(r, db)?;
+@@ -244,6 +250,25 @@ impl Inventory {
+ mod tests {
+     use super::*;
+     #[test]
++    fn auxiliary_equipment_clears_do_not_invalidate_player_storage() {
++        let db = Registry::load("26.3").unwrap();
++        let mut inv = Inventory::default();
++        inv.player.synced = true;
++        inv.player.slots.resize(46, None);
++        for id in [41, 42] {
++            inv.update("set_player_inventory", &mut Input(&[id, 0]), &db)
++                .unwrap();
++            assert!(inv.player.synced);
++            assert_eq!(inv.changes, 0);
++        }
++        for bytes in [&[43, 0][..], &[42], &[41, 1, 1, 0, 0], &[42, 0, 9]] {
++            assert!(
++                inv.update("set_player_inventory", &mut Input(bytes), &db)
++                    .is_err()
++            );
++        }
++    }
++    #[test]
+     fn paper_offhand_refresh_keeps_only_unchanged_menu_refs() {
+         let db = Registry::load("26.3").unwrap();
+         let mut inv = Inventory::default();

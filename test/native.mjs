@@ -94,7 +94,7 @@ try{
   // Ordinary dirt can become grass while the bot is digging.
   send('give LabAlice coarse_dirt 4')
   await wait({op:'inventory',item:'coarse_dirt',count:4})
-  await act({op:'hotbar',slot:0})
+  await act({op:'hotbar',slot:0,item:'coarse_dirt'})
   const target=[2,-60,0]
   await act({op:'place',item:'stone',at:target},undefined,'HELD_MISMATCH')
   await act({op:'place',item:'coarse_dirt',at:target},block(target,'coarse_dirt'))
@@ -105,7 +105,9 @@ try{
   pass('guarded survival placement and dig, observed block changes and diff')
   send('setblock 1 -60 2 crafting_table')
   await wait(block([1,-60,2],'crafting_table'))
-  await act({op:'activate',at:[1,-60,2],expected:'crafting_table'})
+  const click=await act({op:'activate',at:[1,-60,2],expected:'crafting_table',aim:'auto'})
+  assert.equal(click.contact.method,'aimed')
+  assert((await get('observe',{aimAt:[1,-60,2]})).aim.current)
   await tick(4)
   const table=await see('menu')
   assert.equal(table.menu.kind,'crafting')
@@ -126,6 +128,7 @@ try{
     ...(wire>=768?{model:'tickbridge:item/blue'}:{}),lore:'Ready'})
   await wait({op:'menu',item:'paper'},200,'AMBIGUOUS_MENU_ITEM')
   await wait({op:'menu',item:'paper',display:'Choose',slot:6},100,'TIMEOUT')
+  await wait({op:'inventory',item:'paper',count:0,closed:true},120,'TIMEOUT')
   const peek=await get('observe',{fields:['menu'],slots:[4,5]})
   const [detail,blank]=peek.menu.items
   assert.equal(peek.menu.items.length,2)
@@ -138,6 +141,22 @@ try{
   assert.equal(grid.render.probe.display,'Choose')
   assert.equal(grid.render.breakBefore,27)
   await get('view',{mode:'slots',ref:grid.ref},'SLOTS_USE_CURRENT_WINDOW')
+  // A grant while the chest is open updates two different slot numbers.
+  // A's window-0 slot 41 is hotbar. Direct index 41 is unrelated equipment.
+  send('item replace entity LabAlice hotbar.5 with gold_ingot 3')
+  await wait({op:'inventory',item:'gold_ingot',count:3})
+  const refreshed=await get('observe',{fields:['inventory','menu'],slots:[41,59]})
+  assert.equal(refreshed.inventory[0].name,'gold_ingot')
+  assert.equal(refreshed.menu.items[1].name,'gold_ingot')
+  assert.equal(refreshed.inventory[0].count,refreshed.menu.items[1].count)
+  await act({op:'close',ref:peek.ref},undefined,'STALE_WINDOW')
+  // A named stack needs both cursor transitions, even though its
+  // component patch is never synthesized on the client.
+  const carried=(item,count)=>({op:'cursor',item,count})
+  const picked=await act({op:'click',ref:refreshed.ref,slot:4,expected:'paper'},carried('paper',1))
+  assert.equal((await see('menu')).cursorItem.display,'Choose')
+  await act({op:'click',ref:picked.condition.ref,slot:4,expected:'empty'},carried('empty',0))
+  assert.equal((await see('menu')).cursorItem,null)
   const choose=await call('scenario',{steps:[
     {player,expect:{op:'menu',item:'paper',display:'Choose',lore:'Ready'}},
     {player,action:{op:'click',ref:'$menu',expected:'paper',button:'shift_left'},expect:{op:'inventory',item:'paper',count:1}}
@@ -145,10 +164,59 @@ try{
   assert.equal(choose.completed,2)
   const chest=await see('menu')
   assert.deepEqual(chest.menu.items.filter(i=>i.slot<27).map(i=>i.slot),[6])
-  await act({op:'close',ref:chest.ref})
-  send('setblock -1 -60 0 air')
-  await wait(block([-1,-60,0],'air'))
   pass('named chest item, lore, model data, ambiguity refusal and guarded menu slot selection')
+
+  // A local close with a carried item can move the stack into storage
+  // without returning a cursor packet. A player slot update is not a GUI ack.
+  const second=await act({op:'click',ref:chest.ref,slot:6,expected:'paper'},carried('paper',1))
+  await act({op:'close',ref:second.condition.ref})
+  await wait({op:'inventory',item:'paper',count:2})
+  const returned=await see('menu','sync')
+  if(!returned.sync.closed){
+    assert.equal(returned.evidence.cursor,'unknown')
+    assert.equal(returned.ref,undefined)
+    assert.equal(returned.cursorItem,undefined)
+  }
+  await wait(carried('paper',1),120,'TIMEOUT')
+  const reopen=async n=>{
+    send('setblock -1 -60 0 chest')
+    send('item replace block -1 -60 0 container.2 with diamond '+n)
+    await wait(block([-1,-60,0],'chest'))
+    return (await act({op:'activate',at:[-1,-60,0],expected:'chest'},
+      {op:'menu',slot:2,item:'diamond',count:n})).condition.ref
+  }
+  const removeChest=async()=>{
+    send('setblock -1 -60 0 air')
+    await wait(block([-1,-60,0],'air'))
+    await wait({op:'inventory',item:'paper',count:2,closed:true})
+  }
+  // Closing the window on the server must release its cursor.
+  await act({op:'click',ref:await reopen(2),slot:2,expected:'diamond'},carried('diamond',2))
+  await removeChest()
+  await wait({op:'inventory',item:'diamond',count:2})
+  const playerMenu=await wait(carried('empty',0))
+  // Opening a different window must not erase the player menu's own cursor.
+  await act({op:'click',ref:playerMenu.ref,slot:41,expected:'gold_ingot'},carried('gold_ingot',3))
+  await reopen(1)
+  await wait(carried('empty',0))
+  await removeChest()
+  const restored=await wait(carried('gold_ingot',3))
+  await act({op:'click',ref:restored.ref,slot:41,expected:'empty'},carried('empty',0))
+  await wait({op:'inventory',item:'gold_ingot',count:3})
+  pass('separate player and chest cursors across local and server closes')
+  const shield=wire<=769?'{levels:{"minecraft:protection":2}}':'{"minecraft:protection":2}'
+  send('item replace entity LabAlice armor.chest with iron_chestplate[enchantments='+shield+']')
+  send('item replace entity LabAlice weapon.offhand with shield')
+  await wait({op:'slot',slot:45,item:'shield',count:1})
+  const gear=await get('observe',{fields:['inventory','metrics'],slots:[6,41,45]})
+  assert.equal(gear.inventory[0].name,'iron_chestplate')
+  assert.deepEqual(gear.inventory[0].activeEnchantments,{'minecraft:protection':2})
+  assert.equal(gear.inventory[1].name,'gold_ingot')
+  assert.equal(gear.inventory[2].name,'shield')
+  assert.equal(gear.metrics.inventoryErrors,0)
+  await wait({op:'inventory',item:'iron_chestplate',count:0})
+  pass('mirrored hotbar during chest use, named enchantment, armour and offhand outside storage')
+
   send('kill @e[type=item]')
   send('clear LabAlice')
   send('give LabAlice oak_log 1')
@@ -184,7 +252,9 @@ try{
     {player,action:{op:'click',ref:'$menu',slot:3,expected:'empty'},expect:{op:'inventory',item:'emerald',count:1}}
   ]})
   assert.equal(buy.completed,4)
+  await wait(carried('empty',0))
   const merchantMenu=await see('menu')
+  assert.equal(merchantMenu.cursorItem,null)
   assert.equal(merchantMenu.menu.items.find(i=>i.slot===0).count,2)
   await act({op:'close',ref:merchantMenu.ref})
   await wait({op:'inventory',item:'dirt',count:2})
@@ -216,15 +286,29 @@ try{
   send('setblock 3 -60 4 poppy')
   await wait(block([2,-60,4],'short_grass'))
   await wait(block(dest,'poppy'))
-  const planned=await get('path',{at:dest,radius:0})
+  const guide=await get('model',{origin:dest,size:[1,1,1],pieces:[{from:[0,0,0],block:'poppy'}],
+    marks:{flower:[0,0,0],scope:[[0,0,0],[0,0,0]]}})
+  const destination={ref:guide.ref,mark:'flower'}
+  await get('path',{at:{...destination,mark:'scope'}},'MARK_TYPE')
+  await act({op:'goto',at:{...destination,mark:'missing'}},undefined,'UNKNOWN_MARK')
+  const planned=await get('path',{at:destination,radius:0,waitMs:500})
+  assert(planned.ticks>=planned.path.length)
+  assert.deepEqual(planned.path.at(-1),dest)
   assert.ok(planned.path.length>1&&planned.expanded>0)
   assert.ok(!planned.path.some(at=>at.join()==='1,-60,2'))
-  const moved=await act({op:'goto',at:dest,radius:0},{op:'position',at:dest,radius:0.1})
+  const moved=await act({op:'goto',at:destination,radius:0},{op:'position',at:dest,radius:0.1})
   assert.equal(moved.effect.status,'unconfirmed')
-  await get('session',{op:'leave'})
-  await sleep(350)
-  const again=await get('session',{op:'join'})
-  assert.ok(again.position.every((v,i)=>Math.abs(v-[3.5,-60,4.5][i])<0.1),JSON.stringify(again.position))
+  // A transport reply is a drain hint only. Check the actual position
+  // on a fresh connection, including the final few hundredths of a jump.
+  async function persisted(expected){
+    const closed=await get('session',{op:'leave'})
+    assert.equal(closed.drain,'stats')
+    await sleep(350)
+    const {position}=await get('session',{op:'join'})
+    assert.ok(position.every((n,i)=>Math.abs(n-expected[i])<1e-6),JSON.stringify({expected,position}))
+    return position
+  }
+  await persisted([3.5,-60,4.5])
   await get('survey',{ref:start.ref},'STALE_REGION')
   await wait(block(dest,'poppy'))
   assert.deepEqual((await get('path',{at:[2,-60,4],radius:0})).path,[[2,-60,4]])
@@ -239,10 +323,7 @@ try{
   const ledge=[4,-59,4]
   assert.deepEqual((await get('path',{at:ledge,radius:0})).path,[ledge])
   await act({op:'goto',at:ledge,radius:0},{op:'position',at:ledge,radius:0.1})
-  await get('session',{op:'leave'})
-  await sleep(350)
-  const onTop=await get('session',{op:'join'})
-  assert.ok(onTop.position.every((v,i)=>Math.abs(v-[4.5,-59,4.5][i])<0.1),JSON.stringify(onTop.position))
+  await persisted([4.5,-59,4.5])
   await wait(block([4,-60,4],'stone'))
   await act({op:'goto',at:dest,radius:0},{op:'position',at:dest,radius:0.1})
   const jump=get('act',{action:{op:'jump'},requestId:'jump'},'CANCELLED')
@@ -267,7 +348,9 @@ try{
   await wait(block([7,-60,4],'white_carpet'))
   send('setblock 4 -58 4 stone')
   await wait(block([4,-58,4],'stone'))
-  await get('path',{at:[4,-60,4],radius:0},'NO_KNOWN_PATH')
+  const blockedPath=await get('path',{at:[4,-60,4],radius:0},'NO_KNOWN_PATH')
+  assert.equal(blockedPath.reason,'headroom')
+  assert.equal(blockedPath.groundToCeiling[3],'stone')
   send('setblock 4 -58 4 air')
   await wait(block([4,-58,4],'air'))
   const across=async(x,y)=>{
@@ -282,10 +365,7 @@ try{
   await across(5,-59)
   await across(6,-59.5)
   await across(7,-59.9375)
-  await get('session',{op:'leave'})
-  await sleep(350)
-  const onCarpet=await get('session',{op:'join'})
-  assert.ok(onCarpet.position.every((v,i)=>Math.abs(v-[7.5,-59.9375,4.5][i])<.01),JSON.stringify(onCarpet.position))
+  await persisted([7.5,-59.9375,4.5])
   await wait(block([4,-60,4],'oak_slab'))
   await act({op:'goto',at:dest,radius:0},{op:'position',at:dest,radius:.1})
   pass('dry half and top slabs, clearance above steps and server-persisted carpet elevation')
@@ -305,10 +385,7 @@ try{
   ])
   assert.equal(stopped.effect.status,'unconfirmed')
   const halted=(await see('position')).position
-  await get('session',{op:'leave'})
-  await sleep(350)
-  const saved=(await get('session',{op:'join'})).position
-  assert(saved.every((v,i)=>Math.abs(v-halted[i])<.01),JSON.stringify({saved,halted}))
+  const saved=await persisted(halted)
   // Approaching from +X and -Z. Either leading face can stop first.
   assert(saved[0]-.299999>=0||saved[2]+.299999<=7,JSON.stringify(saved))
   assert(Math.hypot(saved[0]+.5,saved[2]-7.5)<1.5,'stopped before reaching the obstacle')
@@ -316,10 +393,7 @@ try{
   send('setblock -1 -60 7 air')
   await wait(block(obstacle,'air'))
   await act(travel,{op:'position',at:endCell,radius:.1})
-  await get('session',{op:'leave'})
-  await sleep(350)
-  const resumed=await get('session',{op:'join'})
-  assert(resumed.position.every((v,i)=>Math.abs(v-[-2.5,-60,8.5][i])<.01))
+  await persisted([-2.5,-60,8.5])
   pass('direct segment, stop at new obstacle and persisted arrival after clearance')
   const op={requestId:'long',steps:[{player,expect:{op:'ticks',count:150},timeoutMs:10000}]}
   const pending=call('scenario',op,'CANCELLED')

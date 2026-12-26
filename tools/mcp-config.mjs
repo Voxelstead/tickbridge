@@ -10,7 +10,7 @@ const formats = new Map([
 ])
 const usage = [
   'Usage: node tools/mcp-config.mjs <client> [--profile 263|261]',
-  '       node tools/mcp-config.mjs <client> --native (--attach FILE | --target FILE | --lab FILE) [--binary FILE]',
+  '       node tools/mcp-config.mjs <client> --native (--attach FILE | --target FILE | --lab FILE) [--binary FILE] [--focus design|play] [--structured-only] [--swatches FILE]',
   'Clients: ' + [...formats.keys()].join(', '),
   'Use copilot for native mcpServers or vscode for editor-managed servers.',
   'The default profile is 263. This command only prints settings.'
@@ -47,7 +47,7 @@ function render(format, profile, native) {
 try {
   const { values, positionals } = parseArgs({
     options: { profile: { type: 'string' }, help: { type: 'boolean', short: 'h' },
-      native:{type:'boolean'}, attach:{type:'string'}, target:{type:'string'}, lab:{type:'string'}, binary:{type:'string'} },
+      native:{type:'boolean'}, attach:{type:'string'}, target:{type:'string'}, lab:{type:'string'}, binary:{type:'string'}, focus:{type:'string'}, swatches:{type:'string'}, 'structured-only':{type:'boolean'} },
     allowPositionals: true
   })
   if (values.help) console.log(usage)
@@ -58,10 +58,16 @@ try {
     let launch
     if(values.native){
       const modes=['attach','target','lab'].filter(mode=>values[mode])
-      if(values.profile||modes.length!==1)throw new Error(usage)
+      if(values.profile||modes.length!==1||(values.focus!==undefined&&!['design','play'].includes(values.focus)))throw new Error(usage)
       const binary=fileURLToPath(new URL('../target/release/tickbridge'+(process.platform==='win32'?'.exe':''),import.meta.url))
       launch={command:resolve(values.binary??binary),args:['--'+modes[0],resolve(values[modes[0]])]}
-    }else if(values.attach||values.target||values.lab||values.binary)throw new Error(usage)
+      if(values.focus)launch.args.push('--focus',values.focus)
+      if(values.swatches!==undefined){
+        if(!values.swatches)throw new Error(usage)
+        launch.args.push('--swatches',resolve(values.swatches))
+      }
+      if(values['structured-only'])launch.args.push('--structured-only')
+    }else if(values['structured-only']||values.attach||values.target||values.lab||values.binary||values.focus!==undefined||values.swatches!==undefined)throw new Error(usage)
     console.log(render(format, profile, launch))
   }
 } catch (error) {

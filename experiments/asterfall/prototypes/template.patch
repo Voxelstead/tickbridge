@@ -1,0 +1,340 @@
+diff --git a/native/catalog.rs b/native/catalog.rs
+index 7927495..7c886f1 100644
+--- a/native/catalog.rs
++++ b/native/catalog.rs
+@@ -171,15 +171,25 @@ pub fn tools(c: &Config) -> Vec<Tool> {
+             "limit":{"type":"integer","minimum":1,"maximum":64}}),
+         &[],
+     );
+-    add(
+-        "mc_model",
+-        "Simulate on survey ref or box (origin,size). live captures for diff and Studio, optionally waitMs for chunks. Inclusive offsets. Block accepts name[prop=value] or an array from first to last along axis (default y).",
+-        true,
+-        json!({"player":player,"origin":at,"size":size,"ref":reference,"live":{"type":"boolean"},"waitMs":timeout,
++    let mut model = json!({"player":player,"origin":at,"size":size,"ref":reference,"live":{"type":"boolean"},"waitMs":timeout,
+         "pieces":{"type":"array","minItems":1,"maxItems":128,"items":{"type":"object","required":["block","from"],"additionalProperties":false,
+-            "properties":{"block":{"anyOf":[{"type":"string","maxLength":256},{"type":"array","minItems":2,"maxItems":32,"items":{"type":"string","maxLength":256}}]},"axis":{"type":"string","enum":["x","y","z"]},"from":at,"to":at,"shape":{"type":"string","enum":["box","shell","line","ellipsoid","cylinder"]}}}}}),
+-        &["player", "pieces"],
+-    );
++            "properties":{"block":{"anyOf":[{"type":"string","maxLength":256},{"type":"array","minItems":2,"maxItems":32,"items":{"type":"string","maxLength":256}}]},"axis":{"type":"string","enum":["x","y","z"]},"from":at,"to":at,"shape":{"type":"string","enum":["box","shell","line","ellipsoid","cylinder"]}}}}});
++    let description = "Simulate on survey ref or box (origin,size). live captures for diff and Studio, optionally waitMs for chunks. Inclusive offsets. Block accepts name[prop=value] or an array from first to last along axis (default y).";
++    if c.version == "26.3" {
++        model["template"] = json!({"type":"object","additionalProperties":false,"required":["ref","at"],
++            "properties":{"ref":reference,"at":at,"pivot":at,"rotate":{"enum":[0,90,180,270],"type":"integer"},"mirror":{"type":"boolean"},
++            "replace":{"type":"array","maxItems":32,"items":{"type":"array","minItems":2,"maxItems":2,"items":{"type":"string","maxLength":256}}}}});
++        add(
++            "mc_model",
++            "Simulate pieces on survey ref or box (origin,size), or use template alone with optional pieces. Detached model ref only. Exact state replacements then local pieces then mirror X then clockwise degrees. Local pivot (default 0,0,0) lands at world at. live captures for diff and Studio, optionally waitMs. Block accepts name[prop=value] or gradient along axis.",
++            true,
++            model,
++            &["player"],
++        );
++    } else {
++        add("mc_model", description, true, model, &["player", "pieces"]);
++    }
++
+     if c.order_item().is_some() {
+         add(
+             "mc_purchase",
+diff --git a/native/model.rs b/native/model.rs
+index d874211..68a27f1 100644
+--- a/native/model.rs
++++ b/native/model.rs
+@@ -223,9 +223,135 @@ struct Request {
+     r#ref: Option<String>,
+     origin: Option<Pos>,
+     size: Option<[usize; 3]>,
++    template: Option<Template>,
++    #[serde(default)]
+     pieces: Vec<Piece>,
+ }
+ 
++#[derive(Deserialize)]
++#[serde(deny_unknown_fields)]
++struct Template {
++    r#ref: String,
++    at: Pos,
++    #[serde(default)]
++    pivot: Pos,
++    #[serde(default)]
++    rotate: u16,
++    #[serde(default)]
++    mirror: bool,
++    #[serde(default)]
++    replace: Vec<[String; 2]>,
++}
++
++// Lab prototype for Paper 26.3. Two maps over the version's state IDs.
++// Generation checks the collision union and all symmetry compositions.
++// Unrepresentable orientations have no entry, even for an identity copy.
++const TURNS: &[u8] = include_bytes!("turns.bin");
++impl Template {
++    fn position(&self, local: Pos) -> Pos {
++        let [mut x, y, mut z]: Pos = std::array::from_fn(|i| local[i] - self.pivot[i]);
++        if self.mirror {
++            x = -x;
++        }
++        for _ in 0..self.rotate / 90 {
++            (x, z) = (-z, x);
++        }
++        [self.at[0] + x, self.at[1] + y, self.at[2] + z]
++    }
++    fn bounds(&self, size: [usize; 3]) -> Outcome<(Pos, [usize; 3])> {
++        if !matches!(self.rotate, 0 | 90 | 180 | 270)
++            || !valid(self.at)
++            || (0..3).any(|i| self.pivot[i] < 0 || self.pivot[i] as usize >= size[i])
++        {
++            return Err("INVALID_TRANSFORM".into());
++        }
++        let a = self.position([0; 3]);
++        let b = self.position(size.map(|v| v as i32 - 1));
++        if !valid(a) || !valid(b) {
++            return Err("MODEL_BOUNDS".into());
++        }
++        let origin = std::array::from_fn(|i| a[i].min(b[i]));
++        let size = std::array::from_fn(|i| a[i].abs_diff(b[i]) as usize + 1);
++        Ok((origin, size))
++    }
++
++    fn orient(&self, mut id: State) -> Option<State> {
++        fn get(id: State, axis: usize) -> Option<State> {
++            let i = usize::from(id) * 4 + axis;
++            let value = u16::from_le_bytes(TURNS.get(i..i + 2)?.try_into().ok()?);
++            (value != UNKNOWN).then_some(value)
++        }
++        let turn = get(id, 0)?;
++        if self.mirror {
++            id = get(id, 2)?
++        }
++        for step in 0..self.rotate / 90 {
++            id = if step == 0 && !self.mirror {
++                turn
++            } else {
++                get(id, 0)?
++            };
++        }
++        Some(id)
++    }
++
++    fn stamp(
++        &self,
++        c: &Capture,
++        pieces: Vec<Piece>,
++        db: &Registry,
++        dst: &mut Grid,
++    ) -> Outcome<Vec<u16>> {
++        let plan = c.plan.as_ref().ok_or("TEMPLATE_REQUIRED")?;
++        if plan.baseline.is_some() {
++            return Err("DETACHED_TEMPLATE_REQUIRED".into());
++        }
++        if self.replace.len() > 32 {
++            return Err("REMAP_LIMIT".into());
++        }
++        let mut replace = std::collections::BTreeMap::new();
++        for [from, to] in &self.replace {
++            let a = state(db, from).ok_or("INVALID_STATE")?;
++            let b = state(db, to).ok_or("INVALID_STATE")?;
++            if replace.insert(a, b).is_some() {
++                return Err("DUPLICATE_STATE".into());
++            }
++        }
++        let mut src = Grid {
++            origin: [0; 3],
++            size: c.grid.size,
++            ids: c.grid.ids.clone(),
++        };
++        let mut selected = vec![false; src.ids.len()];
++        for &idx in &plan.targets {
++            let i = usize::from(idx);
++            if let Some(&v) = replace.get(&src.ids[i]) {
++                src.ids[i] = v
++            }
++            selected[i] = true;
++        }
++        if !pieces.is_empty() {
++            for idx in draw(&mut src, pieces, db)? {
++                selected[usize::from(idx)] = true;
++            }
++        }
++        let mut result = Vec::with_capacity(plan.targets.len());
++        for (i, present) in selected.into_iter().enumerate() {
++            if !present {
++                continue;
++            }
++            let at = self.position(src.pos(i));
++            let [x, y, z]: [usize; 3] = std::array::from_fn(|j| (at[j] - dst.origin[j]) as usize);
++            let j = (y * dst.size[2] + z) * dst.size[0] + x;
++            dst.ids[j]=self.orient(src.ids[i]).ok_or_else(||Fault(json!({"ok":false,"error":"UNSUPPORTED_ORIENTATION","at":src.pos(i),"state":db.label(src.ids[i])})))?;
++            result.push(j as u16);
++        }
++        // Keep Studio's canonical ordering even after a reflection.
++        result.sort_unstable();
++        Ok(result)
++    }
++}
++
+ pub struct Plan {
+     pub baseline: Option<Arc<Grid>>,
+     pub targets: Vec<u16>,
+@@ -318,11 +444,29 @@ pub async fn preview(p: &Player, args: Value) -> Outcome {
+         r#ref,
+         origin,
+         size,
++        template,
+         pieces,
+     } = parse(args)?;
+     if !live && wait_ms.is_some() {
+         return Err("WAIT_REQUIRES_LIVE".into());
+     }
++    let (origin, size, instance) = if let Some(spec) = template {
++        if p.db.protocol != 777 || p.db.data_version != 5023 || p.db.states * 4 != TURNS.len() {
++            return Err("TEMPLATE_VERSION".into());
++        }
++        if r#ref.is_some() || origin.is_some() || size.is_some() {
++            return Err("TEMPLATE_OR_BOUNDS".into());
++        }
++        let c = Region {
++            r#ref: Some(spec.r#ref.clone()),
++            ..Region::default()
++        }
++        .capture(p)?;
++        let (origin, size) = spec.bounds(c.grid.size)?;
++        (Some(origin), Some(size), Some((spec, c)))
++    } else {
++        (origin, size, None)
++    };
+     let mut timed_out = false;
+     let (g, grid, baseline) = if live || r#ref.is_some() {
+         if live && r#ref.is_some() {
+@@ -382,7 +526,15 @@ pub async fn preview(p: &Player, args: Value) -> Outcome {
+     let db = p.db.clone();
+     let (grid, targets) = crate::jobs::compute("MODEL_FAILED", move || -> Outcome<_> {
+         let mut grid = grid;
+-        let targets = draw(&mut grid, pieces, &db)?;
++        let targets = match instance {
++            Some((spec, c)) => {
++                if c.generation != g {
++                    return Err("STALE_MARKER".into());
++                }
++                spec.stamp(&c, pieces, &db, &mut grid)?
++            }
++            None => draw(&mut grid, pieces, &db)?,
++        };
+         Ok((grid, targets))
+     })
+     .await??;
+@@ -439,6 +591,114 @@ pub fn store(
+ #[cfg(test)]
+ mod tests {
+     use super::*;
++    fn template(angle: u16, mirror: bool) -> Template {
++        parse(json!({"ref":"t","at":[0,96,0],"pivot":[7,0,3],"rotate":angle,"mirror":mirror}))
++            .unwrap()
++    }
++    #[test]
++    fn rectangular_anchor_and_bounds() {
++        for m in [false, true] {
++            let t = template(90, m);
++            assert_eq!(t.position(t.pivot), t.at);
++            assert_eq!(t.position([7, 9, 5]), [-2, 105, 0]);
++            assert_eq!(t.bounds([15, 14, 7]).unwrap(), ([-3, 96, -7], [7, 14, 15]));
++            let mut off = template(270, m);
++            off.pivot = [0, 0, 6];
++            assert_eq!(
++                off.bounds([15, 14, 7]).unwrap(),
++                ([-6, 96, if m { 0 } else { -14 }], [7, 14, 15])
++            );
++            assert!(off.bounds([15, 14, 6]).is_err());
++            off.at[2] = i32::MIN;
++            assert!(off.bounds([15, 14, 7]).is_err());
++        }
++        assert!(template(91, false).bounds([15, 14, 7]).is_err());
++    }
++    #[test]
++    fn complete_turn_or_fail_closed() {
++        let db = Registry::load("26.3").unwrap();
++        assert_eq!(TURNS.len(), 4 * db.states);
++        let turn = template(90, false);
++        let flip = template(0, true);
++        let both = template(270, true);
++        let mut accepted = 0;
++        for id in 0..db.states as u16 {
++            let Some(r) = turn.orient(id) else {
++                assert!(flip.orient(id).is_none());
++                continue;
++            };
++            let f = flip.orient(id).unwrap();
++            let b = db.block(id).unwrap();
++            for v in [id, r, f] {
++                assert!(id == 0 || b.studio_state(v));
++                assert_eq!(db.block(v).unwrap().name, b.name)
++            }
++            assert_eq!(
++                turn.orient(r)
++                    .and_then(|v| turn.orient(v))
++                    .and_then(|v| turn.orient(v)),
++                Some(id)
++            );
++            assert_eq!(flip.orient(f), Some(id));
++            assert_eq!(both.orient(id), flip.orient(r));
++            accepted += 1;
++        }
++        assert_eq!(accepted, 19319);
++        assert!(turn.orient(UNKNOWN).is_none());
++        assert!(flip.orient(state(&db, "cake[bites=2]").unwrap()).is_none());
++        assert_eq!(
++            turn.orient(state(&db, "oak_log[axis=x]").unwrap()),
++            state(&db, "oak_log[axis=z]")
++        );
++        assert_eq!(
++            flip.orient(state(&db, "oak_stairs[facing=north,shape=outer_left]").unwrap()),
++            state(&db, "oak_stairs[facing=north,shape=outer_right]")
++        );
++    }
++    #[test]
++    fn stamps_only_selected_cells() {
++        let db = Registry::load("26.3").unwrap();
++        let log = state(&db, "oak_log[axis=x]").unwrap();
++        let source = Arc::new(Grid {
++            origin: [9, 10, 11],
++            size: [3, 1, 1],
++            ids: vec![log, log, log],
++        });
++        let mut c = Capture {
++            id: "t".into(),
++            grid: source.clone(),
++            generation: 1,
++            time: std::time::Instant::now(),
++            plan: Some(Arc::new(Plan {
++                baseline: None,
++                targets: vec![0, 1],
++            })),
++        };
++        let spec:Template=parse(json!({"ref":"t","rotate":90,"at":[1,1,1],"replace":[["oak_log[axis=x]","stone"],["stone","gold_block"]]})).unwrap();
++        let mut dst = Grid {
++            origin: spec.at,
++            size: [1, 1, 3],
++            ids: vec![4; 3],
++        };
++        let edit = parse(json!([{"from":[0,0,0],"block":"oak_log[axis=x]"}])).unwrap();
++        assert_eq!(spec.stamp(&c, edit, &db, &mut dst).unwrap(), [0, 1]);
++        assert_eq!(
++            dst.ids,
++            [
++                state(&db, "oak_log[axis=z]").unwrap(),
++                state(&db, "stone").unwrap(),
++                4
++            ]
++        );
++        assert_eq!(source.ids, [log; 3]);
++        c.plan = Some(Arc::new(Plan {
++            baseline: Some(source),
++            targets: vec![0],
++        }));
++        assert!(spec.stamp(&c, vec![], &db, &mut dst).is_err());
++        c.plan = None;
++        assert!(spec.stamp(&c, vec![], &db, &mut dst).is_err());
++    }
+     #[test]
+     fn measured_gradients_and_studio_restrictions() {
+         let db = Registry::load("26.3").unwrap();

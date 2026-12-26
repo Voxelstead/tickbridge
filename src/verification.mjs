@@ -62,6 +62,10 @@ export function fingerprint(){
     }
   }
   visit('')
+  for(const name of readdirSync(join(root,'docs/guides')).filter(s=>s.endsWith('.md'))){
+    const path='docs/guides/'+name
+    files.push([path,sha(readFileSync(join(root,path)))])
+  }
   return sha(JSON.stringify(files.sort(([a],[b])=>a<b?-1:1)))
 }
 
@@ -69,7 +73,7 @@ export function fingerprint(){
 // terms, benchmarking and signing in to external clients stay separate.
 export function nativePlan(live=false){
   const task=(id,...args)=>({id,args})
-  const steps=['stdio','schematic','render'].map(name=>[task(name,'test/native-'+name+'.mjs')])
+  const steps=['stdio','schematic','render','design'].map(name=>[task(name,'test/native-'+name+'.mjs')])
   if(!live)return steps
   for(const name of groups)steps.push([task(name,'matrix.mjs','--native','--group',name,'--jobs','2')])
   const versions=Object.keys(modern)
@@ -85,8 +89,12 @@ export function nativePlan(live=false){
     steps.push(batch.map(id=>task('build-'+id,'fixtures/prepare.mjs',id)))
     for(const project of [false,true])steps.push(batch.map(id=>
       task('lab-'+id+(project?'-project':''),'test/native-lab.mjs',id,'--studio',...(project?['--project']:[]))))
-    steps.push(batch.map(id=>task('lodge-'+id,'test/native-lodge.mjs',id)))
+    for(const kind of ['lodge','revisions','motion'])steps.push(batch.map(id=>task(kind+'-'+id,'test/native-'+kind+'.mjs',id,...(kind==='motion'?['--reference']:[]))))
   }
+  // Keep the arrival burst and multi-minute construction off shared ports.
+  steps.push([task('arrivals-263','test/native-lab.mjs','263','--studio','--arrivals')])
+  steps.push([task('capacity-263','test/native-capacity.mjs','263')])
+  steps.push([task('silkport-263','test/native-silkport.mjs','263')])
   return steps
 }
 

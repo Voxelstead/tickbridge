@@ -15,6 +15,21 @@ const types={
   'resources/list':'ListResources', 'resources/read':'ReadResource',
   'prompts/list':'ListPrompts', 'prompts/get':'GetPrompt'
 }
+export function checkInputs(tools){
+  const ajv=new Ajv({strict:false})
+  const checks=new Map(tools.map(({name,inputSchema})=>{
+    assert(ajv.validateSchema(inputSchema),name)
+    return [name,ajv.compile(inputSchema)]
+  }))
+  return request=>{
+    const valid=checks.get(request.name)
+    assert(valid,request.name+' absent from discovery')
+    // Omit JS undefined properties just as the JSON transport does.
+    const wire=JSON.parse(JSON.stringify(request.arguments??{}))
+    assert(valid(wire),request.name+' '+ajv.errorsText(valid.errors))
+  }
+}
+
 export async function validator(version){
   const [commit,sha]=releases[version]
   const url='https://raw.githubusercontent.com/modelcontextprotocol/modelcontextprotocol/'+commit+'/schema/'+version+'/schema.json'
@@ -30,15 +45,14 @@ export async function validator(version){
     assert(valid,name)
     assert(valid(value),version+' '+name+' '+ajv.errorsText(valid.errors))
   }
-  return (method,row)=>{
+  let checkInput
+  return (method,row,params)=>{
     const name=types[method]
     assert(name,method)
     if(row.error)return check('JSONRPCErrorResponse',row)
     check('JSONRPCResultResponse',row)
     check(name+'Result',row.result)
-    if(method==='tools/list')for(const tool of row.result.tools){
-      assert(ajv.validateSchema(tool.inputSchema),tool.name)
-      ajv.compile(tool.inputSchema)
-    }
+    if(method==='tools/list')checkInput=checkInputs(row.result.tools)
+    if(method==='tools/call'&&!row.result.isError)checkInput(params)
   }
 }

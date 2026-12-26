@@ -77,6 +77,26 @@ impl Ledger {
         });
         Ok(None)
     }
+    // Only completed scenarios with explicit markers can anchor a new
+    // workflow. Never chase references or authorize from a tombstone.
+    pub fn scenario_markers(&self, id: &str) -> Outcome<serde_json::Map<String, Value>> {
+        #[derive(serde::Deserialize)]
+        struct Receipt {
+            ok: bool,
+            markers: serde_json::Map<String, Value>,
+        }
+        let receipt = self
+            .recent
+            .iter()
+            .rev()
+            .find(|r| r.id == id && r.tool == "mc_scenario")
+            .and_then(|r| r.reply.as_deref())
+            .and_then(|s| serde_json::from_str::<Receipt>(s).ok())
+            .filter(|r| r.ok)
+            .ok_or("MARKERS_UNAVAILABLE")?;
+        Ok(receipt.markers)
+    }
+
     pub fn finish(&mut self, id: &str, value: &Value) {
         if let Some(entry) = self.recent.iter_mut().rev().find(|r| r.id == id) {
             let encoded = value.to_string();
@@ -106,6 +126,40 @@ mod tests {
         let expired = l.begin("large", "write", &b).unwrap().unwrap();
         assert_eq!(expired["error"], "RETRY_EXPIRED");
         assert_eq!(l.remaining(), CAPACITY - 2);
+    }
+    #[test]
+    fn only_a_recent_success_with_full_markers_can_be_reused() {
+        let mut l = Ledger::default();
+        for (id, reply) in [
+            (
+                "complete",
+                json!({"ok":true,"markers":{"a":{"generation":4}}}),
+            ),
+            ("follow", json!({"ok":true,"markersFrom":"complete"})),
+            ("error", json!({"ok":false,"markers":{}})),
+            (
+                "large",
+                json!({"ok":true,"markers":{},"sample":"x".repeat(32768)}),
+            ),
+        ] {
+            l.begin(id, "mc_scenario", &json!({})).unwrap();
+            assert!(l.scenario_markers(id).is_err());
+            l.finish(id, &reply);
+        }
+        assert_eq!(
+            l.scenario_markers("complete").unwrap()["a"]["generation"],
+            4
+        );
+        for id in ["follow", "error", "large", "missing"] {
+            assert!(l.scenario_markers(id).is_err());
+        }
+        for i in 0..128 {
+            let id = i.to_string();
+            l.begin(&id, "mc_act", &json!({})).unwrap();
+            l.finish(&id, &json!({"ok":true,"markers":{}}));
+        }
+        assert!(l.scenario_markers("complete").is_err());
+        assert!(l.scenario_markers("125").is_err());
     }
     #[test]
     fn exact_retries_only() {

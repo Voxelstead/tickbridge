@@ -3,5 +3,11 @@ main: dev.voxelstead.Probe
 version: '1.0.0'
 api-version: '26.1.2'
 commands:
+  labmirror:
+    description: Arm an isolated server-side movement comparison for LabBob
+  laboverlap:
+    description: Exercise ambiguous overlapping hits in an isolated test
   labdiagnose:
     description: Exercise the isolated log fixture
+  labtray:
+    description: Open the isolated cursor transfer fixture

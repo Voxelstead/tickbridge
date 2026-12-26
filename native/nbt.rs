@@ -157,6 +157,32 @@ fn payload(
     Ok(())
 }
 
+/// Read one optional binary field of a compound. Siblings, including
+/// nested metadata, share the same node budget and stay opaque.
+pub fn byte_field(r: &mut Input<'_>, label: &str, limit: usize) -> Result<Option<Vec<u8>>> {
+    let mut budget = 65536;
+    let mut out = None;
+    loop {
+        let kind = r.byte()?;
+        if kind == 0 {
+            return Ok(out);
+        }
+        let name = string(r)?;
+        if name == label.as_bytes() {
+            if kind != 7 || out.is_some() {
+                return Err(invalid("invalid byte array field"));
+            }
+            let n = r.int()? as usize;
+            if n > limit {
+                return Err(invalid("byte array field limit"));
+            }
+            out = Some(r.take(n)?.to_vec());
+        } else {
+            payload(r, kind, name, 1, false, &mut budget, &mut Fields::default())?;
+        }
+    }
+}
+
 pub fn skip_compound(r: &mut Input<'_>) -> Result<()> {
     payload(r, 10, b"", 0, false, &mut 65536, &mut Fields::default())
 }

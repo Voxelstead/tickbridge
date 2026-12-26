@@ -33,6 +33,10 @@ Each request uses a random identifier. Tickbridge checks that the response match
 
 The launcher generates a per-boot key inside the run directory. Studio verifies a signed binary message, the player's UUID and an increasing sequence before scheduling work on Paper. Protect the entire run directory. Anyone with local code execution, plugin access or the key can cross this boundary. Direct edits are limited to loaded cells, approved materials, the overworld and the bounds in the [modeling guide](docs/modeling.md). Preflight checks require air or an exact prior match and exclude player intersections. Undo checks current block states and common decoration contents, including inventories and signs. It cannot detect every plugin-specific change or reverse external effects. Use disposable worlds.
 
+The native [revision workflow](docs/building.md#edit-and-recover) requires an additional `--revisions` grant and a static plot. Use a single controlled writer per cell. The server verifies recorded ownership and state at the time of each change. An external write that restores an identical block can be indistinguishable from no write. A group can commit partially. Reconcile from the receipts and a separate reader. Only an explicit managed restart with `keepEdits:true` attempts a bounded handoff within the same lab. Do not copy run directories, resume files or keys.
+
+Native templates and scene comparisons convey geometry, never authority. Treat design files, swatch profiles and saved components as data. Exports can contain names, measurements and camera positions. Only grant named read and write locations you have reviewed. A focus narrows discovery and dispatch in the current process. The operator's file, server isolation and OS permissions remain essential.
+
 `--design` reads a trusted JSON model or a geometry-only Sponge v3 schematic at startup. The MCP client cannot choose a file path. Do not pass unreviewed NBT files to the launcher. Survey and export tools can expose the geometry of loaded structures. Export only worlds you have permission to share.
 
 ## Sensitive data

@@ -10,7 +10,7 @@ use std::{collections::BTreeMap, io::Result};
 
 #[derive(Default)]
 pub struct Hud {
-    scores: BTreeMap<(String, String), i32>,
+    scores: BTreeMap<(String, String), (i32, Option<String>)>,
     bosses: BTreeMap<String, (String, f32)>,
     incomplete: bool,
 }
@@ -120,7 +120,10 @@ impl Hud {
             .scores
             .iter()
             .take(32)
-            .map(|((objective, owner), score)| json!([objective, owner, score]))
+            .map(|((objective, owner), (score, label))| match label {
+                Some(text) => json!([objective, owner, score, text]),
+                None => json!([objective, owner, score]),
+            })
             .collect();
         json!({"scores":scores,"bosses":self.bosses,"truncated":self.incomplete||self.scores.len()>32})
     }
@@ -140,9 +143,12 @@ impl Hud {
                 let owner = r.text(1024)?;
                 let objective = r.text(256)?;
                 let score = r.var()?;
+                let label = (r.byte()? != 0)
+                    .then(|| nbt::read(r).map(|t| t.text))
+                    .transpose()?;
                 let key = (objective.to_owned(), owner.to_owned());
                 if self.scores.len() < 256 || self.scores.contains_key(&key) {
-                    self.scores.insert(key, score);
+                    self.scores.insert(key, (score, label));
                 } else {
                     self.incomplete = true;
                 }
@@ -224,9 +230,16 @@ mod tests {
         assert!(player_chat(&mut Input(&bytes), 779).unwrap().is_none());
         let mut hud = Hud::default();
         let db = Registry::load("26.4.1").unwrap();
-        hud.packet(&db, "set_score", &mut Input(b"\x03Bob\x04task\x09"))
+        hud.packet(&db, "set_score", &mut Input(b"\x03Bob\x04task\x09\0\0"))
             .unwrap();
         assert_eq!(hud.summary()["scores"], json!([["task", "Bob", 9]]));
+        hud.packet(
+            &db,
+            "set_score",
+            &mut Input(b"\x03Bob\x04task\x08\x01\x08\0\x04Left\0"),
+        )
+        .unwrap();
+        assert_eq!(hud.summary()["scores"], json!([["task", "Bob", 8, "Left"]]));
         hud.packet(&db, "reset_score", &mut Input(b"\x03Bob\x00"))
             .unwrap();
         assert!(hud.scores.is_empty());

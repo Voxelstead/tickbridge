@@ -1,6 +1,6 @@
 # Dependencies and sources
 
-The [review of the four lockfiles](docs/dependencies.md) includes native and JS packages, sources and declared licenses. The Rust executable embeds generated packet numbers, registry names, block state data and display metadata from [the generator](tools/native-data.mjs). See [design and provenance](docs/redesign.md) and [fixture pins](fixtures.json). Review upstream terms before redistributing generated data or binary builds.
+The [review of the four lockfiles](docs/dependencies.md) includes native and JS packages, sources and declared licenses. The Rust executable embeds generated packet numbers, registry names, block state data and display metadata from [the generator](tools/native-data.mjs). See [design and provenance](docs/redesign.md) and [fixture pins](fixtures.json). The [geometry probe](tools/OutlineProbe.java) obtains numeric shape, support, light and physics information from local version-matched servers. Client textures, mapping files and server binaries are excluded. Review upstream terms before redistributing generated data or binary builds.
 
 Native preview geometry uses compact state boxes derived from [PrismarineJS minecraft-data](https://github.com/PrismarineJS/minecraft-data) through the two locked Node data packages, including the fork below. Their package metadata names Romain Beaumont and declares MIT. The [data project's license note](https://github.com/PrismarineJS/minecraft-data#license) discusses earlier data sources. The generator verifies state mappings and derives simplified connections for walls and fences. No game textures or client models are embedded.
 
@@ -35,7 +35,7 @@ The compact catalog uses [zod-to-json-schema](https://github.com/StefanTerdell/z
 
 ## Licenses
 
-Tickbridge uses [Prismarine NBT](https://github.com/PrismarineJS/node-nbt) 2.8.0 for the [Sponge v3 schematic format](https://github.com/SpongePowered/Schematic-Specification/blob/master/versions/schematic-3.md). The [numeric color table](vendor/model2mc/blocks.json) is from [Stink-O/model2mc at c96db77c3b](https://github.com/Stink-O/model2mc/tree/c96db77c3b8a0d78b2bd725dbea72480310e1a40), copyright 2026 Stink-O. Its [MIT license](vendor/model2mc/LICENSE) is included. The table contains 168 numeric material measurements. No Minecraft textures are distributed.
+Tickbridge uses [Prismarine NBT](https://github.com/PrismarineJS/node-nbt) 2.8.0 for the [Sponge v3 schematic format](https://github.com/SpongePowered/Schematic-Specification/blob/master/versions/schematic-3.md). The [numeric color table](vendor/model2mc/blocks.json) is from [Stink-O/model2mc at c96db77c3b](https://github.com/Stink-O/model2mc/tree/c96db77c3b8a0d78b2bd725dbea72480310e1a40), copyright 2026 Stink-O. Its [MIT license](vendor/model2mc/LICENSE) is included. The table contains 168 numeric material measurements. No Minecraft textures are distributed. Native material estimates and optional [operator profiles](docs/building.md#materials-and-light) are distinguished from that measured set.
 
 See the upstream repositories and installed packages for their licenses and notices. This private repository contains Tickbridge’s source code and dependency references. The project has yet to select a license for public distribution.
 

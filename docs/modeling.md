@@ -2,6 +2,8 @@
 
 # Modeling a Minecraft world
 
+For the Rust server start with [design, inspection and revisions](building.md). This page describes the JS driver, including its Blockbench tools and lab settings.
+
 Tickbridge gives the agent a short design loop. Capture a volume, choose a site, test a material palette, review the geometry from several angles, then compare the result with the live world. All coordinates use Minecraft's +X east, +Y up, +Z south convention.
 
 ## Try a complete build

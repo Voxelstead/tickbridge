@@ -15,8 +15,41 @@ use std::{
     time::{Duration, Instant},
 };
 
+pub(crate) mod materials;
+mod reader;
+pub(crate) use reader::Readback;
+
 const MAX_SNAPSHOTS: usize = 8;
 const TTL: Duration = Duration::from_secs(300);
+const KEEP: Duration = Duration::from_secs(3600);
+const LIBRARY_CELLS: usize = 1 << 20;
+const LIBRARY_SIZE: usize = 32;
+
+pub fn library(p: &Player, key: &str) -> Outcome {
+    let mut s = p.state();
+    s.templates.retain(|t| t.time.elapsed() < KEEP);
+    if key != "list" {
+        if uuid::Uuid::parse_str(key).is_err() {
+            return Err("INVALID_TEMPLATE_REF".into());
+        }
+        let n = s.templates.len();
+        s.templates.retain(|e| e.id != key);
+        return Ok(json!({"released":n != s.templates.len()}));
+    }
+    let entries: Vec<_> = s
+        .templates
+        .iter()
+        .map(|t| {
+            json!({"ref":t.id,"size":t.grid.size,
+        "targets":t.plan.as_ref().map(|m|m.targets.len()),
+        "remainingMs":KEEP.saturating_sub(t.time.elapsed()).as_millis()})
+        })
+        .collect();
+    Ok(
+        json!({"source":"simulation","cells":s.templates.iter().map(|t|t.grid.ids.len()).sum::<usize>(),
+        "maxCells":LIBRARY_CELLS,"maxTemplates":LIBRARY_SIZE,"templates":entries}),
+    )
+}
 
 #[derive(Deserialize, Default)]
 #[serde(deny_unknown_fields)]
@@ -26,7 +59,9 @@ pub struct Region {
     pub r#ref: Option<String>,
 }
 
+#[derive(Clone)]
 pub struct Capture {
+    pub scene: Option<Arc<crate::scene::Info>>,
     pub id: String,
     pub grid: Arc<Grid>,
     pub generation: u64,
@@ -45,6 +80,20 @@ impl Region {
             if self.origin.is_some() || self.size.is_some() {
                 return Err("REF_OR_BOUNDS".into());
             }
+            if let Some(t) = s
+                .templates
+                .iter()
+                .find(|t| t.id == id && t.time.elapsed() < KEEP)
+            {
+                return Ok(Capture {
+                    scene: None,
+                    id,
+                    grid: t.grid.clone(),
+                    generation,
+                    time: t.time,
+                    plan: t.plan.clone(),
+                });
+            }
             let index = s
                 .snapshots
                 .iter()
@@ -54,6 +103,7 @@ impl Region {
             // evict it. Promote by use without renewing its original age.
             let hit = s.snapshots.remove(index).ok_or("STALE_REGION")?;
             let capture = Capture {
+                scene: None,
                 id,
                 grid: hit.grid.clone(),
                 generation,
@@ -99,6 +149,15 @@ impl Region {
             (self.bounds(&s)?, s.generation)
         };
         self.origin = Some(origin);
+        Self::wait_at(p, ms, g, origin, size).await
+    }
+    pub(crate) async fn wait_at(
+        p: &Player,
+        ms: u64,
+        g: u64,
+        origin: Pos,
+        size: [usize; 3],
+    ) -> Outcome<(u64, bool)> {
         let wait = p
             .until(
                 Duration::from_millis(crate::expect::timeout(Some(ms))?),
@@ -118,8 +177,47 @@ impl Region {
 }
 
 impl Capture {
-    pub fn store(s: &mut State, grid: Arc<Grid>, plan: Option<Arc<crate::model::Plan>>) -> Self {
+    // A held design has no baseline or world ownership. Never silently evict
+    // earlier explicit assets, or push them through the observation LRU.
+    pub fn retain(s: &mut State, grid: Arc<Grid>, plan: Arc<crate::model::Plan>) -> Outcome<Self> {
+        if plan.baseline.is_some() {
+            return Err("DETACHED_TEMPLATE_REQUIRED".into());
+        }
+        s.templates.retain(|t| t.time.elapsed() < KEEP);
+        if s.templates.len() >= LIBRARY_SIZE
+            || grid.ids.len() + s.templates.iter().map(|t| t.grid.ids.len()).sum::<usize>()
+                > LIBRARY_CELLS
+        {
+            return Err("TEMPLATE_LIBRARY_FULL".into());
+        }
         let time = Instant::now();
+        let id = uuid::Uuid::new_v4().to_string();
+        s.templates.push(Snapshot {
+            edited: false,
+            id: id.clone(),
+            grid: grid.clone(),
+            time,
+            plan: Some(plan.clone()),
+        });
+        Ok(Self {
+            scene: None,
+            id,
+            grid,
+            generation: s.generation,
+            time,
+            plan: Some(plan),
+        })
+    }
+    pub fn store(s: &mut State, grid: Arc<Grid>, plan: Option<Arc<crate::model::Plan>>) -> Self {
+        Self::store_at(s, grid, plan, Instant::now())
+    }
+
+    fn store_at(
+        s: &mut State,
+        grid: Arc<Grid>,
+        plan: Option<Arc<crate::model::Plan>>,
+        time: Instant,
+    ) -> Self {
         let id = uuid::Uuid::new_v4().to_string();
         if s.snapshots.len() >= MAX_SNAPSHOTS {
             s.snapshots
@@ -129,12 +227,14 @@ impl Capture {
             }
         }
         s.snapshots.push_back(Snapshot {
+            edited: false,
             id: id.clone(),
             grid: grid.clone(),
             time,
             plan: plan.clone(),
         });
         Self {
+            scene: None,
             id,
             grid,
             generation: s.generation,
@@ -143,6 +243,9 @@ impl Capture {
         }
     }
     pub fn source(&self) -> &'static str {
+        if let Some(s) = &self.scene {
+            return s.source;
+        }
         if self.plan.is_some() {
             "simulation"
         } else {
@@ -150,15 +253,25 @@ impl Capture {
         }
     }
     pub fn meta(&self) -> Value {
-        let unknown = self.grid.ids.iter().filter(|&&id| id == UNKNOWN).count();
-        json!({"ref":self.id,"source":self.source(),"ageMs":self.time.elapsed().as_millis(),"origin":self.grid.origin,
-            "size":self.grid.size,"known":self.grid.ids.len()-unknown,"unknown":unknown})
+        let unknown = self.scene.as_ref().map_or_else(
+            || self.grid.ids.iter().filter(|&&id| id == UNKNOWN).count(),
+            |s| s.unknown,
+        );
+        let mut v = json!({"ref":self.id,"source":self.source(),"ageMs":self.time.elapsed().as_millis(),"origin":self.grid.origin,
+            "size":self.grid.size,"known":self.grid.ids.len()-unknown,"unknown":unknown});
+        if let Some(s) = &self.scene {
+            v["scene"] = json!({"readOnly":true,"layers":s.layers,"newestMs":s.newest.elapsed().as_millis(),"assumedAir":s.assumed});
+        }
+        v
     }
 }
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Survey {
+    scene: Option<crate::scene::Input>,
+    #[serde(default, rename = "assumeAir")]
+    assume_air: bool,
     #[serde(rename = "waitMs")]
     wait_ms: Option<u64>,
     origin: Option<Pos>,
@@ -166,6 +279,7 @@ struct Survey {
     r#ref: Option<String>,
     points: Option<Vec<Pos>>,
     find: Option<String>,
+    pattern: Option<crate::model::instances::Pattern>,
     offset: Option<usize>,
     limit: Option<usize>,
     format: Option<Format>,
@@ -174,55 +288,84 @@ struct Survey {
 #[derive(Deserialize, Clone, Copy)]
 #[serde(rename_all = "lowercase")]
 enum Format {
+    Marks,
+    Brief,
     Palette,
+    Materials,
+    Orientation,
     Runs,
     Heights,
+    Support,
+    Components,
+    Light,
 }
 
 fn bounds(offset: Option<usize>, limit: Option<usize>) -> Outcome<(usize, usize)> {
     let (offset, limit) = (offset.unwrap_or(0), limit.unwrap_or(32));
-    if offset > 65536 || !(1..=128).contains(&limit) {
+    if offset > crate::scene::VOLUME || !(1..=128).contains(&limit) {
         return Err("INVALID_PAGE".into());
     }
     Ok((offset, limit))
 }
 
-pub async fn survey(p: &Player, args: Value) -> Outcome {
+pub async fn survey(p: &Player, files: &crate::schematic::Files, args: Value) -> Outcome {
     let Survey {
+        scene,
+        assume_air,
         wait_ms,
         origin,
         size,
         r#ref,
         points,
         find,
+        pattern,
         offset,
         limit,
         format,
     } = parse(args)?;
-    if let Some(points) = points {
+    if scene.is_none() && assume_air
+        || scene.is_some()
+            && wait_ms.is_some()
+            && !matches!(scene, Some(crate::scene::Input::Live(true)))
+    {
+        return Err("INVALID_SCENE".into());
+    }
+    if pattern.is_some() && (format.is_some() || points.is_some() || find.is_some() || assume_air) {
+        return Err("INVALID_FILTER".into());
+    }
+    let pattern = pattern.map(|spec| spec.resolve(p)).transpose()?;
+    let lighting = matches!(format, Some(Format::Light));
+    if lighting && points.is_none() {
+        return Err("LIGHT_POINTS_REQUIRED".into());
+    }
+    if let Some(points) = &points {
         if points.is_empty()
             || points.len() > 128
             || !points.iter().copied().all(valid)
-            || origin.is_some()
-            || size.is_some()
-            || r#ref.is_some()
             || find.is_some()
-            || format.is_some()
+            || format.is_some() && !lighting
             || offset.is_some()
             || limit.is_some()
-            || wait_ms.is_some()
         {
             return Err("INVALID_POINTS".into());
         }
-        let s = p.state();
-        if !s.ready() {
-            return Err("NOT_CONNECTED".into());
+        if origin.is_none() && size.is_none() && r#ref.is_none() && scene.is_none() {
+            if lighting || wait_ms.is_some() {
+                return Err("POINTS_NEED_BOUNDS".into());
+            }
+            let s = p.state();
+            if !s.ready() {
+                return Err("NOT_CONNECTED".into());
+            }
+            let names: Vec<_> = points
+                .iter()
+                .copied()
+                .map(|pos| s.world.get(pos).and_then(|id| p.db.label(id)))
+                .collect();
+            return Ok(
+                json!({"source":"client","states":names,"marker":s.marker(),"cursor":s.seq}),
+            );
         }
-        let names: Vec<_> = points
-            .into_iter()
-            .map(|pos| s.world.get(pos).and_then(|id| p.db.label(id)))
-            .collect();
-        return Ok(json!({"source":"client","states":names,"marker":s.marker(),"cursor":s.seq}));
     }
     let (offset, limit) = bounds(offset, limit)?;
     if find
@@ -236,27 +379,48 @@ pub async fn survey(p: &Player, args: Value) -> Outcome {
         size,
         r#ref,
     };
-    let (capture, timed_out) = if let Some(ms) = wait_ms {
+    let (capture, timed_out) = if let Some(input) = scene {
+        if matches!(input, crate::scene::Input::Live(true)) && !assume_air {
+            crate::scene::live(p, region, wait_ms).await?
+        } else {
+            (
+                crate::scene::capture(p, files, input, region, assume_air).await?,
+                false,
+            )
+        }
+    } else if let Some(ms) = wait_ms {
         let (g, timed_out) = region.wait(p, ms).await?;
         let mut s = p.state();
         s.check(g)?;
         (region.capture_locked(&mut s)?, timed_out)
     } else {
-        (region.capture(p)?, false)
+        (crate::scene::read(region, p)?, false)
     };
     let db = p.db.clone();
     let g = capture.generation;
+    let permit = if capture.scene.is_some() || pattern.is_some() {
+        Some(crate::jobs::media()?)
+    } else {
+        None
+    };
     let mut result = crate::jobs::compute("SURVEY_FAILED", move || {
-        summarize(
+        let _slot = permit;
+        if let Some(spec) = pattern {
+            return spec.report(&capture, &db, offset, limit);
+        }
+        if let Some(points) = points {
+            return Ok(crate::light::report(&capture, &db, &points, lighting));
+        }
+        Ok(summarize(
             &capture,
             &db,
             format.unwrap_or(Format::Palette),
             find.as_deref(),
             offset,
             limit,
-        )
+        ))
     })
-    .await?;
+    .await??;
     let s = p.state();
     if s.generation != g {
         return Err("STALE_MARKER".into());
@@ -299,24 +463,13 @@ fn summarize(
         "matches"
     } else {
         match format {
-            Format::Palette => {
-                let mut counts = vec![0u32; db.states];
-                let mut unique = Vec::new();
-                for &id in &grid.ids {
-                    if id == UNKNOWN {
-                        continue;
-                    }
-                    let n = &mut counts[id as usize];
-                    if *n == 0 {
-                        unique.push(id)
-                    }
-                    *n += 1;
-                }
-                unique.sort_unstable_by_key(|&id| (std::cmp::Reverse(counts[id as usize]), id));
-                for id in unique {
-                    emit(&|| json!([db.label(id), counts[id as usize]]))
-                }
-                "palette"
+            Format::Light => unreachable!("point query"),
+            Format::Marks => return c.list_marks(offset, limit),
+            Format::Brief => return out,
+            Format::Support => return crate::support::review(c, db, offset, limit),
+            Format::Components => return crate::support::components(c, db, offset, limit),
+            Format::Palette | Format::Materials | Format::Orientation => {
+                return materials::survey(c, db, format, offset, limit, out);
             }
             Format::Runs => {
                 let mut index = 0;
@@ -363,69 +516,241 @@ fn summarize(
     out
 }
 
-pub async fn compare(p: &Player, args: Value) -> Outcome {
+// Compare frozen inputs without holding either player lock. A page is a
+// sample of differences, never a limit on the equality check.
+fn differences(
+    db: &Registry,
+    old: &Capture,
+    new: &Capture,
+    targets: Option<&crate::model::Plan>,
+    offset: usize,
+    limit: usize,
+) -> Value {
+    let mut changes = Vec::new();
+    let (mut changed, mut known, mut lost, mut gained) = (0, 0, 0, 0);
+    let mut check = |i: usize| {
+        let (a, b) = (old.grid.ids[i], new.grid.ids[i]);
+        if a == UNKNOWN || b == UNKNOWN {
+            if a != b {
+                if a == UNKNOWN { gained += 1 } else { lost += 1 }
+            }
+            return;
+        }
+        known += 1;
+        if a == b {
+            return;
+        }
+        if changed >= offset && changes.len() < limit {
+            changes.push(json!([old.grid.pos(i), db.label(a), db.label(b)]))
+        }
+        changed += 1;
+    };
+    let total = if let Some(plan) = targets {
+        for &idx in &plan.targets {
+            check(usize::from(idx));
+        }
+        plan.targets.len()
+    } else {
+        let volume = old.grid.ids.len();
+        if let Some(scene) = &old.scene
+            && Arc::ptr_eq(&old.grid, &new.grid)
+        {
+            // A successful live wait checked every cell before sharing this
+            // storage. A scene compared with itself can still contain holes.
+            known = volume - scene.unknown;
+        } else {
+            for i in 0..volume {
+                check(i);
+            }
+        }
+        volume
+    };
+    let equal = if changed > 0 {
+        Some(false)
+    } else {
+        (known == total && total > 0).then_some(true)
+    };
+    let mut result = json!({
+        "ref":old.id, "against":new.id, "sources":[old.source(),new.source()],
+        "compared":known, "lost":lost, "gained":gained,
+        "unknown":total-known,"changed":changed,"changes":changes,"equal":equal
+    });
+    if limit > 0 && offset + changes.len() < changed {
+        result["next"] = (offset + changes.len()).into();
+    }
+    result
+}
+
+// Identical dimension keys alone do not identify a backend. Preserve
+// unknown identity when either side has no Paper sample yet.
+fn same_backend(owner: &Player, reader: &Player) -> Outcome<bool> {
+    let a = owner.state().backend.clone();
+    let b = reader.state().backend.clone();
+    match (a, b) {
+        (Some(a), Some(b)) if a != b => Err("REGION_MISMATCH".into()),
+        (Some(_), Some(_)) => Ok(true),
+        _ => Ok(false),
+    }
+}
+
+pub async fn compare(p: &Player, readers: &[Arc<Player>], args: Value) -> Outcome {
     #[derive(Deserialize)]
-    #[serde(deny_unknown_fields)]
+    #[serde(deny_unknown_fields, rename_all = "camelCase")]
     struct Request {
         r#ref: String,
         against: Option<String>,
+        reader: Option<String>,
+        wait_ms: Option<u64>,
+        #[serde(default)]
+        targets_only: bool,
+        partition: Option<crate::model::delta::Partition>,
+        visits: Option<crate::model::delta::visits::Request>,
+        progress: Option<Vec<String>>,
         offset: Option<usize>,
         limit: Option<usize>,
     }
     let Request {
         r#ref,
         against,
+        reader,
+        wait_ms,
+        targets_only,
+        partition,
+        visits,
+        progress,
         offset,
         limit,
     } = parse(args)?;
-    let (offset, limit) = bounds(offset, limit)?;
-    let old = Region {
-        r#ref: Some(r#ref),
-        ..Region::default()
-    }
-    .capture(p)?;
-    let new = if let Some(id) = against {
-        Region {
-            r#ref: Some(id),
-            ..Region::default()
-        }
-    } else {
-        Region {
-            origin: Some(old.grid.origin),
-            size: Some(old.grid.size),
-            r#ref: None,
-        }
-    }
-    .capture(p)?;
-    if old.generation != new.generation
-        || old.grid.origin != new.grid.origin
-        || old.grid.size != new.grid.size
+    use crate::model::delta::Partition;
+    let (offset, limit) = if (progress.is_some() || matches!(partition, Some(Partition::Batch)))
+        && limit.is_none()
+        && offset.is_none()
     {
+        (0, 0)
+    } else {
+        bounds(offset, limit)?
+    };
+    let visits = visits.filter(|v| v.enabled());
+    if let Some(v) = &visits {
+        v.validate()?
+    }
+    let partition = match partition {
+        Some(Partition::Batch) => Partition::Batch,
+        value => {
+            Partition::Single(visits.is_some() || matches!(value, Some(Partition::Single(true))))
+        }
+    };
+    let inspect = !matches!(partition, Partition::Single(false)) || progress.is_some();
+    if inspect && (against.is_none() || reader.is_some() || targets_only) {
+        return Err("PARTITION_REQUIRES_TWO_REFS".into());
+    }
+    if against.is_some() && wait_ms.is_some() {
+        return Err("WAIT_REQUIRES_LIVE".into());
+    }
+    let witnesses = if let Some(names) = progress {
+        let selected = crate::server::select_players(readers, &names)?;
+        crate::model::delta::progress::watch(p, selected)?
+    } else {
+        Vec::new()
+    };
+    let observer = match reader.as_deref() {
+        Some(name) => readers
+            .iter()
+            .find(|r| r.name == name)
+            .map(AsRef::as_ref)
+            .ok_or("PLAYER_NOT_CONFIGURED")?,
+        None => p,
+    };
+    let get = |id: String| Region {
+        r#ref: Some(id),
+        ..Default::default()
+    };
+    let old = crate::scene::read(get(r#ref), p)?;
+    // Hold a scene slot during a large wait too. Otherwise requests for
+    // evicted refs could retain unbounded live grids across calls.
+    let mut permit = old.scene.is_some().then(crate::jobs::media).transpose()?;
+    let cross = reader.is_some();
+    let target = if targets_only {
+        Some(old.plan.clone().ok_or("MODEL_REQUIRED")?)
+    } else {
+        None
+    };
+    let epoch = old.generation;
+    let (g, marker, world) = {
+        let s = observer.state();
+        (s.generation, s.marker(), s.dimension.clone())
+    };
+    if reader.is_some() && world != p.state().dimension {
+        return Err("REGION_MISMATCH".into());
+    }
+    let confirmed = cross && same_backend(p, observer)?;
+    let mut timed_out = false;
+    let mut sampled = None;
+    let new = if let Some(id) = against {
+        crate::scene::read(get(id), observer).map_err(|e| e.connection(observer))?
+    } else {
+        let row = reader::observe(observer, g, &old, target.as_deref(), wait_ms).await?;
+        timed_out = row.timed_out;
+        sampled = Some(row.tick);
+        row.capture
+    };
+    if new.generation != g || old.grid.origin != new.grid.origin || old.grid.size != new.grid.size {
         return Err("REGION_MISMATCH".into());
     }
     let db = p.db.clone();
-    let g = new.generation;
-    let result=crate::jobs::compute("COMPARISON_FAILED",move||{
-        let mut changes=Vec::new();
-        let (mut changed,mut known,mut lost,mut gained)=(0,0,0,0);
-        for (i,(&a,&b)) in old.grid.ids.iter().zip(&new.grid.ids).enumerate(){
-            if a==UNKNOWN||b==UNKNOWN{
-                if a!=b{if a==UNKNOWN{gained+=1}else{lost+=1}}
-                continue
-            }
-            known+=1;
-            if a==b{continue}
-            if changed>=offset&&changes.len()<limit{changes.push(json!([old.grid.pos(i),db.label(a),db.label(b)]))}
-            changed+=1;
+    if new.scene.is_some() && permit.is_none() {
+        permit = Some(crate::jobs::media()?);
+    }
+    let compare = move || -> Outcome {
+        let _slot = permit;
+        let mut result = differences(&db, &old, &new, target.as_deref(), offset, limit);
+        if old.scene.is_some() || new.scene.is_some() {
+            result["assumedAir"] = json!([
+                old.scene.as_ref().map_or(0, |s| s.assumed),
+                new.scene.as_ref().map_or(0, |s| s.assumed)
+            ]);
         }
-        let mut result=json!({"ref":old.id,"against":new.id,"sources":[old.source(),new.source()],"compared":known,"lost":lost,"gained":gained,
-            "unknown":old.grid.ids.len()-known,"changed":changed,"changes":changes,
-            "equal":if changed>0{Value::Bool(false)}else if known==old.grid.ids.len(){Value::Bool(true)}else{Value::Null}});
-        if offset+changes.len()<changed{result["next"]=(offset+changes.len()).into()}
-        result
-    }).await?;
-    if p.state().generation != g {
+        if cross || wait_ms.is_some() || old.scene.is_some() || new.scene.is_some() {
+            result["ageMs"] = json!([
+                old.time.elapsed().as_millis(),
+                new.time.elapsed().as_millis()
+            ]);
+            result["readerMarker"] = marker;
+        }
+        if inspect {
+            crate::model::delta::analyse(
+                &db,
+                &old,
+                &new,
+                partition,
+                visits.as_ref(),
+                &witnesses,
+                &mut result,
+            )?;
+        }
+        Ok(result)
+    };
+    let mut result = crate::jobs::compute("COMPARISON_FAILED", compare).await??;
+    if p.state().generation != epoch {
         return Err("STALE_MARKER".into());
+    }
+    if observer.state().generation != g {
+        return Err("STALE_MARKER".into());
+    }
+    if cross {
+        result["backendConfirmed"] = (same_backend(p, observer)? && confirmed).into();
+        result["independentReader"] = (!std::ptr::eq(p, observer)).into();
+        if let Some((client, server)) = sampled {
+            result["readerTick"] = json!({"client":client,"server":server});
+        }
+        result["reader"] = observer.name.as_str().into();
+        result["marker"] = p.state().marker();
+    }
+    if targets_only {
+        result["scope"] = "targets".into();
+    }
+    if timed_out {
+        result["timedOut"] = true.into();
     }
     Ok(result)
 }
@@ -468,6 +793,7 @@ mod tests {
     fn coverage_and_pages() {
         let db = Registry::load("26.4.1").unwrap();
         let c = Capture {
+            scene: None,
             id: "a".into(),
             grid: Arc::new(Grid {
                 origin: [-1, 2, 3],

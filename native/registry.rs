@@ -5,11 +5,145 @@ use crate::{
 };
 use flate2::read::ZlibDecoder;
 use serde::Deserialize;
-use std::io::Result;
+use std::{io::Result, sync::Arc};
 
+mod colors;
 include!("data/releases.rs");
 pub fn protocol(version: &str) -> Option<i32> {
     RELEASES.iter().find(|r| r.0 == version).map(|r| r.1)
+}
+
+#[derive(Deserialize)]
+pub struct Swatch {
+    pub side: [u8; 3],
+    pub bottom: [u8; 3],
+    pub family: Box<str>,
+    pub source: Box<str>,
+    pub form: Box<str>,
+    pub noise: Option<f64>,
+}
+
+/// Is the whole shared face covered? Check exact
+/// 1/32 rectangles with the first block in direction d from the second.
+/// With an empty rear shape this reduces to the single-face support test.
+pub fn sealed(front: &[[u8; 6]], rear: &[[u8; 6]], d: crate::world::Pos) -> bool {
+    if front.is_empty() && rear.is_empty() {
+        return false;
+    }
+    let normal = d.iter().position(|&n| n != 0).unwrap();
+    let mut cover = [0u32; 32];
+    for (boxes, positive) in [(front, d[normal] > 0), (rear, d[normal] < 0)] {
+        let x = (normal + 1) % 3;
+        let z = (normal + 2) % 3;
+
+        let bits = |n: u8| ((1u64 << n) - 1) as u32;
+        for v in boxes {
+            if if positive {
+                v[normal] != 0
+            } else {
+                v[normal + 3] < 32 || v[normal] >= 32
+            } {
+                continue;
+            }
+            let mask = bits(v[x + 3].min(32)) ^ bits(v[x].min(32));
+            let lo = usize::from(v[z]);
+            let hi = usize::from(v[z + 3].min(32));
+            if lo < hi {
+                for row in &mut cover[lo..hi] {
+                    *row |= mask;
+                }
+            }
+        }
+    }
+    cover.iter().all(|v| *v == u32::MAX)
+}
+
+/// Face tests come from BlockState, not a visual mesh. The release
+/// probe packs FULL, CENTER, RIGID for each face in game direction order.
+#[derive(Clone, Copy, Deserialize)]
+#[serde(transparent)]
+pub struct Features(u32);
+#[derive(Clone, Copy)]
+pub enum Support {
+    Full,
+    Center,
+    Rigid,
+}
+impl Features {
+    pub fn sturdy(self, normal: crate::world::Pos, kind: Support) -> Option<bool> {
+        if self.0 & (1 << 28) != 0 {
+            return None;
+        }
+        let face = match normal {
+            [0, -1, 0] => 0,
+            [0, 1, 0] => 1,
+            [0, 0, -1] => 2,
+            [0, 0, 1] => 3,
+            [-1, 0, 0] => 4,
+            [1, 0, 0] => 5,
+            _ => return None,
+        };
+        Some(self.0 & (1 << (face * 3 + kind as u32)) != 0)
+    }
+    pub fn intrinsic_survival(self) -> bool {
+        self.0 & (1 << 30) != 0
+    }
+    pub fn random_ticks(self) -> bool {
+        self.0 & (1 << 31) != 0
+    }
+    pub fn solid(self) -> bool {
+        self.0 & (1 << 18) != 0
+    }
+    pub fn falling_passes(self) -> bool {
+        self.0 & (1 << 19) != 0
+    }
+    pub fn emission(self) -> u8 {
+        ((self.0 >> 20) & 15) as u8
+    }
+    pub fn loss(self) -> Option<u8> {
+        (self.0 & (1 << 29) == 0).then_some(((self.0 >> 24) & 15) as u8)
+    }
+}
+
+/// One byte per state. Fluid, liquid-block behaviour and opaque rendering
+/// are three separate server predicates (e.g. a waterlogged stair).
+#[derive(Clone, Copy, Deserialize)]
+#[serde(transparent)]
+pub struct Medium(u8);
+impl Medium {
+    pub fn fluid(self) -> Option<&'static str> {
+        match self.0 & 7 {
+            1 => Some("water"),
+            2 => Some("flowing_water"),
+            3 => Some("lava"),
+            4 => Some("flowing_lava"),
+            _ => None,
+        }
+    }
+    pub fn liquid(self) -> bool {
+        self.0 & 8 != 0
+    }
+    pub fn opaque(self) -> Option<bool> {
+        (self.0 & 32 == 0).then_some(self.0 & 16 != 0)
+    }
+}
+
+/// Offsets are relative to the owning block. The generator interns the
+/// complete layout, including property order, independently per protocol.
+#[derive(Default, Deserialize)]
+struct Layout {
+    props: Vec<(String, Vec<String>)>,
+    /// One shared shape, one per state, or no entry for the cube fallback.
+    geometry: Box<[u16]>,
+    /// Validated flat surfaces in sixteenths. Zero means no safe footing.
+    floors: Box<[u8]>,
+    motion: Box<[u16]>,
+    transform: u16,
+    /// Empty table inherits the exact motion indices. A zero index in
+    /// either table is unknown, distinct from an indexed empty shape.
+    outline: Box<[u16]>,
+    features: Box<[Features]>,
+    occlusion: Box<[u16]>,
 }
 
 #[derive(Deserialize)]
@@ -18,28 +152,74 @@ pub struct Block {
     pub start: State,
     pub safe: bool,
     pub color: [u8; 3],
-    pub props: Vec<(String, Vec<String>)>,
+    layout_id: u16,
     pub default: State,
     pub studio: bool,
     /// Full Studio cube with a measured top-face swatch.
     pub palette: bool,
     /// Passable by a walking player, independent of how we draw it.
     pub through: bool,
-    /// One shared shape, one per state, or no entry for the cube fallback.
-    geometry: Box<[u16]>,
-    /// Validated flat surfaces in sixteenths. Zero means no safe footing.
-    floors: Box<[u8]>,
+    pub swatch: Swatch,
+    pub friction: f32,
+    pub speed: f32,
+    pub bounce: f32,
+    #[serde(skip)]
+    layout: Arc<Layout>,
 }
 
 impl Block {
+    pub fn properties(&self) -> &[(String, Vec<String>)] {
+        &self.layout.props
+    }
+
+    pub fn features(&self, id: State) -> Features {
+        self.layout.features[if self.layout.features.len() == 1 {
+            0
+        } else {
+            usize::from(id - self.start)
+        }]
+    }
     pub fn floor(&self, id: State) -> u8 {
         if self.safe {
             16
         } else {
-            self.floors
+            self.layout
+                .floors
                 .get(usize::from(id - self.start))
                 .copied()
                 .unwrap_or(0)
+        }
+    }
+
+    pub fn property(&self, id: State, name: &str) -> Option<&str> {
+        let mut offset = usize::from(id.checked_sub(self.start)?);
+        for (key, values) in self.layout.props.iter().rev() {
+            if key == name {
+                return Some(&values[offset % values.len()]);
+            }
+            offset /= values.len();
+        }
+        None
+    }
+
+    pub fn face_color(&self, id: State, axis: usize, positive: bool) -> [u8; 3] {
+        if self.color == self.swatch.side && self.color == self.swatch.bottom {
+            return self.color;
+        }
+        // Three-axis pillars carry their end faces with them. Positive
+        // and negative ends can have distinct operator-supplied swatches.
+        let end = match self.property(id, "axis") {
+            Some(direction) if self.property(self.default, "axis") == Some("y") => {
+                direction == ["x", "y", "z"][axis]
+            }
+            _ => axis == 1,
+        };
+        if !end {
+            self.swatch.side
+        } else if positive {
+            self.color
+        } else {
+            self.swatch.bottom
         }
     }
 
@@ -51,7 +231,7 @@ impl Block {
             return false;
         }
         let mut offset = (id - self.start) as usize;
-        for (key, values) in self.props.iter().rev() {
+        for (key, values) in self.layout.props.iter().rev() {
             let value = &values[offset % values.len()];
             if (key == "waterlogged" && value == "true") || (key == "type" && value == "double") {
                 return false;
@@ -61,12 +241,12 @@ impl Block {
         true
     }
     pub fn label(&self, id: State) -> String {
-        if self.props.is_empty() {
+        if self.layout.props.is_empty() {
             return self.name.clone();
         }
         let mut offset = (id - self.start) as usize;
-        let mut parts = Vec::with_capacity(self.props.len());
-        for (key, values) in self.props.iter().rev() {
+        let mut parts = Vec::with_capacity(self.layout.props.len());
+        for (key, values) in self.layout.props.iter().rev() {
             parts.push(format!("{}={}", key, values[offset % values.len()]));
             offset /= values.len();
         }
@@ -75,11 +255,27 @@ impl Block {
     }
 }
 
+/// Two generators for the state permutation, plus one bit per operation
+/// that also preserves the measured collision and selection shapes.
+#[derive(Deserialize)]
+struct Transform {
+    turn: State,
+    flip: State,
+    allowed: u8,
+}
+
 #[derive(Deserialize)]
 pub struct Registry {
+    medium: Box<[Medium]>,
     pub blocks: Vec<Block>,
+    layouts: Vec<Layout>,
+    tags: std::collections::BTreeMap<Box<str>, Box<[State]>>,
     shapes: Vec<Box<[[u8; 6]]>>,
+    transforms: Vec<Box<[Transform]>>,
     pub items: Vec<String>,
+    pub attributes: Vec<String>,
+    #[serde(default)]
+    pub enchantments: Vec<String>,
     pub entities: Vec<String>,
     pub components: Vec<String>,
     pub menus: Vec<String>,
@@ -98,6 +294,8 @@ pub struct Registry {
     pub data_version: i32,
     #[serde(skip)]
     index: Vec<u16>,
+    #[serde(skip)]
+    pub profile: Option<(usize, String)>,
 }
 
 impl Registry {
@@ -107,10 +305,13 @@ impl Registry {
             .find(|r| r.0 == version)
             .ok_or_else(|| invalid("unsupported version, see docs/native.md"))?;
         let mut db: Self = serde_json::from_slice(&{
-            let mut plain = Vec::with_capacity(256 * 1024);
+            let mut plain = Vec::with_capacity(data.len() * 8);
             std::io::Read::read_to_end(&mut ZlibDecoder::new(data), &mut plain)?;
             plain
         })?;
+        if db.attributes.is_empty() || db.attributes.len() > 1024 {
+            return Err(invalid("attribute registry"));
+        }
         db.protocol = protocol;
         db.data_version = data_version;
         if db
@@ -120,15 +321,40 @@ impl Registry {
         {
             return Err(invalid("expected air at state zero"));
         }
+        let layouts: Vec<_> = std::mem::take(&mut db.layouts)
+            .into_iter()
+            .map(Arc::new)
+            .collect();
         db.index.reserve(db.states);
-        for (i, b) in db.blocks.iter().enumerate() {
-            let len = b.props.iter().map(|(_, v)| v.len()).product::<usize>();
+        for (i, b) in db.blocks.iter_mut().enumerate() {
+            let layout = layouts
+                .get(usize::from(b.layout_id))
+                .ok_or_else(|| invalid("block layout"))?;
+            b.layout = Arc::clone(layout);
+            let len = layout.props.iter().map(|(_, v)| v.len()).product::<usize>();
             if db.index.len() != usize::from(b.start)
                 || len == 0
-                || (b.geometry.len() > 1 && b.geometry.len() != len)
-                || (!b.floors.is_empty() && b.floors.len() != len)
-                || b.floors.iter().any(|h| !matches!(h, 0 | 1 | 8 | 16))
-                || b.geometry.iter().any(|&v| usize::from(v) > db.shapes.len())
+                || (layout.geometry.len() > 1 && layout.geometry.len() != len)
+                || (layout.motion.len() != 1 && layout.motion.len() != len)
+                || (layout.features.len() != 1 && layout.features.len() != len)
+                || (layout.occlusion.len() > 1 && layout.occlusion.len() != len)
+                || (layout.outline.len() > 1 && layout.outline.len() != len)
+                || layout
+                    .motion
+                    .iter()
+                    .chain(&layout.outline)
+                    .chain(&layout.occlusion)
+                    .any(|&v| usize::from(v) > db.shapes.len())
+                || !(0.0..=1.0).contains(&b.friction)
+                || !(0.0..=1.0).contains(&b.speed)
+                || !(0.0..=1.0).contains(&b.bounce)
+                || usize::from(layout.transform) > db.transforms.len()
+                || (!layout.floors.is_empty() && layout.floors.len() != len)
+                || layout.floors.iter().any(|h| !matches!(h, 0 | 1 | 8 | 16))
+                || layout
+                    .geometry
+                    .iter()
+                    .any(|&v| usize::from(v) > db.shapes.len())
                 || db.states >= u16::MAX as usize
                 || !(db.index.len()..db.index.len() + len).contains(&usize::from(b.default))
             {
@@ -136,15 +362,102 @@ impl Registry {
             }
             db.index.extend(std::iter::repeat_n(i as u16, len));
         }
-        if db.index.len() != db.states {
+        if db.index.len() != db.states
+            || db.medium.len() != db.states
+            || db.medium.iter().any(|m| m.0 >= 48 || m.0 & 7 > 4)
+        {
             return Err(invalid("inconsistent state count"));
         }
         Ok(db)
     }
 
-    /// Display boxes use sixteenths of a block and are always in-cell.
+    pub fn medium(&self, id: State) -> Option<Medium> {
+        self.medium.get(usize::from(id)).copied()
+    }
+    pub fn supports(&self, b: &Block, key: &str) -> Option<bool> {
+        self.tags
+            .get(key)
+            .map(|ids| ids.binary_search(&b.start).is_ok())
+    }
+    pub fn tagged(&self, b: &Block, key: &str) -> bool {
+        self.supports(b, key) == Some(true)
+    }
+
+    /// Uniform state shapes share a single index. An empty slice means
+    /// pass-through geometry. Missing data never means empty space.
+    pub fn collision(&self, id: State) -> Option<&[[u8; 6]]> {
+        let b = self.block(id)?;
+        self.shape(b, id, &b.layout.motion)
+    }
+
+    /// Offset zero means all eight orientations preserve this block.
+    /// A one-row deny table is shared by whole unsupported materials.
+    pub fn orientations(&self, b: &Block, id: State) -> u8 {
+        if b.layout.transform == 0 {
+            return u8::MAX;
+        }
+        let map = &self.transforms[usize::from(b.layout.transform - 1)];
+        map.get(usize::from(id - b.start))
+            .map_or(1, |row| row.allowed)
+    }
+
+    /// Check the composite operation once. Its intermediate state offsets
+    /// are algebraic only. For example, an asymmetric detail may admit a
+    /// half-turn even when neither quarter-turn has a matching solid.
+    pub fn orient(&self, id: State, turns: u16, mirror: bool) -> Option<State> {
+        let b = self.block(id)?;
+        if turns >= 4 {
+            return None;
+        }
+        if b.layout.transform == 0 || (!mirror && turns == 0) {
+            return Some(id);
+        }
+        let map = &self.transforms[usize::from(b.layout.transform - 1)];
+        let mut value = id - b.start;
+        let row = map.get(usize::from(value))?;
+        let op = turns + 4 * u16::from(mirror);
+        if row.allowed & (1 << op) == 0 {
+            return None;
+        }
+        if mirror {
+            value = row.flip;
+        }
+        for _ in 0..turns {
+            value = map.get(usize::from(value))?.turn;
+        }
+        Some(b.start + value)
+    }
+
+    /// Static selection boxes from this exact wire release. Unresolved
+    /// context, offsets and interaction overrides block the ray.
+    pub fn outline(&self, id: State) -> Option<&[[u8; 6]]> {
+        let b = self.block(id)?;
+        self.shape(
+            b,
+            id,
+            if b.layout.outline.is_empty() {
+                &b.layout.motion
+            } else {
+                &b.layout.outline
+            },
+        )
+    }
+
+    pub fn light_shape(&self, id: State) -> Option<&[[u8; 6]]> {
+        let b = self.block(id)?;
+        if b.layout.occlusion.is_empty() {
+            Some(&[])
+        } else {
+            self.shape(b, id, &b.layout.occlusion)
+        }
+    }
+    /// Schematic boxes have their own fallback, never used for motion.
     pub fn geometry(&self, block: &Block, id: State) -> Option<&[[u8; 6]]> {
-        let shape = match &*block.geometry {
+        self.shape(block, id, &block.layout.geometry)
+    }
+
+    fn shape(&self, block: &Block, id: State, table: &[u16]) -> Option<&[[u8; 6]]> {
+        let shape = match table {
             [] => return None,
             [only] => *only,
             entries => entries[usize::from(id - block.start)],
@@ -189,9 +502,12 @@ mod tests {
             assert!(db.block(0).unwrap().air());
             assert!(db.block(1).unwrap().safe);
             for shape in &db.shapes {
-                assert!((1..=9).contains(&shape.len()));
+                assert!(shape.len() <= 16);
                 for part in shape {
-                    assert!((0..3).all(|i| part[i] < part[i + 3] && part[i + 3] <= 16));
+                    assert!(
+                        (0..3).all(|i| part[i] < part[i + 3]
+                            && part[i + 3] <= if i == 1 { 64 } else { 32 })
+                    );
                 }
             }
             for name in ["air", "short_grass", "tall_grass", "poppy", "fern"] {
@@ -210,7 +526,75 @@ mod tests {
                 let block = db.blocks.iter().find(|b| b.name == name).unwrap();
                 assert!(!block.through, "{name} in {v}");
             }
+            for (name, fluid, liquid) in [
+                ("water", Some("water"), true),
+                ("water[level=3]", Some("flowing_water"), true),
+                ("bubble_column", Some("water"), true),
+                ("lava", Some("lava"), true),
+                ("stone", None, false),
+                ("oak_stairs[waterlogged=true]", Some("water"), false),
+            ] {
+                let id = crate::model::state(&db, name).unwrap();
+                let m = db.medium(id).unwrap();
+                assert_eq!((m.fluid(), m.liquid()), (fluid, liquid), "{name} in {v}");
+            }
             assert!(db.block(db.states as u16).is_none());
+            assert_eq!(db.collision(1), Some([[0, 0, 0, 32, 32, 32]].as_slice()));
+            assert_eq!(db.collision(0), Some([].as_slice()));
+            for id in 0..db.states as u16 {
+                let block = db.block(id).unwrap();
+                if block.swatch.family.as_ref() == "glass"
+                    || block.swatch.form.as_ref() == "leaves"
+                    || block.name.ends_with("copper_grate")
+                {
+                    assert_eq!(db.medium(id).unwrap().opaque(), Some(false), "{v} {id}");
+                }
+                for shape in [db.geometry(block, id), db.outline(id)]
+                    .into_iter()
+                    .flatten()
+                {
+                    assert!(shape.iter().all(|part| part[4] <= 32));
+                }
+                let mask = db.orientations(block, id);
+                for op in 0..8 {
+                    let flip = op >= 4;
+                    let turn = op % 4;
+                    let next = db.orient(id, turn, flip);
+                    assert_eq!(next.is_some(), mask & (1 << op) != 0);
+                    if let Some(value) = next {
+                        assert_eq!(db.block(value).unwrap().start, block.start);
+                        let inverse = if flip { turn } else { (4 - turn) % 4 };
+                        assert_eq!(db.orient(value, inverse, flip), Some(id));
+                    }
+                }
+                if mask == u8::MAX {
+                    let r = db.orient(id, 1, false).unwrap();
+                    let m = db.orient(id, 0, true).unwrap();
+                    assert_eq!(db.orient(r, 0, true), db.orient(m, 3, false));
+                }
+            }
+            let id = |name| db.blocks.iter().find(|b| b.name == name).unwrap().default;
+            for name in ["stone_button", "lever", "rail", "redstone_wire", "oak_sign"] {
+                let s = id(name);
+                assert!(db.collision(s).unwrap().is_empty());
+                assert!(!db.outline(s).unwrap().is_empty());
+                assert!(db.geometry(db.block(s).unwrap(), s).is_some());
+            }
+            let oak = db.block(id("oak_stairs")).unwrap();
+            let spruce = db.block(id("spruce_stairs")).unwrap();
+            assert!(Arc::ptr_eq(&oak.layout, &spruce.layout));
+            assert_ne!(oak.start, spruce.start);
+            assert!(
+                db.label(spruce.default)
+                    .unwrap()
+                    .starts_with("spruce_stairs[")
+            );
+            assert!(db.outline(id("short_grass")).is_none());
+            assert!(db.outline(id("hopper")).is_none());
+            assert!(db.collision(id("shulker_box")).is_none());
+            assert!(!db.block(id("shulker_box")).unwrap().safe);
+            assert_eq!(db.block(id("blue_ice")).unwrap().friction, 0.989);
+            assert_eq!(db.block(id("soul_sand")).unwrap().speed, 0.4);
             assert_eq!(db.label(1).unwrap(), "stone");
             let slab = db.blocks.iter().find(|b| b.name == "oak_slab").unwrap();
             assert_eq!(slab.floor(slab.default), 8);
@@ -219,6 +603,8 @@ mod tests {
             assert_eq!(carpet.floor(carpet.default), 1);
             let log = db.blocks.iter().find(|b| b.name == "oak_log").unwrap();
             assert_eq!(db.label(log.start + 1).unwrap(), "oak_log[axis=y]");
+            assert!(db.play("client_command").is_ok());
+            assert!(db.inbound.iter().any(|key| key == "award_stats"));
             assert_eq!(db.play("client_tick_end").is_ok(), protocol >= 768);
             assert_eq!(db.play("player_loaded").is_ok(), protocol >= 769);
             assert!(db.packet(false, "select_known_packs").is_ok());

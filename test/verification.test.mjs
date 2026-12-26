@@ -42,7 +42,7 @@ test('changed artifacts cover both managed profiles and route changes stay isola
 })
 
 test('native verification opts into game access and covers each supported release once',()=>{
-  assert.deepEqual(nativePlan().flat().map(x=>x.id),['stdio','schematic','render'])
+  assert.deepEqual(nativePlan().flat().map(x=>x.id),['stdio','schematic','render','design'])
   const plan=nativePlan(true)
   const keys=plan.flat().map(x=>x.id)
   assert.equal(new Set(keys).size,keys.length)
@@ -50,11 +50,15 @@ test('native verification opts into game access and covers each supported releas
     assert.deepEqual(keys.filter(k=>k.startsWith(prefix)).map(k=>k.slice(prefix.length)),Object.keys(modern))
   }
   assert(plan.every(batch=>batch.length<=2))
+  for(const name of ['arrivals-263','capacity-263','silkport-263']){
+    assert(keys.indexOf(name)>keys.indexOf('revisions-263'))
+    assert.equal(plan.find(jobs=>jobs.some(task=>task.id===name)).length,1)
+  }
   for(const id of Object.keys(profiles)){
     assert(keys.indexOf('build-'+id)>0)
     assert(keys.indexOf('lab-'+id)>keys.indexOf('build-'+id))
     assert(keys.includes('lab-'+id+'-project'))
-    assert(keys.indexOf('lodge-'+id)>keys.indexOf('lab-'+id+'-project'))
+    for(const kind of ['lodge','revisions','motion'])assert(keys.indexOf(kind+'-'+id)>keys.indexOf('lab-'+id+'-project'))
   }
 })
 
@@ -79,6 +83,14 @@ test('staging confines designs and create-only exports to operator choices',()=>
   writeFileSync(out,'preserve')
   assert.throws(()=>labOptions(args),/OUTPUT_UNAVAILABLE/)
   assert.equal(readFileSync(out,'utf8'),'preserve')
+  const allow=labOptions(['--scene','whole='+out,'--combat'])
+  assert.equal(readFileSync(allow.read.whole,'utf8'),'preserve')
+  assert(allow.config.allow.includes('combat'))
+  assert(!labOptions([]).config.allow.includes('combat'))
+  assert.throws(()=>labOptions(['--combat','--combat']),{code:'DUPLICATE_COMBAT'})
+  assert.throws(()=>labOptions(['--scene','first='+out,'--export','first='+out]),{code:'EXPECTED_UNIQUE_ALIAS'})
+  assert.throws(()=>labOptions(['--design','lodge.json','--scene','design='+out]),{code:'RESERVED_ALIAS'})
+  assert.throws(()=>labOptions(['--scene','../outside='+out]),{code:'EXPECTED_UNIQUE_ALIAS'})
 })
 
 test('the 26.4.1 beta lab is native-only and opt-in',()=>{

@@ -377,7 +377,7 @@ pub fn lookup(p: &Player, args: Value) -> Outcome {
         matched += 1;
     }
     let mut out = json!({"kind":"recipe","total":matched,"unresolved":unresolved,"synced":s.book.complete,"marker":s.marker(),"entries":entries});
-    if s.inventory.active().synced && !s.inventory.pending_click {
+    if s.inventory.view_ready() {
         out["ref"] = crate::action::reference(&s).into()
     }
     if matched > offset + entries.len() {

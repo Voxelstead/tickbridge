@@ -40,3 +40,4 @@ auth/
 **/usercache.json
 **/world*
 !native/world.rs
+!native/catalog/world.rs

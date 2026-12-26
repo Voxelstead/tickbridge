@@ -5,9 +5,22 @@ use std::{
     net::{IpAddr, SocketAddr},
 };
 
+/// Fixed for this stdio process. A focus can only narrow the operator's grants.
+#[derive(Default, Clone, Copy, PartialEq, Eq)]
+pub enum Focus {
+    #[default]
+    All,
+    Design,
+    Play,
+}
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Config {
+    #[serde(skip)]
+    pub focus: Focus,
+    #[serde(skip)]
+    pub structured_only: bool,
     pub lab: Option<crate::lab::Spec>,
     pub version: String,
     host: IpAddr,
@@ -46,6 +59,18 @@ pub fn identifier(name: &str, max: usize) -> bool {
 }
 
 impl Config {
+    pub fn set_focus(&mut self, focus: Focus) {
+        self.focus = focus;
+        match focus {
+            Focus::All => (),
+            Focus::Design => {
+                self.allow.clear();
+                self.commands.clear();
+            }
+            Focus::Play => self.schematics.write.clear(),
+        }
+    }
+
     pub fn read(mode: &str, path: &str) -> Result<Self, Box<dyn std::error::Error>> {
         let mut data = String::new();
         File::open(path)?.take(65537).read_to_string(&mut data)?;
@@ -137,8 +162,14 @@ impl Config {
     pub fn granted(&self, name: &str) -> bool {
         self.allow.iter().any(|s| s == name)
     }
+    pub fn revisions(&self) -> bool {
+        self.studio() && self.lab.as_ref().is_some_and(|s| s.revisions)
+    }
+
     pub fn studio(&self) -> bool {
-        self.lab.as_ref().is_some_and(|spec| spec.studio.is_some()) && self.granted("build")
+        self.focus == Focus::All
+            && self.lab.as_ref().is_some_and(|spec| spec.studio.is_some())
+            && self.granted("build")
     }
     pub fn order_item(&self) -> Option<&str> {
         self.lab

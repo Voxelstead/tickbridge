@@ -1,0 +1,261 @@
+diff --git a/native/catalog.rs b/native/catalog.rs
+index 012c801..c4b1c5e 100644
+--- a/native/catalog.rs
++++ b/native/catalog.rs
+@@ -226,6 +226,7 @@ pub fn tools(c: &Config) -> Vec<Tool> {
+             "x":{"type":"integer"},"y":{"type":"integer"},"z":{"type":"integer"},"width":{"type":"integer","minimum":96,"maximum":512},
+             "eye":{"type":"array","minItems":3,"maxItems":3,"items":{"type":"number"}},"focus":{"type":"array","minItems":3,"maxItems":3,"items":{"type":"number"}},
+             "fov":{"type":"number","minimum":20,"maximum":115},"pick":{"type":"array","minItems":2,"maxItems":2,"items":{"type":"number","minimum":0,"maximum":1}}});
++    view["coverage"] = json!({"type":"array","maxItems":12,"description":"Camera/iso counts instead of PNG. For each inclusive [minXYZ,maxXYZ] source box return first-hit pixels and screen bounds. No hit only within this volume.","items":{"type":"array","minItems":2,"maxItems":2,"items":at}});
+     if c.schematics.has_read() {
+         view["scene"] = json!({"type":"string","description":"Read-only camera on a configured schematic name. Pass eye + focus in offset coordinates. No ref or live bounds."});
+     }
+diff --git a/native/render.rs b/native/render.rs
+index 56751d3..ebc3c2c 100644
+--- a/native/render.rs
++++ b/native/render.rs
+@@ -34,6 +34,7 @@ enum View {
+ #[serde(deny_unknown_fields)]
+ struct Request {
+     scene: Option<String>,
++    coverage: Option<Vec<[Pos; 2]>>,
+     origin: Option<Pos>,
+     size: Option<[usize; 3]>,
+     r#ref: Option<String>,
+@@ -110,6 +111,96 @@ fn part_face(eye: Point, dir: Point, pos: Pos, parts: &[[u8; 6]]) -> Option<usiz
+     hit
+ }
+ 
++// Inspect the very same closest surfaces as the image, without returning a
++// PNG or per-pixel block positions. Boxes are inclusive in the source space.
++// Counts are per box: overlapping boxes deliberately count the same hit.
++struct Coverage {
++    areas: Vec<Area>,
++    surface: usize,
++    unknown: usize,
++    miss: usize,
++}
++struct Area {
++    bounds: [Pos; 2],
++    count: usize,
++    first: [usize; 2],
++    lo: [usize; 2],
++    hi: [usize; 2],
++}
++impl Coverage {
++    fn new(grid: &Grid, boxes: Vec<[Pos; 2]>) -> Outcome<Self> {
++        if boxes.len() > 12 {
++            return Err("COVERAGE_LIMIT".into());
++        }
++        let mut areas = Vec::with_capacity(boxes.len());
++        for [low, high] in boxes {
++            if (0..3).any(|i| {
++                low[i] > high[i]
++                    || low[i] < grid.origin[i]
++                    || i64::from(high[i]) - i64::from(grid.origin[i]) >= grid.size[i] as i64
++            }) {
++                return Err("COVERAGE_BOUNDS".into());
++            }
++            let local = |p: Pos| std::array::from_fn(|i| p[i] - grid.origin[i]);
++            areas.push(Area {
++                bounds: [local(low), local(high)],
++                count: 0,
++                first: [0; 2],
++                lo: [usize::MAX; 2],
++                hi: [0; 2],
++            });
++        }
++        Ok(Self {
++            areas,
++            surface: 0,
++            unknown: 0,
++            miss: 0,
++        })
++    }
++
++    fn observe(&mut self, grid: &Grid, pixel: [usize; 2], hit: Option<Pos>) {
++        let Some(pos) = hit else {
++            self.miss += 1;
++            return;
++        };
++        let [x, y, z] = pos.map(|c| c as usize);
++        let [w, _, d] = grid.size;
++        if grid.ids[(y * d + z) * w + x] == crate::world::UNKNOWN {
++            self.unknown += 1;
++            return;
++        }
++        self.surface += 1;
++        for a in &mut self.areas {
++            let [lo, hi] = a.bounds;
++            if (0..3).all(|i| lo[i] <= pos[i] && pos[i] <= hi[i]) {
++                if a.count == 0 {
++                    a.first = pixel;
++                }
++                a.count += 1;
++                for (i, p) in pixel.into_iter().enumerate() {
++                    a.lo[i] = a.lo[i].min(p);
++                    a.hi[i] = a.hi[i].max(p);
++                }
++            }
++        }
++    }
++
++    fn summary(&self) -> Value {
++        let areas = self
++            .areas
++            .iter()
++            .map(|a| {
++                if a.count == 0 {
++                    json!({"pixels":0})
++                } else {
++                    json!({"pixels":a.count,"first":a.first,"bounds":[a.lo,a.hi]})
++                }
++            })
++            .collect::<Vec<_>>();
++        json!({"surface":self.surface,"unknown":self.unknown,"noHitInVolume":self.miss,"areas":areas})
++    }
++}
++
+ struct Scene<'a> {
+     grid: &'a Grid,
+     db: &'a Registry,
+@@ -323,7 +414,12 @@ impl Scene<'_> {
+         (EMPTY, None)
+     }
+ 
+-    fn render(&self, camera: Camera, width: usize) -> (usize, usize, Vec<u8>, Value) {
++    fn render(
++        &self,
++        camera: Camera,
++        width: usize,
++        mut coverage: Option<&mut Coverage>,
++    ) -> (usize, usize, Vec<u8>, Value) {
+         let Camera {
+             eye,
+             rotation,
+@@ -359,7 +455,11 @@ impl Scene<'_> {
+         };
+         let center = [w / 2., h / 2., d / 2.];
+         let ceiling = self.ceiling();
+-        let mut pixels = Vec::with_capacity(width * height * 3);
++        let mut pixels = if coverage.is_some() {
++            Vec::new()
++        } else {
++            Vec::with_capacity(width * height * 3)
++        };
+         let trace = |x: usize, y: usize| {
+             let v = (y as f64 + 0.5 - height as f64 / 2.) * scale;
+             let u = (x as f64 + 0.5 - width as f64 / 2.) * scale;
+@@ -377,7 +477,12 @@ impl Scene<'_> {
+         };
+         for y in 0..height {
+             for x in 0..width {
+-                pixels.extend(trace(x, y).0);
++                let (color, hit) = trace(x, y);
++                if let Some(stats) = coverage.as_mut() {
++                    stats.observe(self.grid, [x, y], hit);
++                } else {
++                    pixels.extend(color);
++                }
+             }
+         }
+         let selected = pick.map(|uv| pixel(uv, width, height));
+@@ -411,6 +516,7 @@ impl Source {
+ pub async fn view(p: &Player, args: Value, files: &crate::schematic::Files) -> Outcome {
+     let Request {
+         scene,
++        coverage,
+         origin,
+         size,
+         r#ref,
+@@ -444,6 +550,9 @@ pub async fn view(p: &Player, args: Value, files: &crate::schematic::Files) -> O
+     {
+         return Err("INVALID_CAMERA".into());
+     }
++    if coverage.is_some() && !matches!(mode, View::Camera | View::Iso) {
++        return Err("CAMERA_OR_ISO_REQUIRED".into());
++    }
+     if scene.is_some()
+         && (!matches!(mode, View::Camera)
+             || eye.is_none()
+@@ -533,6 +642,7 @@ pub async fn view(p: &Player, args: Value, files: &crate::schematic::Files) -> O
+         let _slot = permit;
+         let grid = content.grid();
+         let scene = Scene { grid, db: &db };
++        let mut coverage = coverage.map(|v| Coverage::new(grid, v)).transpose()?;
+         let (w, h, mut pixels, probe) = if matches!(mode, View::Camera | View::Iso) {
+             let camera = Camera {
+                 eye,
+@@ -541,7 +651,7 @@ pub async fn view(p: &Player, args: Value, files: &crate::schematic::Files) -> O
+                 fov: fov.unwrap_or(80.),
+                 pick,
+             };
+-            scene.render(camera, width)
++            scene.render(camera, width, coverage.as_mut())
+         } else {
+             let voxel = if actors.is_some() { None } else { pick };
+             scene.plan(mode, axis, layer, width, voxel)
+@@ -559,7 +669,11 @@ pub async fn view(p: &Player, args: Value, files: &crate::schematic::Files) -> O
+         if !probe.is_null() {
+             value["render"]["probe"] = probe;
+         }
+-        value["_png"] = encode(w, h, &pixels)?.into();
++        if let Some(stats) = coverage {
++            value["render"]["coverage"] = stats.summary();
++        } else {
++            value["_png"] = encode(w, h, &pixels)?.into();
++        }
+         Ok(value)
+     })
+     .await??;
+@@ -573,6 +687,34 @@ pub async fn view(p: &Player, args: Value, files: &crate::schematic::Files) -> O
+ mod tests {
+     use super::*;
+     #[test]
++    fn coverage_preserves_negative_origins_and_rejects_bad_boxes() {
++        let grid = Grid {
++            origin: [-4, -3, -2],
++            size: [2, 1, 1],
++            ids: vec![1, crate::world::UNKNOWN],
++        };
++        let p = [-4, -3, -2];
++        let q = [-3, -3, -2];
++        assert!(Coverage::new(&grid, vec![[q, p]]).is_err());
++        assert!(Coverage::new(&grid, vec![[p, [i32::MAX, -3, -2]]]).is_err());
++        assert!(Coverage::new(&grid, vec![[p, p]; 13]).is_err());
++        let mut coverage = Coverage::new(&grid, vec![[p, p], [p, q], [q, q]]).unwrap();
++        coverage.observe(&grid, [6, 2], Some([0, 0, 0]));
++        coverage.observe(&grid, [3, 5], Some([0, 0, 0]));
++        coverage.observe(&grid, [0, 0], Some([1, 0, 0]));
++        coverage.observe(&grid, [1, 1], None);
++        let got = coverage.summary();
++        assert_eq!(got["surface"], 2);
++        assert_eq!(got["unknown"], 1);
++        assert_eq!(got["noHitInVolume"], 1);
++        assert_eq!(
++            got["areas"][0],
++            json!({"pixels":2,"first":[6,2],"bounds":[[3,2],[6,5]]})
++        );
++        assert_eq!(got["areas"][0], got["areas"][1]);
++        assert_eq!(got["areas"][2], json!({"pixels":0}));
++    }
++    #[test]
+     fn cutouts_reveal_the_next_surface_but_never_unknown_terrain() {
+         let db = Registry::load("26.4.1").unwrap();
+         let block = |name| db.blocks.iter().find(|b| b.name == name).unwrap().default;
+@@ -694,6 +836,7 @@ mod tests {
+                     pick: Some([0.5, 0.5]),
+                 },
+                 96,
++                None,
+             );
+             if !iso {
+                 assert_eq!(probe["hit"], json!({"at":[1,0,0],"state":"stone"}));
+@@ -723,6 +866,7 @@ mod tests {
+                 pick: Some([0.5, 0.5]),
+             },
+             96,
++            None,
+         );
+         assert_eq!(probe["hit"], json!({"at":[0,0,0],"state":null}));
+     }

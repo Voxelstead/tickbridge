@@ -1,0 +1,445 @@
+diff --git a/native/action.rs b/native/action.rs
+index 37d3ed1..923a0d7 100644
+--- a/native/action.rs
++++ b/native/action.rs
+@@ -43,6 +43,7 @@ pub enum Action {
+     },
+     Look {
+         at: Pos,
++        face: Option<Side>,
+     },
+     Chat {
+         text: String,
+@@ -59,6 +60,8 @@ pub enum Action {
+     Activate {
+         at: Pos,
+         expected: String,
++        #[serde(default)]
++        aim: bool,
+     },
+     Place {
+         at: Pos,
+@@ -153,7 +156,7 @@ impl Action {
+         let ok = match self {
+             Walk { ms, .. } => (50..=3000).contains(ms),
+             Goto { at, radius } => at.valid() && radius.unwrap_or(1) <= 4,
+-            Look { at } => valid(*at),
++            Look { at, face } => valid(*at) && (face.is_none() || cfg.lab.is_some()),
+             Chat { text } => {
+                 !text.trim().is_empty()
+                     && !text.trim_start().starts_with('/')
+@@ -173,7 +176,9 @@ impl Action {
+                 expected,
+                 ..
+             } => entity_id.is_none_or(|n| n >= 0) && name_valid(expected),
+-            Activate { at, expected } => valid(*at) && name_valid(expected),
++            Activate { at, expected, aim } => {
++                valid(*at) && name_valid(expected) && (!aim || cfg.lab.is_some())
++            }
+             Place { at, item, .. } => valid(*at) && name_valid(item),
+             Dig { at, expected, ms } => {
+                 valid(*at) && name_valid(expected) && ms.is_none_or(|v| (50..=5000).contains(&v))
+@@ -207,7 +212,18 @@ impl Action {
+             Jump => return navigation::jump(p, g).await,
+             Walk { direction, ms } => return navigation::walk(p, g, *direction, *ms).await,
+             Goto { at, radius } => return navigation::goto(p, g, *at, radius.unwrap_or(1)).await,
+-            Look { at } => return navigation::look(p, g, *at).await,
++            Look { at, face } => {
++                let offset = match face {
++                    None => [0.; 3],
++                    Some(Side::Up) => [0., 0.5, 0.],
++                    Some(Side::Down) => [0., -0.5, 0.],
++                    Some(Side::North) => [0., 0., -0.5],
++                    Some(Side::South) => [0., 0., 0.5],
++                    Some(Side::West) => [-0.5, 0., 0.],
++                    Some(Side::East) => [0.5, 0., 0.],
++                };
++                return navigation::look(p, g, *at, offset).await;
++            }
+             _ => {}
+         }
+         let (packet, guard, finish) = {
+@@ -256,7 +272,29 @@ impl Action {
+                     }
+                     b
+                 }
+-                Activate { at, expected } | Dig { at, expected, .. } => {
++                Activate {
++                    at,
++                    expected,
++                    aim: true,
++                } => {
++                    let id = check_block(p, &s, *at, expected)?;
++                    let hit = contact(&s, db, *at, id).ok_or("NO_CLEAR_HIT")?;
++                    guard = Guard::Aimed {
++                        at: *at,
++                        id,
++                        teleport: s.teleport,
++                        hit,
++                        inventory: s.inventory.changes,
++                    };
++                    let seq = next(&mut s)?;
++                    send_contact(p, *at, hit, seq)?
++                }
++                Activate {
++                    at,
++                    expected,
++                    aim: false,
++                }
++                | Dig { at, expected, .. } => {
+                     let id = check_block(p, &s, *at, expected)?;
+                     guard = Guard::Block(*at, id, s.teleport);
+                     if let Dig { ms, .. } = self {
+@@ -464,12 +502,20 @@ fn dig(p: &Player, at: Pos, action: i32, sequence: i32) -> Outcome<Vec<u8>> {
+     Ok(b)
+ }
+ fn on_block(p: &Player, at: Pos, face: i32, sequence: i32) -> Outcome<Vec<u8>> {
++    let mut hit = [0.5f32; 3];
++    hit[[1, 2, 0][face as usize / 2]] = if face % 2 == 0 { 0. } else { 1. };
++    send_contact(p, at, Contact { face, hit }, sequence)
++}
++fn send_contact(
++    p: &Player,
++    at: Pos,
++    Contact { face, hit }: Contact,
++    sequence: i32,
++) -> Outcome<Vec<u8>> {
+     let mut b = p.db.play("use_item_on")?;
+     b.push(0);
+     location(&mut b, at);
+     var(&mut b, face);
+-    let mut hit = [0.5f32; 3];
+-    hit[[1, 2, 0][face as usize / 2]] = if face % 2 == 0 { 0. } else { 1. };
+     for v in hit {
+         b.extend(v.to_be_bytes())
+     }
+@@ -624,3 +670,114 @@ impl Request {
+         Ok(out)
+     }
+ }
++// Conservative lab-only control for full cubes. Require a clear ray
++// through known air and a unique face at the current, already-set angle.
++// No implicit camera change or blind fallback on incomplete observations.
++#[derive(Clone, Copy, Debug, PartialEq)]
++pub struct Contact {
++    face: i32,
++    hit: [f32; 3],
++}
++fn trace(
++    eye: [f64; 3],
++    direction: [f64; 3],
++    at: Pos,
++    clear: impl Fn(Pos) -> bool,
++) -> Option<Contact> {
++    let mut pos = eye.map(|n| n.floor() as i32);
++    let steps = direction.map(|v| if v > 0. { 1 } else { -1 });
++    for _ in 0..16 {
++        if pos == at || !clear(pos) {
++            return None;
++        }
++        let crossing: [f64; 3] = std::array::from_fn(|i| {
++            if direction[i].abs() < 1e-10 {
++                return f64::INFINITY;
++            }
++            let edge = pos[i] + i32::from(steps[i] > 0);
++            (f64::from(edge) - eye[i]) / direction[i]
++        });
++        let distance = crossing.into_iter().fold(f64::INFINITY, f64::min);
++        if !(0.0..=4.5).contains(&distance) {
++            return None;
++        }
++        let mut edges = (0..3).filter(|&i| (crossing[i] - distance).abs() < 1e-7);
++        let i = edges.next()?;
++        if edges.next().is_some() {
++            return None;
++        }
++        pos[i] += steps[i];
++        if pos == at {
++            let face = [4, 0, 2][i] + i32::from(steps[i] < 0);
++            let mut hit = std::array::from_fn(|j| {
++                (eye[j] + distance * direction[j] - f64::from(at[j])) as f32
++            });
++            hit[i] = if steps[i] > 0 { 0.0 } else { 1.0 };
++            if !hit.iter().all(|v| (0.0..=1.0).contains(v)) {
++                return None;
++            }
++            return Some(Contact { face, hit });
++        }
++    }
++    None
++}
++pub fn contact(s: &State, db: &crate::registry::Registry, at: Pos, id: u16) -> Option<Contact> {
++    if s.world.get(at) != Some(id) || !db.block(id)?.safe || s.flight.is_some() {
++        return None;
++    }
++    let mut eye = s.position?;
++    eye[1] += 1.62;
++    let [yaw, pitch] = s.rotation.map(|v| f64::from(v).to_radians());
++    let dir = [
++        -yaw.sin() * pitch.cos(),
++        -pitch.sin(),
++        yaw.cos() * pitch.cos(),
++    ];
++    trace(eye, dir, at, |p| {
++        s.world
++            .get(p)
++            .and_then(|state| db.block(state))
++            .is_some_and(|b| b.air())
++    })
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++    #[test]
++    fn trace_requires_the_first_surface_and_known_free_space() {
++        let target = [-4, 96, -76];
++        let unit = |v: [f64; 3]| {
++            let d = v[0].hypot(v[1]).hypot(v[2]);
++            v.map(|n| n / d)
++        };
++        let open = |_| true;
++        let near = trace([-2.5, 97.62, -75.5], unit([-1., -1.12, 0.]), target, open).unwrap();
++        assert_eq!(near.face, 1);
++        assert!((near.hit[0] - 0.94643).abs() < 0.0001);
++        let far = [-1.5, 97.62, -75.5];
++        let dir = unit([-2., -1.12, 0.]);
++        let side = trace(far, dir, target, open).unwrap();
++        assert_eq!(side.face, 5);
++        assert!((side.hit[1] - 0.78).abs() < 0.0001);
++        assert!(trace(far, dir, target, |p| p != [-3, 97, -76]).is_none());
++        assert!(trace(far, [-1., 0., 0.], target, open).is_none());
++        assert!(trace(far, [-1., 0., 0.], [-8, 97, -76], open).is_none());
++        assert!(trace([0.5; 3], unit([1., 1., 0.]), [1, 1, 0], open).is_none());
++        for (i, d) in [
++            [0., -1., 0.],
++            [0., 1., 0.],
++            [0., 0., -1.],
++            [0., 0., 1.],
++            [-1., 0., 0.],
++            [1., 0., 0.],
++        ]
++        .into_iter()
++        .enumerate()
++        {
++            let at = d.map(|n| n as i32);
++            let got = trace([0.5; 3], d, at, open).unwrap();
++            assert_eq!(got.face, i as i32 ^ 1);
++        }
++    }
++}
+diff --git a/native/catalog.rs b/native/catalog.rs
+index 7927495..4badc61 100644
+--- a/native/catalog.rs
++++ b/native/catalog.rs
+@@ -37,15 +37,19 @@ pub fn tools(c: &Config) -> Vec<Tool> {
+     let id = json!({"type":"string","pattern":"^[a-zA-Z0-9_.:-]{1,80}$"});
+     let at = json!({"type":"array","minItems":3,"maxItems":3,"items":{"type":"integer"}});
+     let timeout = json!({"type":"integer","minimum":50,"maximum":10000});
+-    let expect = json!({"type":"object","required":["op"],"description":"op + keys: inventory item,count (storage) | block at,expected | loaded at | position at,radius? | menu item,slot?,count?,title?,display?,model?,lore? (unique, exact) | slot slot,item,count? | cursor item,count? | offer index,base,result | closed | health min,max? | dimension name | next_world name? (await new world on same connection) | entity name,radius? | message contains,session,after | event kind,session,after | response contains | ticks count (client)."});
++    let expect = json!({"type":"object","required":["op"],"description":"op + keys: inventory item,count,atLeast? (storage, default exact) | block at,expected | loaded at | position at,radius? | menu item,slot?,count?,title?,display?,model?,lore? (unique, exact) | slot slot,item,count? | cursor item,count? | offer index,base,result | closed | health min,max? | dimension name | next_world name? (await new world on same connection) | entity name,radius? | message contains,session,after | event kind,session,after | response contains | ticks count (client)."});
+     let mut expect = expect;
+     if c.observer {
+-        expect["description"]=format!("{} Use source=paper on ticks for server time. Paper: paper_position at (exact XYZ),radius? | paper_block at,expected | paper_inventory item,count | paper_plugin plugin,enabled? | paper_event action,target?,cancelled?,since? (paperMarker, defaults to pre-action or first sample) | paper_all checks (2-8 Paper conditions in one snapshot).",expect["description"].as_str().unwrap()).into();
++        expect["description"]=format!("{} Use source=paper on ticks for server time. Paper: paper_position at (exact XYZ),radius? | paper_block at,expected | paper_inventory item,count,atLeast? | paper_plugin plugin,enabled? | paper_event action,target?,cancelled?,since? (paperMarker, defaults to pre-action or first sample) | paper_all checks (2-8 Paper conditions in one snapshot).",expect["description"].as_str().unwrap()).into();
+     }
+     let ops = [
+         (
+             c.granted("move"),
+-            "walk direction(forward/back/left/right),ms(50-3000) | goto at,radius? | jump | look at | respawn",
++            if c.lab.is_some() {
++                "walk direction(forward/back/left/right),ms(50-3000) | goto at,radius? | jump | look at,face?(up/down/north/south/east/west) | respawn"
++            }else{
++                "walk direction(forward/back/left/right),ms(50-3000) | goto at,radius? | jump | look at | respawn"
++            },
+         ),
+         (c.granted("chat"), "chat text"),
+         (!c.commands.is_empty(), "command text"),
+@@ -55,7 +59,11 @@ pub fn tools(c: &Config) -> Vec<Tool> {
+         ),
+         (
+             c.granted("interact"),
+-            "use expected | activate at,expected | interact expected,entityId?,uuid?",
++            if c.lab.is_some(){
++                "use expected | activate at,expected,aim?(true requires visible full cube at current angle) | interact expected,entityId?,uuid?"
++            }else{
++                "use expected | activate at,expected | interact expected,entityId?,uuid?"
++            },
+         ),
+         (
+             c.granted("build"),
+diff --git a/native/expect.rs b/native/expect.rs
+index 9ef0151..8b938e6 100644
+--- a/native/expect.rs
++++ b/native/expect.rs
+@@ -25,6 +25,8 @@ pub enum Expect {
+     Inventory {
+         item: String,
+         count: usize,
++        #[serde(default, rename = "atLeast")]
++        at_least: bool,
+     },
+     Block {
+         at: Pos,
+@@ -104,6 +106,8 @@ pub enum Expect {
+     PaperInventory {
+         item: String,
+         count: usize,
++        #[serde(default, rename = "atLeast")]
++        at_least: bool,
+     },
+     PaperPlugin {
+         plugin: String,
+@@ -152,9 +156,16 @@ impl Expect {
+         }
+         let text = |t: &str| !t.is_empty() && t.len() <= 256;
+         let ok = match self {
+-            Self::Inventory { item, count } | Self::PaperInventory { item, count } => {
+-                name_valid(item) && *count <= 100000
++            Self::Inventory {
++                item,
++                count,
++                at_least,
+             }
++            | Self::PaperInventory {
++                item,
++                count,
++                at_least,
++            } => name_valid(item) && *count <= 100000 && (!at_least || *count > 0),
+             Self::Block { at, expected } | Self::PaperBlock { at, expected } => {
+                 valid(*at) && name_valid(expected)
+             }
+@@ -241,13 +252,21 @@ impl Expect {
+     ) -> Result<(bool, Value, &'static str), &'static str> {
+         let client = "client";
+         let result = match self {
+-            Self::Inventory { item, count } => {
++            Self::Inventory {
++                item,
++                count,
++                at_least,
++            } => {
+                 let inv = &s.inventory.player;
+                 if !inv.synced {
+                     return Ok((false, Value::Null, client));
+                 }
+                 let n = inv.count(db, item);
+-                (n == *count, n.into(), client)
++                (
++                    if *at_least { n >= *count } else { n == *count },
++                    n.into(),
++                    client,
++                )
+             }
+             Self::Block { at, expected } => {
+                 let block = s.world.get(*at).and_then(|id| db.block(id));
+@@ -550,12 +569,20 @@ impl Expect {
+                 let point = crate::server::parse(last.clone())?;
+                 distance(*at, point) <= radius.unwrap_or(0.25)
+             }
+-            Self::PaperInventory { item, count } => {
++            Self::PaperInventory {
++                item,
++                count,
++                at_least,
++            } => {
+                 last = v["inventory"][format!("minecraft:{item}")]
+                     .as_u64()
+                     .unwrap_or(0)
+                     .into();
+-                last == *count
++                if *at_least {
++                    last.as_u64().is_some_and(|n| n >= *count as u64)
++                } else {
++                    last == *count
++                }
+             }
+             Self::PaperPlugin { plugin, enabled } => {
+                 last = v["plugins"][plugin.as_str()]["enabled"].clone();
+@@ -737,6 +764,26 @@ mod tests {
+             "blocks":["minecraft:stone","minecraft:air"]})
+     }
+ 
++    #[test]
++    fn opt_in_threshold_preserves_exact_quantity_checks() {
++        let mut exact: Expect =
++            serde_json::from_value(json!({"op":"paper_inventory","item":"stick","count":4}))
++                .unwrap();
++        let mut minimum: Expect = serde_json::from_value(
++            json!({"op":"paper_inventory","item":"stick","count":4,"atLeast":true}),
++        )
++        .unwrap();
++        for n in [0, 3, 4, 5, 15] {
++            let inventory = read(0, n);
++            assert_eq!(exact.evaluate("me", &inventory, false).unwrap().0, n == 4);
++            assert_eq!(minimum.evaluate("me", &inventory, false).unwrap().0, n >= 4);
++        }
++        let never: Expect = serde_json::from_value(
++            json!({"op":"inventory","item":"stick","count":0,"atLeast":true}),
++        )
++        .unwrap();
++        assert!(never.validate(false).is_err());
++    }
+     #[test]
+     fn one_snapshot_and_a_strict_event_boundary() {
+         let mut check = group();
+diff --git a/native/state.rs b/native/state.rs
+index ca80992..85ebca5 100644
+--- a/native/state.rs
++++ b/native/state.rs
+@@ -247,6 +247,13 @@ pub enum Guard {
+     Close(u64),
+     Click(u64),
+     Block(Pos, u16, u64),
++    Aimed {
++        at: Pos,
++        id: u16,
++        teleport: u64,
++        hit: crate::action::Contact,
++        inventory: u64,
++    },
+     Place {
+         at: Pos,
+         id: u16,
+@@ -278,6 +285,17 @@ impl Guard {
+             Self::Inventory(n) | Self::Select(n, _) | Self::Close(n) | Self::Click(n) => {
+                 s.inventory.changes == *n
+             }
++            Self::Aimed {
++                at,
++                id,
++                teleport,
++                hit,
++                inventory,
++            } => {
++                s.teleport == *teleport
++                    && s.inventory.changes == *inventory
++                    && crate::action::contact(s, db, *at, *id) == Some(*hit)
++            }
+             Self::Block(at, id, t) => s.teleport == *t && s.world.get(*at) == Some(*id),
+             Self::Place {
+                 at,
+diff --git a/native/navigation.rs b/native/navigation.rs
+index a6087c0..a38664f 100644
+--- a/native/navigation.rs
++++ b/native/navigation.rs
+@@ -624,15 +624,15 @@ pub async fn goto(p: &Player, g: u64, at: Waypoint, radius: u8) -> Outcome<()> {
+     Ok(())
+ }
+ 
+-pub async fn look(p: &Player, g: u64, at: Pos) -> Outcome<()> {
++pub async fn look(p: &Player, g: u64, at: Pos, offset: Point) -> Outcome<()> {
+     let (from, teleport) = {
+         let s = p.state();
+         (s.position.ok_or("NOT_CONNECTED")?, s.teleport)
+     };
+     let [x, y, z] = center(at);
+-    let dx = x - from[0];
+-    let dz = z - from[2];
+-    let dy = y + 0.5 - from[1] - 1.62;
++    let dx = x + offset[0] - from[0];
++    let dz = z + offset[2] - from[2];
++    let dy = y + 0.5 + offset[1] - from[1] - 1.62;
+     let rotation = [
+         (-dx).atan2(dz).to_degrees() as f32,
+         (-dy).atan2(dx.hypot(dz)).to_degrees() as f32,

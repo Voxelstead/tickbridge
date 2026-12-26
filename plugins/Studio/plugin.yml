@@ -1,5 +1,5 @@
 name: TickbridgeStudio
-version: '2.0.0'
+version: '3.1.0'
 main: mcp.Studio
 api-version: '26.1.2'
 description: Local lab only. Applies signed, bounded architectural plans.

@@ -379,6 +379,28 @@ impl Item {
         out
     }
 
+    // Only the active enchantment component participates in an equipment
+    // comparison. Stored book effects and unrelated components are out of scope.
+    pub fn enchantments(&self, names: &[String]) -> Option<serde_json::Map<String, Value>> {
+        let mut out = serde_json::Map::new();
+        if let Some(data) = &self.data {
+            if data.properties.contains_key("enchantmentsTruncated") {
+                return None;
+            }
+            if let Some(list) = data.properties.get("enchantments") {
+                for pair in list.as_array()? {
+                    let id = usize::try_from(pair[0].as_u64()?).ok()?;
+                    let key = names.get(id)?;
+                    let level = pair[1].as_i64()?;
+                    if out.insert(key.clone(), level.into()).is_some() {
+                        return None;
+                    }
+                }
+            }
+        }
+        Some(out)
+    }
+
     pub fn detail(&self, db: &Registry, slot: usize) -> Value {
         let mut out = self.json(db, slot);
         if let Some(data) = &self.data {

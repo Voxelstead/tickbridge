@@ -1,7 +1,9 @@
 
 [Tickbridge](../README.md) / [Documentation](README.md) / Verification
 
-# Reproducing Tickbridge 2.0
+# JavaScript verification
+
+The original driver and platform results below describe Tickbridge 2.0. Use the [current matched checks](#api-compatibility) to compare a new checkout with the preceding release. For Rust use [native verification](native-verification.md).
 
 [Compatibility](compatibility.md) · [Prerequisites](#prepare-a-private-lab) · [Shop test](#purchases) · [Resource packs](#resource-packs-and-client-evidence) · [CI and replays](#verification-and-ci)
 
@@ -52,7 +54,7 @@ Fabric and NeoForge load compiled fixture mods with a unique run marker. NeoForg
 ## Prepare a private lab
 
 1. Install Node 24, Git and PowerShell 7. Use a disposable Windows x64 account with a graphical session for the full suite. Set `JAVA_HOME` to JDK 25 and set `JAVA_8_HOME`, `JAVA_17_HOME` and `JAVA_21_HOME` to matching runtimes. Java 21 and 25 need `javac` and `jar`. Each server pin specifies its major version. The runner probes the actual runtime.
-2. Run `npm ci --ignore-scripts --no-audit --no-fund` separately in the repository root, `drivers/261` and `drivers/blockbench`. The optional Blockbench dependencies include the ZIP codec used by the matched baseline. Keep Git history through `ff0ca5cb9da2aebdb2917feedb784908d022ec91`. An exported CI copy can point `TICKBRIDGE_BASE_REPO` at a trusted repository with this revision.
+2. Run `npm ci --ignore-scripts --no-audit --no-fund` separately in the repository root, `drivers/261` and `drivers/blockbench`. The optional Blockbench dependencies include the ZIP codec used by the matched baseline. Keep Git history through `69c72445a99e18aa2ee49eacab456cffe33c0633`. An exported CI copy can point `TICKBRIDGE_BASE_REPO` at a trusted repository with this revision.
 3. Review the [Minecraft EULA](https://www.minecraft.net/eula). Set `TICKBRIDGE_EULA_FILE` to an existing file that the operator has already approved for these local test servers. An absent, false or ambiguous file blocks fresh Minecraft fixtures. The runner never creates consent. Set `TICKBRIDGE_CLIENT_HOME` to a licensed Java Edition installation for the visual checks. Use private data paths outside Git.
 4. The artifact cache defaults to `runtime/cache`. Set `TICKBRIDGE_ARTIFACT_CACHE` to reuse a trusted local cache in a clean checkout. [fixtures.json](../fixtures.json) and [profiles.json](../profiles.json) pin the inputs. On a cache miss the runner can fetch pinned server binaries. Use the same volume for the checkout and cache to support hard links. Keep runs, logs, identities, client assets, server JARs and compiled plugins out of source control.
 5. Pre-stage the three special dependencies below. Run `node fixtures/prepare.mjs 261` and `node fixtures/prepare.mjs 263` for individual managed tests, or let `node verify.mjs` prepare them. Both commands use the existing EULA file and check server hashes. Paper builds each changed plugin from its source, descriptor, compiler, profile and actual library bytes. It verifies a cached output before reuse.
@@ -77,7 +79,11 @@ The test selects the first local file before launching the client. It uses OpenA
 
 ## API compatibility
 
-After the load test has extracted the Git baseline, run `node tools/api-audit.mjs`. The probe verifies the archived server sources against `ff0ca5c`, opens separate MCP stdio sessions for both revisions and compares every old tool input schema, resource URI, prompt name and argument list. It also checks that existing top-level status fields remain. The local run passed all eight combinations across the two profiles. Each retained 31 default inputs, 26 inputs for the existing-server example, and 33 inputs in both the full and compact Studio-plus-suite configurations. The JSON summary stays in `runtime/api-audit.json`. This comparison establishes discovery compatibility. The actual gameplay behavior is covered separately by the live tests.
+Run `node test/load.mjs` to compare with `69c72445`. That revision has the same dependency tree as this checkout. The former historical control, `ff0ca5cb`, used different releases of the SDK, Zod and UUID. The harness stops with `BASELINE_DEPENDENCIES_CHANGED` if package versions or metadata differ. To reproduce the [older numbers](performance.md), use the original 2.0 checkout and its lockfile.
+
+After the load test has extracted the Git baseline, run `node tools/api-audit.mjs`. The probe checks the archived sources, opens separate MCP stdio sessions and compares each input schema to its earlier definition. The only allowed additions to an existing input are optional `detached` and `links` for `mc_model`, plus `atLeast` on inventory predicates for `mc_wait` and `mc_scenario` in the detailed catalog. Required keys, other constraints, resource URIs, prompts and arguments must match. Existing top-level status fields must remain present.
+
+Both profiles passed all four configurations. Each retained 32 default schemas, 26 with the existing-server example, and 34 in both Studio-plus-suite variants. See `runtime/api-audit.json` for the expected extensions and any new tools. Separate live tests check gameplay.
 
 ## Verification and CI
 

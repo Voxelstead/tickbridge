@@ -8,6 +8,10 @@
 - Added generated protocol data, native maps, menu inspection, model previews and Sponge v3 geometry exchange. Extended JS compatibility and reduced the cost of selected Paper reads.
 - Added [live platform tests](docs/native-verification.md), [paired benchmarks](docs/native-performance.md) against the original 2.0.0 release and a [dependency review](docs/dependencies.md).
 
+- Added [native scene design](docs/building.md) with reusable and persistent parts, curved shapes, versioned outlines, material profiles, route and visibility checks, camera selection and protected edits. Added optional Studio revisions with guarded patches, support checks, independent reads and bounded undo history.
+- Updated movement, equipment decoding, hit tests and inventory reconciliation. Added compact multi-player checks, scoped catalogs and workflow guides. See the [field study (DE)](docs/field-study.md) and [replays](docs/native-verification.md).
+- Rebuild the native executable and stage fresh labs with the corresponding Studio and Observer versions. Existing worlds and configuration files remain separate. Use the full catalog for ordinary sessions.
+
 ## 2.0.0 · 17 December 2026
 
 [Upgrade from 1.x](docs/getting-started.md#upgrade-from-1x) · [Compatibility](docs/compatibility.md) · [Acceptance plan](ROADMAP.md)

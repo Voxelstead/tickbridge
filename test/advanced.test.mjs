@@ -103,6 +103,19 @@ test('the observer validates the number of blocks and splits batches above 32 ce
   reader.close()
 })
 
+test('an oversized observer reply fails closed and the next read can be narrower',async()=>{
+  const flags=[]
+  const reader=new Observer(buffer=>{
+    const [nonce,mask]=buffer.toString('ascii').split(' ')
+    flags.push(mask)
+    reader.receive({nonce,select:1,overflow:flags.length===1})
+  })
+  await assert.rejects(reader.read([]),{code:'OBSERVER_LIMIT'})
+  assert.equal((await reader.read([],undefined,1)).overflow,false)
+  assert.deepEqual(flags,[undefined,'s1'])
+  reader.close()
+})
+
 test('Paper event cursors detect gaps, reconnects and restarts',()=>{
   const mark={session:'a',generation:'g',after:4}
   const snapshot={events:[{seq:4},{seq:6}],paperMarker:{...mark,after:8},droppedThrough:3}

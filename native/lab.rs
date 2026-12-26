@@ -34,6 +34,8 @@ pub struct Spec {
     whitelist: String,
     observer: String,
     pub studio: Option<String>,
+    #[serde(default)]
+    pub revisions: bool,
     #[serde(rename = "orderItem")]
     pub order_item: Option<String>,
     #[serde(skip)]
@@ -87,6 +89,7 @@ impl Spec {
             || !self.plugins.contains_key("Observer")
             || self.plugins.len() > 27
             || self.plugins.contains_key("Studio") != self.studio.is_some()
+            || self.revisions && self.studio.is_none()
             || self
                 .order_item
                 .as_ref()
@@ -109,13 +112,20 @@ impl Spec {
             .nth(2)
             .expect("validated lab directory")
     }
-    fn verify(&self) -> Outcome<Owner> {
+    fn verify(&self, retained: Option<Arc<Owner>>) -> Outcome<Arc<Owner>> {
         let home = self.home();
         let file = home.join("owner.lock");
-        let mut f = File::create_new(&file).map_err(|_| "PROFILE_BUSY")?;
-        let owner = Owner(file);
-        write!(f, "{}", std::process::id()).map_err(|_| "PROFILE_BUSY")?;
-        drop(f);
+        let owner = if let Some(lock) = retained {
+            if lock.0 != file || !file.is_file() || file.is_symlink() {
+                return Err("PROFILE_BUSY".into());
+            }
+            lock
+        } else {
+            let mut f = File::create_new(&file).map_err(|_| "PROFILE_BUSY")?;
+            let owner = Arc::new(Owner(file));
+            write!(f, "{}", std::process::id()).map_err(|_| "PROFILE_BUSY")?;
+            owner
+        };
         let pin = self.pin().ok_or("INVALID_PROFILE")?;
         if fs::read_to_string(home.join("eula.txt"))
             .map_err(|_| "EULA_REQUIRED")?
@@ -361,11 +371,71 @@ impl Journal {
     }
 }
 
+fn startup_error(text: &str) -> bool {
+    // Paper reports enable failures, then continues with the plugin disabled.
+    // Generic warnings, plugin chatter and ready strings alone prove nothing.
+    text.split_once(" ERROR]: ")
+        .is_some_and(|(header, message)| {
+            header.starts_with('[')
+                && !header.contains(']')
+                && [
+                    "Error occurred while enabling ",
+                    "[AgentObserver] Inactive plugins ",
+                    "Error occurred while loading ",
+                    "Failed to start the minecraft server",
+                    "Encountered an unexpected exception",
+                ]
+                .iter()
+                .any(|prefix| message.starts_with(prefix))
+        })
+}
+
 fn contains(text: &str, filter: &str) -> bool {
     filter.is_empty() || text.to_lowercase().contains(filter)
 }
 
+// Hold the very same profile lease through a planned restart. No request
+// file is created for a cold boot, a normal stop or an unexpected exit.
+struct Handoff {
+    owner: Arc<Owner>,
+    session: uuid::Uuid,
+    request: PathBuf,
+    data: PathBuf,
+}
+
+impl Handoff {
+    fn request(spec: &Spec, process: &Process) -> Outcome<Self> {
+        let owner = process.lease.upgrade().ok_or("LAB_NOT_READY")?;
+        let session = process.session;
+        let plugins = spec.run.join("plugins");
+        let folder = plugins.join("TickbridgeStudio");
+        if plugins.is_symlink() || folder.is_symlink() {
+            return Err("UNSAFE_PATH".into());
+        }
+        let request = folder.join(format!("transfer-{session}.request"));
+        let data = request.with_extension("bin");
+        if data.exists() || data.is_symlink() {
+            return Err("HANDOFF_UNAVAILABLE".into());
+        }
+        File::create_new(&request).map_err(|_| "HANDOFF_UNAVAILABLE")?;
+        Ok(Self {
+            owner,
+            session,
+            request,
+            data,
+        })
+    }
+}
+impl Drop for Handoff {
+    fn drop(&mut self) {
+        let _ = fs::remove_file(&self.request);
+        let _ = fs::remove_file(&self.data);
+    }
+}
+
 pub struct Process {
+    lease: std::sync::Weak<Owner>,
+    session: uuid::Uuid,
     stop: oneshot::Sender<()>,
     exited: oneshot::Receiver<bool>,
 }
@@ -375,6 +445,7 @@ pub struct Lab {
     process: Arc<RwLock<Option<Process>>>,
     log: Mutex<Journal>,
     phase: watch::Sender<&'static str>,
+    appended: watch::Sender<u64>,
 }
 
 impl Lab {
@@ -383,7 +454,10 @@ impl Lab {
             .studio
             .as_ref()
             .map(|_| {
-                crate::studio::Studio::load(&spec.run.join("plugins/TickbridgeStudio/config.yml"))
+                crate::studio::Studio::load(
+                    &spec.run.join("plugins/TickbridgeStudio/config.yml"),
+                    spec.revisions,
+                )
             })
             .transpose()?;
         Ok(Arc::new(Self {
@@ -395,6 +469,7 @@ impl Lab {
                 ..Default::default()
             }),
             phase: watch::channel("stopped").0,
+            appended: watch::channel(0).0,
         }))
     }
     pub fn status(&self) -> Value {
@@ -402,11 +477,13 @@ impl Lab {
         json!({"profile":self.spec.profile,"runId":self.spec.run.file_name().and_then(|f|f.to_str()),"phase":log.phase,
             "boot":log.boot,"readyMs":log.ready_ms,"log":log.seq,"plugins":self.spec.plugins.keys().collect::<Vec<_>>()})
     }
-    pub fn logs(&self, args: Value) -> Outcome {
+    pub async fn logs(&self, args: Value) -> Outcome {
         #[derive(Deserialize)]
         #[serde(deny_unknown_fields)]
         struct Query {
             after: Option<u64>,
+            #[serde(rename = "waitMs")]
+            wait_ms: Option<u64>,
             limit: Option<usize>,
             level: Option<String>,
             contains: Option<String>,
@@ -421,8 +498,40 @@ impl Lab {
             || !matches!(level, "all" | "warn" | "error")
             || filter.len() > 128
             || (q.diagnose && q.level.is_some())
+            || q.wait_ms
+                .is_some_and(|ms| ms > 30000 || q.after.is_none() || q.diagnose)
         {
             return Err("INVALID_ARGUMENTS".into());
+        }
+        let mut timed_out = false;
+        if let (Some(after), Some(ms @ 1..)) = (q.after, q.wait_ms) {
+            // Subscribe before checking the ring, without holding the
+            // journal mutex across a socket/process wait.
+            let mut updates = self.appended.subscribe();
+            let wait = async {
+                let mut scanned = after;
+                loop {
+                    {
+                        let j = lock(&self.log);
+                        if after > j.seq
+                            || after < j.seq - j.rows.len() as u64
+                            || j.phase == "stopped"
+                            || j.rows.iter().rev().take_while(|r| r.0 > scanned).any(
+                                |(_, _, kind, text)| {
+                                    Journal::matches(kind, level) && contains(text, &filter)
+                                },
+                            )
+                        {
+                            return;
+                        }
+                        scanned = j.seq;
+                    }
+                    if updates.changed().await.is_err() {
+                        return;
+                    }
+                }
+            };
+            timed_out = timeout(Duration::from_millis(ms), wait).await.is_err();
         }
         let log = lock(&self.log);
         if q.diagnose {
@@ -458,9 +567,12 @@ impl Lab {
             .rows
             .iter()
             .any(|(id, _, kind, text)| *id > cursor && matches(kind, text));
-        Ok(
-            json!({"cursor":if more{cursor}else{log.seq},"more":more,"gap":after>log.seq||after<log.seq-log.rows.len() as u64,"lines":rows}),
-        )
+        let mut out = json!({"cursor":if more{cursor}else{log.seq},"more":more,"gap":after>log.seq||after<log.seq-log.rows.len() as u64,"lines":rows});
+        if q.wait_ms.is_some() {
+            out["timedOut"] = (timed_out && rows.is_empty()).into();
+            out["phase"] = log.phase.into();
+        }
+        Ok(out)
     }
     pub fn ready(&self) -> Outcome<RwLockReadGuard<'_, Option<Process>>> {
         let gate = self.process.try_read().map_err(|_| "LAB_BUSY")?;
@@ -475,8 +587,19 @@ impl Lab {
         struct Request {
             op: String,
             request_id: String,
+            #[serde(default)]
+            keep_edits: bool,
         }
-        let Request { op, request_id } = parse(args)?;
+        let Request {
+            op,
+            request_id,
+            keep_edits,
+        } = parse(args)?;
+        if keep_edits
+            && (op != "restart" || !self.spec.revisions || !players.iter().all(|p| p.revisions))
+        {
+            return Err("HANDOFF_DISABLED".into());
+        }
         if request_id.is_empty() || !matches!(op.as_str(), "start" | "stop" | "restart") {
             return Err("INVALID_ARGUMENTS".into());
         }
@@ -489,16 +612,39 @@ impl Lab {
         let players = players.to_vec();
         // Keep ownership through cleanup if the calling client disconnects.
         tokio::spawn(async move {
+            let transfer = if keep_edits {
+                if *lab.phase.borrow() != "ready" {
+                    return Err(Fault::from("LAB_NOT_READY"));
+                }
+                Some(Handoff::request(
+                    &lab.spec,
+                    guard.as_ref().ok_or("LAB_NOT_READY")?,
+                )?)
+            } else {
+                None
+            };
             if op != "start" || *lab.phase.borrow() == "stopped" {
-                for player in players {
-                    player.leave().await;
+                for player in &players {
+                    let _ = player.leave().await;
+                    if !keep_edits {
+                        *lock(&player.history) = Default::default();
+                    }
                 }
                 lab.stop(guard.take()).await?;
+                if let Some(t) = &transfer
+                    && (!t.data.is_file() || t.data.is_symlink())
+                {
+                    return Err(Fault::from("HANDOFF_MISSING"));
+                }
             }
             if op != "stop" && guard.is_none() {
-                *guard = Some(lab.start().await?);
+                *guard = Some(lab.start(transfer.as_ref()).await?);
             }
-            Ok(json!({"lab":lab.status()}))
+            let mut out = json!({"lab":lab.status()});
+            if keep_edits {
+                out["editsTransferred"] = true.into();
+            }
+            Ok(out)
         })
         .await
         .map_err(|_| "LAB_TASK_FAILED")?
@@ -516,10 +662,11 @@ impl Lab {
         }
         Ok(())
     }
-    async fn start(self: &Arc<Self>) -> Outcome<Process> {
+    async fn start(self: &Arc<Self>, transfer: Option<&Handoff>) -> Outcome<Process> {
         let started = Instant::now();
         let spec = self.spec.clone();
-        let owner = tokio::task::spawn_blocking(move || spec.verify())
+        let retained = transfer.map(|t| t.owner.clone());
+        let owner = tokio::task::spawn_blocking(move || spec.verify(retained))
             .await
             .map_err(|_| "STAGE_FAILED")??;
         let spec = &self.spec;
@@ -528,6 +675,13 @@ impl Lab {
         // Do not forward API keys or Java option injection from the MCP
         // client's environment. A pinned plugin still runs as the local user.
         command.env_clear();
+        let session = uuid::Uuid::new_v4();
+        if spec.revisions {
+            command.env("TICKBRIDGE_STUDIO_SESSION", session.to_string());
+            if let Some(t) = transfer {
+                command.env("TICKBRIDGE_STUDIO_PREVIOUS", t.session.to_string());
+            }
+        }
         for key in [
             "PATH",
             "SystemRoot",
@@ -593,6 +747,10 @@ impl Lab {
                 "[AgentObserver] PROJECT_READY".into(),
                 "For help, type ".into(),
             ];
+            if transfer.is_some() {
+                l.pending
+                    .push("[TickbridgeStudio] STUDIO_TRANSFER_READY".into());
+            }
             if spec.plugins.contains_key("LabShop") {
                 l.pending.push(format!(
                     "LAB_READY {} {}",
@@ -606,6 +764,7 @@ impl Lab {
         let out = tokio::spawn(self.clone().drain(child.stdout.take().unwrap(), started));
         let err = tokio::spawn(self.clone().drain(child.stderr.take().unwrap(), started));
         let mut stdin = child.stdin.take().unwrap();
+        let lease = Arc::downgrade(&owner);
         let (stop, request) = oneshot::channel();
         let (done, exited) = oneshot::channel();
         let lab = self.clone();
@@ -633,6 +792,7 @@ impl Lab {
                 "ERROR Paper exited abnormally".into()
             });
             drop(owner);
+            lab.appended.send_replace(log.seq);
             lab.phase.send_replace("stopped");
             let _ = done.send(clean);
         });
@@ -640,7 +800,7 @@ impl Lab {
             loop {
                 match *phase.borrow_and_update() {
                     "ready" => return Ok(()),
-                    "stopped" => return Err("START_FAILED"),
+                    "failed" | "stopped" => return Err("START_FAILED"),
                     _ => (),
                 }
                 phase.changed().await.map_err(|_| "START_FAILED")?;
@@ -648,12 +808,17 @@ impl Lab {
         })
         .await
         .unwrap_or(Err("START_TIMEOUT"));
-        let running = Process { stop, exited };
+        let running = Process {
+            stop,
+            exited,
+            lease,
+            session,
+        };
         if let Err(code) = result {
             let _ = self.stop(Some(running)).await;
-            return Err(Fault(
-                json!({"ok":false,"error":code,"detail":"Inspect mc_logs"}),
-            ));
+            let j = lock(&self.log);
+            return Err(Fault(json!({"ok":false,"error":code,
+                "pending":j.pending,"diagnosis":j.diagnosis(0,3,""),"detail":"Inspect mc_logs"})));
         }
         Ok(running)
     }
@@ -678,13 +843,17 @@ impl Lab {
                 let mut log = lock(&self.log);
                 if log.phase == "starting" {
                     log.pending.retain(|needle| !text.contains(needle));
-                    if log.pending.is_empty() {
+                    if startup_error(&text) {
+                        log.phase = "failed";
+                        self.phase.send_replace("failed");
+                    } else if log.pending.is_empty() {
                         log.phase = "ready";
                         log.ready_ms = Some(started.elapsed().as_millis());
                         self.phase.send_replace("ready");
                     }
                 }
                 log.append(text);
+                self.appended.send_replace(log.seq);
                 row.clear();
             }
         }
@@ -694,6 +863,19 @@ impl Lab {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn boot_failure_must_be_a_paper_error() {
+        assert!(startup_error(
+            "[10:15:12 ERROR]: Error occurred while enabling Demo v2"
+        ));
+        assert!(!startup_error(
+            "[10:15:12 INFO]: Error occurred while enabling Demo v2"
+        ));
+        assert!(!startup_error(
+            "[10:15:12 INFO]: [10:15:12 ERROR]: Error occurred while enabling Demo v2"
+        ));
+        assert!(!startup_error("[10:15:12 ERROR]: unrelated"));
+    }
     #[test]
     fn group_failures_by_message_and_active_boot() {
         let mut j = Journal::default();

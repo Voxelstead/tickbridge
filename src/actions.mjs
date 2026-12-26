@@ -41,11 +41,11 @@ export async function waitCondition(p,c,timeout,signal) {
             return actual==='minecraft:'+c.expected
           }
           actual=snap.inventory['minecraft:'+c.item]??0
-          return actual===c.count
+          return c.atLeast?actual>=c.count:actual===c.count
         }
         case 'inventory':
           actual=itemCount((b.currentWindow||b.inventory).items(),c.item)
-          return actual===c.count
+          return c.atLeast?actual>=c.count:actual===c.count
         case 'health':
           actual=b.health
           return actual>=(c.min??0) && actual<=(c.max??Infinity)

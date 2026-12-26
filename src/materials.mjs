@@ -203,22 +203,47 @@ const measured=new Map(measurements.blocks.map(({id,side,top,bottom,noise,group}
   [id,{side:hex(side),top:hex(top),bottom:hex(bottom),noise,group}]))
 function sample(name){
   if(measured.has(name))return {...measured.get(name),source:'measured'}
+  // Preserve the oxidation stage. Our measured copper references are
+  // waxed, so unwaxed blocks inherit their counterpart as a family estimate.
   const base=name.replace(/_(stairs|slab|wall)$/,'')
-  if(base!==name){
-    for(const id of [base,base+'s',base+'_planks',base+'_block']){
-      const family=measured.get(id)
-      if(family)return {source:'family',side:family.side,top:family.top}
-    }
+  const candidates=base!==name?[base,base+'s',base+'_planks',base+'_block']:[]
+  if(base.includes('copper')&&!base.startsWith('waxed_'))candidates.push('waxed_'+base)
+  const fence=name.replace(/_(fence|fence_gate)$/,'')
+  if(fence!==name&&wood[fence])candidates.push(fence+'_planks')
+  if(name.endsWith('_carpet'))candidates.push(name.slice(0,-7)+'_wool')
+  for(const id of candidates){
+    const family=measured.get(id)
+    if(family)return {source:'family',side:family.side,top:family.top,bottom:family.bottom,group:family.group}
   }
-  return {source:'estimated',side:colors.get(name)}
+  if(/_(log|stem)$/.test(name)){
+    const kind=name.replace(/^stripped_/,'').replace(/_(log|stem)$/,'')
+    if(wood[kind])return {source:'estimated',side:colors.get(name),top:'#'+wood[kind][0],bottom:'#'+wood[kind][0],group:'wood'}
+  }
+  return {source:'estimated',side:colors.get(name),group:materialGroup(name)}
+}
+
+// Broad material roles for profile filtering. Never upgrade an estimate to a
+// measured swatch just because it has the same material family.
+function materialGroup(name){
+  const form=formOf(name)
+  if(/glass/.test(name))return 'glass'
+  if(/terracotta/.test(name))return 'terracotta'
+  if(/concrete/.test(name))return 'concrete'
+  if(/wool/.test(name)||['banner','bed'].includes(form)||form==='carpet'&&!/moss/.test(name))return 'wool'
+  if(/copper|iron|chain|^gold_|anvil|lightning_rod|(^|_)lantern$/.test(name)&&!name.includes('sea_lantern'))return 'metal'
+  if(form==='plant'||form==='leaves'||/^(grass|dirt|mud|fern|moss|sand|red_sand|gravel|clay|podzol|rooted|coarse|snow|ice|pale_moss)(_|$)/.test(name)&&!/brick/.test(name))return 'natural'
+  if(Object.keys(wood).some(kind=>name.startsWith(kind+'_')||name.startsWith('stripped_'+kind+'_'))||['log','sign','fence','gate','door','trapdoor'].includes(form)&&!name.includes('nether_brick'))return 'wood'
+  if(/stone|brick|tuff|slate|prismarine|quartz|andesite|diorite|granite|calcite|basalt|obsidian|sulfur|cinnabar|_ore$/.test(name))return 'stone'
+  return 'other'
 }
 
 export const forms=['stairs','slab','wall','fence','gate','door','trapdoor','pane','glass','bars','chain','log',
   'leaves','plant','carpet','sign','banner','light','bed','trim','block']
-function formOf(name){
+export function formOf(name){
   for(const part of ['stairs','slab','wall','fence','gate','door','trapdoor','pane','glass','bars','chain','leaves','carpet','sign','banner','bed'])
     if(name===part||name.endsWith('_'+part))return part
-  if(/_(log|stem|wood|hyphae)$/.test(name))return 'log'
+  if(/_(log|stem|wood|hyphae)$/.test(name)&&!/(mushroom|pumpkin|melon)_stem/.test(name))return 'log'
+  if(/^(pale_hanging_moss|lily_of_the_valley|azure_bluet|torchflower|blue_orchid|cornflower|pink_petals|nether_sprouts|wheat|bamboo|dead_bush|lily_pad|sea_pickle|sugar_cane|cactus|cocoa|big_dripleaf|small_dripleaf|bush|dry_grass|leaf_litter|wildflowers)$/.test(name))return 'plant'
   if(/torch|lantern|candle|glowstone|end_rod|shroomlight|froglight|light$|bulb/.test(name))return 'light'
   if(/flower|sapling|potted|grass$|vine|azalea|fern|shrub|tulip|orchid|poppy|rose|bush|petals|dandelion|daisy|lilac|mushroom$|allium|coral|roots|peony|propagule/.test(name))return 'plant'
   if(/button|pressure_plate|grate|rod|pot|statue|head|skull|shelf|frame|ladder|scaffolding/.test(name))return 'trim'
@@ -298,12 +323,23 @@ export function orient(data,state,turns,mirror){
   const props={}
   for(let [key,value] of Object.entries(state.props)){
     if(key==='axis'&&turns%2&&value!=='y')value=value==='x'?'z':'x'
-    if(key==='facing')value=dir(value)
+    if(key==='facing'){
+      value=dir(value)
+      // A segment starts at the counterclockwise corner of its facing.
+      // Reflection reverses the order, making the last quarter the first.
+      const segments=state.props.flower_amount??state.props.segment_amount
+      if(mirror&&segments)value=direction[(direction.indexOf(value)+Number(segments))%4]
+    }
     if(key==='rotation')value=String(((mirror?-Number(value):Number(value))+4*turns+16)%16)
-    if(mirror&&['hinge','shape','type'].includes(key)&&/(left|right)$/.test(value))
+    if(mirror&&['hinge','shape','type','side_chain'].includes(key)&&/(left|right)$/.test(value))
       value=value.replace(/left|right/,v=>v==='left'?'right':'left')
-    if(key==='shape'&&/north|south|east|west/.test(value)||key==='orientation')
-      throwState(state)
+    if(key==='shape'&&/north|south|east|west/.test(value)){
+      const [a,b]=value.split('_').map(dir)
+      const shapes=data.blocksByName[state.name].states.find(s=>s.name==='shape').values
+      value=[a+'_'+b,b+'_'+a].find(shape=>shapes.includes(shape))
+      if(!value)throwState(state)
+    }
+    if(key==='orientation')throwState(state)
     props[dir(key)]=value
   }
   return encode(data,data.blocksByName[state.name],props)

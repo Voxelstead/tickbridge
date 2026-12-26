@@ -9,8 +9,9 @@ import { once } from 'node:events'
 import { fileURLToPath } from 'node:url'
 
 const root=fileURLToPath(new URL('../',import.meta.url))
-const live=process.argv[2]==='--lab'
-assert(process.argv.length===2||live&&process.argv.length===3,'Usage: node test/codex.mjs [--lab]')
+const flags=process.argv.slice(2)
+const live=flags.includes('--lab'),lean=flags.includes('--structured-only')
+assert(flags.length===Number(live)+Number(lean),'Usage: node test/codex.mjs [--lab] [--structured-only]')
 const codex=process.env.TICKBRIDGE_CODEX??'codex'
 const bin=resolve(process.env.TICKBRIDGE_TEST_EXE??join(root,'target','release','tickbridge'+(process.platform==='win32'?'.exe':'')))
 mkdirSync(join(root,'runtime'),{recursive:true})
@@ -23,7 +24,7 @@ const options={cwd:root,windowsHide:true,env}
 const mode=live?['--lab',execFileSync(process.execPath,
   ['tools/native-prepare.mjs','--profile','263','--studio','--static-plot'],
   {cwd:root,windowsHide:true,encoding:'utf8'}).trim()]:['--attach','examples/native-attach.json']
-const entry=execFileSync(process.execPath,['tools/mcp-config.mjs','codex','--native',...mode,'--binary',bin],options)
+const entry=execFileSync(process.execPath,['tools/mcp-config.mjs','codex','--native',...mode,'--binary',bin,...lean?['--structured-only']:[]],options)
 const toml='check_for_update_on_startup = false\n[analytics]\nenabled = false\n'+
   '[projects.'+JSON.stringify(resolve(root))+']\ntrust_level = "trusted"\n'+entry
 writeFileSync(join(home,'config.toml'),toml,{flag:'wx'})
@@ -72,8 +73,13 @@ try{
   console.log('PASS',Object.keys(status.tools).length,'tools discovered by Codex')
   const read=await request('mcpServer/resource/read',{threadId,server,uri:'tickbridge://status'})
   assert.equal(JSON.parse(read.contents[0].text).mode,live?'lab':'attach')
+  const guide=await request('mcpServer/resource/read',{threadId,server,uri:'tickbridge://guide/view'})
+  assert.match(guide.contents[0].text,/isolatedPixels/)
   const call=(tool,args)=>request('mcpServer/tool/call',{threadId,server,tool:'mc_'+tool,arguments:args})
-  const launch=(await call('status',{})).structuredContent
+  const first=await call('status',{})
+  assert.equal(first.content.some(c=>c.type==='text'),!lean)
+  const launch=first.structuredContent
+  assert.equal(Boolean(launch.structuredOnly),lean)
   assert.equal(launch.driver,'native')
   assert.ok(launch.players.every(p=>!p.connected))
   const player=launch.players[0].name
@@ -82,6 +88,10 @@ try{
   assert.equal(scene.structuredContent.plan.targeted,26)
   const image=await call('view',{player,ref:scene.structuredContent.ref,mode:'iso',width:128})
   assert.equal(image.structuredContent.render.clientPixels,false)
+  assert.equal(image.content.some(v=>v.type==='text'),!lean)
+  const bad=await call('view',{player,ref:scene.structuredContent.ref,mode:'iso',width:1})
+  assert.equal(bad.isError,true)
+  assert.equal(bad.structuredContent.error,'INVALID_WIDTH')
   assert.ok(image.content.some(v=>v.type==='image'&&v.mimeType==='image/png'&&v.data.startsWith('iVBOR')))
   console.log('PASS status resource, tool call, structured model and PNG via Codex')
   if(live)await play(call,launch,player)

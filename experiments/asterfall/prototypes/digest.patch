@@ -1,0 +1,114 @@
+diff --git a/native/state.rs b/native/state.rs
+index ca80992..7ced16a 100644
+--- a/native/state.rs
++++ b/native/state.rs
+@@ -353,6 +353,7 @@ pub struct Connection {
+ pub struct Player {
+     pub name: String,
+     pub db: Arc<Registry>,
++    pub revisions: bool,
+     pub observer: Option<(String, Option<i64>)>,
+     state: Mutex<State>,
+     pub signal: watch::Sender<()>,
+@@ -375,6 +376,7 @@ impl Player {
+         });
+         Self {
+             name: name.to_owned(),
++            revisions: cfg.studio() && cfg.lab.as_ref().is_some_and(|s| s.revise),
+             state: Mutex::new(State::new(&db, 0, 0)),
+             db,
+             observer,
+diff --git a/native/model.rs b/native/model.rs
+index d874211..13663d4 100644
+--- a/native/model.rs
++++ b/native/model.rs
+@@ -393,6 +393,44 @@ pub async fn preview(p: &Player, args: Value) -> Outcome {
+     Ok(result)
+ }
+ 
++// Compare an already reviewed, versioned patch without sending its entire
++// preimage over stdio. This fingerprint grants no authority. The Studio
++// still checks the exact baseline, ownership, proximity and final cells.
++fn fingerprint(db: &Registry, before: &Grid, after: &Grid, targets: &[u16]) -> Option<String> {
++    use sha2::{Digest, Sha256};
++    if !(1..=4096).contains(&targets.len())
++        || before.origin != after.origin
++        || before.size != after.size
++    {
++        return None;
++    }
++    let mut h = Sha256::new();
++    h.update(b"tickbridge.model.delta.v1\0");
++    for n in [db.protocol, db.data_version]
++        .into_iter()
++        .chain(before.origin)
++        .chain(before.size.map(|v| v as i32))
++    {
++        h.update(n.to_be_bytes());
++    }
++    for &pos in targets {
++        let i = usize::from(pos);
++        let (old, new) = (before.ids[i], after.ids[i]);
++        if old == UNKNOWN || new == UNKNOWN {
++            return None;
++        }
++        for n in [pos, old, new] {
++            h.update(n.to_be_bytes());
++        }
++    }
++    use std::fmt::Write;
++    let mut out = String::with_capacity(64);
++    for b in h.finalize() {
++        write!(out, "{b:02x}").ok()?;
++    }
++    Some(out)
++}
++
+ pub fn store(
+     p: &Player,
+     g: u64,
+@@ -423,6 +461,11 @@ pub fn store(
+                 "missing":targets.len()-present-conflicts-unknown});
+     }
+     let grid = Arc::new(grid);
++    if p.revisions
++        && let Some(base) = &baseline
++    {
++        counts["deltaSha256"] = json!(fingerprint(db, base, &grid, &targets));
++    }
+     let plan = Arc::new(Plan { baseline, targets });
+     let c = {
+         let mut s = p.state();
+@@ -440,6 +483,32 @@ pub fn store(
+ mod tests {
+     use super::*;
+     #[test]
++    fn versioned_model_fingerprint_matches_the_recorder() {
++        let db = Registry::load("26.3").unwrap();
++        let original = Grid {
++            origin: [-2, 96, 11],
++            size: [3, 1, 1],
++            ids: vec![1, 2, 4],
++        };
++        let mut revised = Grid {
++            origin: original.origin,
++            size: original.size,
++            ids: vec![5, 2, 0],
++        };
++        let check = |g: &Grid| fingerprint(&db, &original, g, &[0, 2]);
++        let hash = check(&revised).unwrap();
++        assert_eq!(
++            hash,
++            "7a76e712b3f03dd474b4138b2319f488b67daac6621cf24bfdda89d35cad772b"
++        );
++        revised.ids[1] = 7;
++        assert_eq!(check(&revised).unwrap(), hash);
++        revised.ids[2] = 6;
++        assert_ne!(check(&revised).unwrap(), hash);
++        revised.ids[2] = UNKNOWN;
++        assert!(check(&revised).is_none());
++    }
++    #[test]
+     fn measured_gradients_and_studio_restrictions() {
+         let db = Registry::load("26.3").unwrap();
+         let palette = lookup(

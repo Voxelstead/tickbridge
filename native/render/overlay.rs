@@ -119,7 +119,7 @@ pub(super) async fn slots(p: &Player, width: usize, pick: Option<[f64; 2]>) -> O
             return Err("NOT_CONNECTED".into());
         }
         let w = s.inventory.active();
-        if !w.synced || w.slots.is_empty() || s.inventory.pending_click {
+        if !s.inventory.view_ready() || w.slots.is_empty() {
             return Err("UNSYNCED_WINDOW".into());
         }
         let held = if w.id == 0 {
@@ -136,7 +136,7 @@ pub(super) async fn slots(p: &Player, width: usize, pick: Option<[f64; 2]>) -> O
     })
     .await??;
     let s = p.state();
-    if reference(&s) != key || s.inventory.pending_click {
+    if reference(&s) != key || !s.inventory.view_ready() {
         return Err("STALE_WINDOW".into());
     }
     result["ref"] = key.into();

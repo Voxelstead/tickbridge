@@ -69,6 +69,15 @@ async function run(kind){
     const steps=Array.from({length:12},(_,i)=>group(conditions[i%conditions.length],'g'+i)).flat()
     const batch=i=>({requestId:'batch-'+i,details:true,steps})
     for(let i=0;i<16;i++)await call('scenario',{steps})
+    // Bracket only the measured scenarios. Login, cancellation and deliberate
+    // failures otherwise dominate the cumulative handler clock.
+    const handler=async()=>(await call('status',{metrics:true})).metrics.tools.mc_scenario
+    function delta(a,b,n){
+      assert.equal(b.calls-a.calls,n)
+      assert.equal(b.errors,a.errors)
+      return {us:b.totalUs-a.totalUs,textBytes:b.textBytes-a.textBytes}
+    }
+    const first=await handler()
     const before=await sample.read(transport.pid)
     const latency=[],replay=[]
     let last
@@ -83,12 +92,14 @@ async function run(kind){
     row.elapsedMs=round(time()-t)
     const after=await sample.read(transport.pid)
     if(after)Object.assign(row,{initialRss:before.rss,finalRss:after.rss,cpuMs:round(after.cpuMs-before.cpuMs)})
+    const mid=await handler()
     for(let i=0;i<64;i++){
       const start=time()
       const result=await call('scenario',batch(trials-1))
       replay.push(time()-start)
       assert.deepEqual(result,{...last,replayed:true})
     }
+    row.handler={new:delta(first,mid,trials),replay:delta(mid,await handler(),64)}
     await call('scenario',{...batch(trials-1),details:false},'REQUEST_ID_CONFLICT')
     await call('scenario',batch(0),'RETRY_EXPIRED')
     row.batch=quantify(latency)

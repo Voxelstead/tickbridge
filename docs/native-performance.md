@@ -1,6 +1,10 @@
 # Native performance
 
-We compared Tickbridge 3.0.0 with [the unmodified 2.0.0 checkout](https://github.com/Voxelstead/tickbridge/tree/0c483f01362987dbfa2e9bfe3a03f570c62df2ff) on one Windows 11 Ryzen 5 7535HS laptop. The [paired measurements](evidence/measurements.json) and [replay commands](native-verification.md#compare-performance) include build IDs, JARs, workload sizes and limits. Keep the [historical report](performance.md) separate. Other hardware, worlds and plugins can change the outcome.
+For the **current building and play workflows**, see the [new measurements (DE)](field-study.md) and [replays](native-verification.md#building-and-play-workflows). They use the pre-study native executable as a control where it supports the task. The following older comparison uses different binaries and a different token accounting method.
+
+## Original 3.0 development measurements
+
+We compared [the original Tickbridge 3.0.0 development build](https://github.com/Voxelstead/tickbridge/tree/69c72445a99e18aa2ee49eacab456cffe33c0633) with [the unmodified 2.0.0 checkout](https://github.com/Voxelstead/tickbridge/tree/0c483f01362987dbfa2e9bfe3a03f570c62df2ff) on one Windows 11 Ryzen 5 7535HS laptop. The [paired measurements](evidence/measurements.json) and [replay commands](native-verification.md#compare-performance) include build IDs, JARs, workload sizes and limits. Keep the [historical report](performance.md) separate. Other hardware, worlds and plugins can change the outcome.
 
 The largest gains were in process startup, memory per player and local world queries. Grouping five independent predicates into one Paper read saved four ticks. A single independent snapshot still took about one tick. At eight players both systems sustained about 20 TPS. The Rust client also has a [narrower feature set](native.md) than the JS driver.
 

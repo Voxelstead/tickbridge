@@ -1,0 +1,4 @@
+# Use only on an empty, dedicated flat world with level-name=asterfall.
+# Fresh inventories, weather, game rules and time are managed by the arena.
+dedicated: true
+source: empty

@@ -1,0 +1,6 @@
+name: AsterTurns
+version: '1.0.0'
+main: aster.Turns
+api-version: '26.3'
+depend: [AgentObserver]
+description: Isolated test of BlockData transformations with no world writes or commands

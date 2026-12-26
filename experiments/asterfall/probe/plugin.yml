@@ -1,0 +1,9 @@
+name: AsterProbe
+version: '1.0.0'
+main: aster.Probe
+api-version: '26.3'
+depend: [AgentObserver]
+description: Test-only fixed standpoints and independent readback for the isolated Tickbridge fixture
+commands:
+  tbaf:
+    description: Run a named Asterfall lab check

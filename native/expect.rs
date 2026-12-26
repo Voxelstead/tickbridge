@@ -1,6 +1,8 @@
 //! Wait on actual state transitions. A cursor can prove a new event, while
 //! a matching state alone cannot establish that the last action caused it.
 use crate::{
+    inventory::Slot,
+    model::selector,
     navigation::{distance, valid},
     registry::Registry,
     server::{Fault, Outcome},
@@ -25,6 +27,10 @@ pub enum Expect {
     Inventory {
         item: String,
         count: usize,
+        #[serde(default, rename = "atLeast")]
+        at_least: bool,
+        #[serde(default)]
+        closed: bool,
     },
     Block {
         at: Pos,
@@ -100,10 +106,28 @@ pub enum Expect {
     PaperBlock {
         at: Pos,
         expected: String,
+        #[serde(default)]
+        sync: bool,
     },
     PaperInventory {
         item: String,
         count: usize,
+        #[serde(default, rename = "atLeast")]
+        at_least: bool,
+        #[serde(default)]
+        closed: bool,
+        #[serde(default)]
+        sync: bool,
+    },
+    PaperSlot {
+        slot: Slot,
+        item: String,
+        count: Option<usize>,
+        enchantments: Option<std::collections::BTreeMap<String, i32>>,
+    },
+    PaperHeld {
+        item: String,
+        slot: Option<u8>,
     },
     PaperPlugin {
         plugin: String,
@@ -114,6 +138,10 @@ pub enum Expect {
         action: String,
         target: Option<String>,
         cancelled: Option<bool>,
+        #[serde(default, rename = "followUp")]
+        follow_up: bool,
+        #[serde(skip)]
+        direct: bool,
     },
     PaperAll {
         checks: Vec<Expect>,
@@ -128,6 +156,9 @@ pub struct PaperMarker {
     after: u64,
 }
 
+pub fn block_valid(db: &Registry, expected: &str) -> bool {
+    name_valid(expected) || (expected.contains('[') && selector::select(db, expected).is_ok())
+}
 pub fn name_valid(name: &str) -> bool {
     !name.is_empty()
         && name.len() <= 96
@@ -137,7 +168,7 @@ pub fn name_valid(name: &str) -> bool {
 }
 
 impl Expect {
-    pub fn validate(&self, observer: bool) -> Outcome<()> {
+    pub fn validate(&self, observer: bool, db: &Registry) -> Outcome<()> {
         if !observer
             && (self.paper()
                 || matches!(
@@ -152,27 +183,68 @@ impl Expect {
         }
         let text = |t: &str| !t.is_empty() && t.len() <= 256;
         let ok = match self {
-            Self::Inventory { item, count } | Self::PaperInventory { item, count } => {
-                name_valid(item) && *count <= 100000
+            Self::Inventory {
+                item,
+                count,
+                at_least,
+                ..
             }
-            Self::Block { at, expected } | Self::PaperBlock { at, expected } => {
-                valid(*at) && name_valid(expected)
+            | Self::PaperInventory {
+                item,
+                count,
+                at_least,
+                ..
+            } => {
+                name_valid(item)
+                    && *count <= 100000
+                    && (!at_least || *count > 0)
+                    && (*count > 0 || db.items.contains(item))
+            }
+            Self::Block { at, expected } | Self::PaperBlock { at, expected, .. } => {
+                valid(*at) && block_valid(db, expected)
             }
             Self::PaperPosition { at, radius } => {
                 at.iter().all(|v| v.abs() < 30000000.)
                     && (0.001..=8.).contains(&radius.unwrap_or(0.25))
             }
+            Self::PaperSlot {
+                slot,
+                item,
+                count,
+                enchantments,
+            } => {
+                slot.valid()
+                    && if item == "empty" {
+                        count.is_none_or(|n| n == 0) && enchantments.is_none()
+                    } else {
+                        db.items.contains(item)
+                            && item != "air"
+                            && count.is_none_or(|n| (1..=9999).contains(&n))
+                            && enchantments.as_ref().is_none_or(|m| {
+                                m.len() <= 16
+                                    && m.keys().all(|k| {
+                                        k.len() <= 96
+                                            && k.split_once(':').is_some_and(|(namespace, name)| {
+                                                !namespace.is_empty() && !name.is_empty()
+                                            })
+                                    })
+                            })
+                    }
+            }
+            Self::PaperHeld { item, slot } => name_valid(item) && slot.is_none_or(|s| s < 9),
             Self::PaperPlugin { plugin, .. } => text(plugin),
             Self::PaperEvent {
                 since,
                 action,
                 target,
+                follow_up,
                 ..
             } => {
                 since
                     .as_ref()
                     .is_none_or(|m| text(&m.session) && text(&m.generation))
                     && name_valid(action)
+                    && (!*follow_up || matches!(action.as_str(), "attack" | "damage"))
                     && target.as_deref().is_none_or(text)
             }
             Self::PaperAll { checks } => {
@@ -180,7 +252,7 @@ impl Expect {
                     && checks.iter().all(|c| {
                         !matches!(c, Self::PaperAll { .. })
                             && c.paper()
-                            && c.validate(observer).is_ok()
+                            && c.validate(observer, db).is_ok()
                     })
             }
             Self::Position { at, radius } => {
@@ -241,19 +313,33 @@ impl Expect {
     ) -> Result<(bool, Value, &'static str), &'static str> {
         let client = "client";
         let result = match self {
-            Self::Inventory { item, count } => {
+            Self::Inventory {
+                item,
+                count,
+                at_least,
+                closed,
+            } => {
                 let inv = &s.inventory.player;
-                if !inv.synced {
+                if !s.inventory.settled() || *closed && !s.inventory.confirmed_closed() {
                     return Ok((false, Value::Null, client));
                 }
                 let n = inv.count(db, item);
-                (n == *count, n.into(), client)
+                (
+                    if *at_least { n >= *count } else { n == *count },
+                    n.into(),
+                    client,
+                )
             }
             Self::Block { at, expected } => {
-                let block = s.world.get(*at).and_then(|id| db.block(id));
+                let id = s.world.get(*at);
+                let label = if expected.contains('[') {
+                    json!(id.and_then(|id| db.label(id)))
+                } else {
+                    json!(id.and_then(|id| db.block(id)).map(|b| &b.name))
+                };
                 (
-                    block.is_some_and(|b| b.name == *expected),
-                    json!(block.map(|b| &b.name)),
+                    id.is_some_and(|id| selector::matches(db, id, expected)),
+                    label,
                     client,
                 )
             }
@@ -276,7 +362,7 @@ impl Expect {
             Self::Slot { item, count, .. } | Self::Cursor { item, count } => {
                 let inv = &s.inventory;
                 let w = inv.active();
-                if !w.synced || inv.pending_click {
+                if !inv.view_ready() {
                     return Ok((false, Value::Null, client));
                 }
                 let stack = if let Self::Slot { slot, .. } = self {
@@ -285,7 +371,7 @@ impl Expect {
                     };
                     v
                 } else {
-                    &inv.cursor
+                    &w.cursor
                 };
                 let (name, n) = stack
                     .as_ref()
@@ -310,7 +396,7 @@ impl Expect {
                     return Ok((false, Value::Null, client));
                 };
                 (
-                    s.inventory.active().synced
+                    s.inventory.view_ready()
                         && v["disabled"] == false
                         && v["base"]["name"] == *base
                         && v["result"]["name"] == *result,
@@ -328,9 +414,11 @@ impl Expect {
                 lore,
             } => {
                 let inv = &s.inventory;
-                let Some(w) = inv.menu.as_ref().filter(|w| {
-                    w.synced && !inv.pending_click && title.as_ref().is_none_or(|t| t == &w.title)
-                }) else {
+                let Some(w) = inv
+                    .menu
+                    .as_ref()
+                    .filter(|w| inv.view_ready() && title.as_ref().is_none_or(|t| t == &w.title))
+                else {
                     return Ok((false, Value::Null, client));
                 };
                 // Chest, merchant and crafting screens append 36 storage
@@ -359,7 +447,7 @@ impl Expect {
                 (found.is_some(), json!(found), client)
             }
             Self::Closed => (
-                s.inventory.menu.is_none(),
+                s.inventory.confirmed_closed() || s.inventory.closing.is_some(),
                 json!(s.inventory.menu.as_ref().map(|w| w.id)),
                 if s.inventory.closing.is_some() {
                     "predicted"
@@ -468,10 +556,44 @@ impl Expect {
             Self::PaperBlock { .. }
                 | Self::PaperPosition { .. }
                 | Self::PaperInventory { .. }
+                | Self::PaperHeld { .. }
+                | Self::PaperSlot { .. }
                 | Self::PaperPlugin { .. }
                 | Self::PaperEvent { .. }
                 | Self::PaperAll { .. }
         )
+    }
+
+    // Bind both the packet guard and the postcondition to the same player.
+    // Other events, including sweep damage in the same tick, cannot prove
+    // this particular direct attack.
+    pub fn bind_attack(&mut self, id: &mut Option<uuid::Uuid>) -> Outcome<()> {
+        let checks = match self {
+            Self::PaperAll { checks } => checks.as_mut_slice(),
+            single => std::slice::from_mut(single),
+        };
+        for check in checks {
+            if let Self::PaperEvent {
+                action,
+                target,
+                direct,
+                ..
+            } = check
+                && action == "attack"
+            {
+                if let Some(value) = target {
+                    let wanted =
+                        uuid::Uuid::parse_str(value).map_err(|_| "INVALID_EVENT_TARGET")?;
+                    if id.is_some_and(|v| v != wanted) {
+                        return Err("EVENT_TARGET_MISMATCH".into());
+                    }
+                    *id = Some(wanted);
+                }
+                *target = Some(id.ok_or("ATTACK_IDENTITY_REQUIRED")?.to_string());
+                *direct = true;
+            }
+        }
+        Ok(())
     }
 
     fn checks(&self) -> &[Self] {
@@ -483,46 +605,122 @@ impl Expect {
 
     // One nonce and tick for the entire predicate. An unarmed event only
     // needs the cursor on the first read, never the history preceding it.
-    fn selection(&self) -> (Vec<Pos>, u8) {
+    fn selection(&self) -> (Vec<Pos>, u8, Vec<Slot>) {
+        let mut slots = Vec::new();
         let mut blocks = Vec::new();
         let mut mask = 0;
         for check in self.checks() {
             match check {
-                Self::PaperBlock { at, .. } => blocks.push(*at),
-                Self::PaperInventory { .. } => mask |= 1,
+                Self::PaperBlock { at, expected, .. } => {
+                    blocks.push(*at);
+                    if expected.contains('[') {
+                        mask |= 16;
+                    }
+                }
+                Self::PaperInventory { .. } | Self::PaperHeld { .. } => mask |= 1,
+                Self::PaperSlot { slot, .. } => {
+                    mask |= 1;
+                    if !slots.contains(slot) {
+                        slots.push(*slot);
+                    }
+                }
                 Self::PaperPlugin { .. } => mask |= 2,
                 Self::PaperEvent { since: Some(_), .. } => mask |= 8,
                 _ => {}
             }
         }
-        (blocks, mask)
+        (blocks, mask, slots)
     }
 
     async fn paper_sample(&mut self, p: &Player, g: u64, before: bool) -> Outcome {
-        let (blocks, mask) = self.selection();
-        let v = crate::observer::read(p, g, &blocks, mask).await?;
-        let session = {
-            let s = p.state();
-            s.check(g)?;
-            s.session.clone()
-        };
-        let (matched, observed) = self.evaluate(&session, &v, before)?;
-        Ok(
-            json!({"source":"paper","tick":v["tick"],"observed":observed,"matched":matched,
-            "paperMarker":{"generation":v["generation"],"session":session,"after":v["eventCursor"]}}),
-        )
+        let (blocks, mask, slots) = self.selection();
+        let v = crate::observer::read_slots(p, g, &blocks, mask, &slots).await?;
+        let s = p.state();
+        s.check(g)?;
+        let (mut matched, observed) = self.evaluate(&p.db, &s.session, &v, before)?;
+        let mut result = json!({"source":"paper","tick":v["tick"],"observed":observed,
+            "paperMarker":{"generation":v["generation"],"session":s.session,"after":v["eventCursor"]}});
+        // World and inventory packets can arrive after the server read.
+        // On request require both before the next action can consume them.
+        let mut confirmations = vec![];
+        let mut block = 0;
+        for check in self.checks() {
+            if let Self::PaperBlock { at, expected, sync } = check {
+                if *sync {
+                    let id = s.world.get(*at);
+                    let agrees = if expected.contains('[') {
+                        let state = v["states"][block]
+                            .as_str()
+                            .and_then(|label| crate::model::state(&p.db, label));
+                        confirmations.push(json!([at, id.and_then(|id| p.db.label(id))]));
+                        id.is_some() && state == id
+                    } else {
+                        let client = id.and_then(|id| p.db.block(id)).map(|b| &b.name);
+                        confirmations.push(json!([at, client]));
+                        client == Some(expected)
+                    };
+                    matched &= before || agrees;
+                }
+                block += 1;
+            }
+            if let Self::PaperInventory {
+                item,
+                closed,
+                sync: true,
+                ..
+            } = check
+            {
+                let inv = &s.inventory;
+                let local = inv.settled().then(|| inv.player.count(&p.db, item));
+                let server = v["inventory"][format!("minecraft:{item}")]
+                    .as_u64()
+                    .unwrap_or(0);
+                let agrees = local.is_some_and(|n| n as u64 == server)
+                    && (!closed || inv.confirmed_closed());
+                result["storage"][item.as_str()] =
+                    json!({"client":local,"server":server,"matches":agrees});
+                // A late local packet must never turn a condition that was
+                // already true on Paper into a new server-side effect.
+                matched &= before || agrees;
+            }
+        }
+        // A newly arrived client packet cannot prove a second purchase if
+        // the desired equipment was already present on the server.
+        if !before {
+            for id in slots {
+                let local = s.inventory.slot(&p.db, &s.enchantments, id);
+                let agrees = local.as_ref() == Some(&v["slots"][id.to_string()]);
+                matched &= agrees;
+                let entry = &mut result["slots"][id.to_string()];
+                entry["matches"] = agrees.into();
+                if !agrees {
+                    entry["client"] = local.into();
+                }
+            }
+        }
+        if !confirmations.is_empty() {
+            result["clientBlocks"] = confirmations.into();
+        }
+        result["matched"] = matched.into();
+        Ok(result)
     }
 
-    fn evaluate(&mut self, session: &str, v: &Value, before: bool) -> Outcome<(bool, Value)> {
+    fn evaluate(
+        &mut self,
+        db: &Registry,
+        session: &str,
+        v: &Value,
+        before: bool,
+    ) -> Outcome<(bool, Value)> {
         let Self::PaperAll { checks } = self else {
-            return self.check_one(session, v, 0, before);
+            return self.check_one(db, session, v, 0, before);
         };
         let mut block = 0;
         let mut observed = Vec::with_capacity(checks.len());
         let mut matched = true;
         let mut old_event = false;
         for check in checks {
-            let (ok, value) = check.check_one(session, v, block, before)?;
+            let (ok, value) = check.check_one(db, session, v, block, before)?;
             block += usize::from(matches!(check, Self::PaperBlock { .. }));
             matched &= ok;
             old_event |= ok && matches!(check, Self::PaperEvent { .. });
@@ -538,6 +736,7 @@ impl Expect {
 
     fn check_one(
         &mut self,
+        db: &Registry,
         session: &str,
         v: &Value,
         block: usize,
@@ -550,30 +749,92 @@ impl Expect {
                 let point = crate::server::parse(last.clone())?;
                 distance(*at, point) <= radius.unwrap_or(0.25)
             }
-            Self::PaperInventory { item, count } => {
+            Self::PaperInventory {
+                item,
+                count,
+                at_least,
+                closed,
+                ..
+            } => {
                 last = v["inventory"][format!("minecraft:{item}")]
                     .as_u64()
                     .unwrap_or(0)
                     .into();
-                last == *count
+                let enough = if *at_least {
+                    last.as_u64().is_some_and(|n| n >= *count as u64)
+                } else {
+                    last == *count
+                };
+                enough && (!*closed || matches!(v["view"].as_str(), Some("CRAFTING" | "CREATIVE")))
+            }
+            Self::PaperSlot {
+                slot,
+                item,
+                count,
+                enchantments,
+            } => {
+                let stack = crate::observer::stack(v, *slot)?;
+                if stack["truncated"] == true {
+                    return Err("INCOMPLETE_SLOT".into());
+                }
+                last = stack.clone();
+                let wanted = if item == "empty" {
+                    item.clone()
+                } else {
+                    format!("minecraft:{item}")
+                };
+                last["name"] == wanted
+                    && count.is_none_or(|n| last["count"] == n)
+                    && enchantments.as_ref().is_none_or(|m| {
+                        let actual = last["enchantments"].as_object();
+                        m.len() == actual.map_or(0, serde_json::Map::len)
+                            && m.iter().all(|(k, lvl)| last["enchantments"][k] == *lvl)
+                    })
+            }
+            Self::PaperHeld { item, slot } => {
+                if !v["held"]["slot"].as_u64().is_some_and(|v| v < 9)
+                    || !v["held"]["item"].is_string()
+                {
+                    return Err("OBSERVER_UPGRADE_REQUIRED".into());
+                }
+                last = v["held"].clone();
+                last["item"] == format!("minecraft:{item}")
+                    && slot.is_none_or(|n| last["slot"] == n)
             }
             Self::PaperPlugin { plugin, enabled } => {
                 last = v["plugins"][plugin.as_str()]["enabled"].clone();
                 last == enabled.unwrap_or(true)
             }
             Self::PaperBlock { expected, .. } => {
-                last = v["blocks"][block].clone();
+                let state = expected.contains('[');
+                last = v[if state { "states" } else { "blocks" }][block].clone();
                 if before && last.is_null() {
                     return Err("BLOCK_NOT_OBSERVED".into());
                 }
-                last == format!("minecraft:{expected}")
+                if state {
+                    match last.as_str() {
+                        Some(label) => selector::matches(
+                            db,
+                            crate::model::state(db, label).ok_or("INVALID_OBSERVATION")?,
+                            expected,
+                        ),
+                        None => false,
+                    }
+                } else {
+                    last == format!("minecraft:{expected}")
+                }
             }
             Self::PaperEvent {
                 since,
                 action,
                 target,
                 cancelled,
+                direct,
+                follow_up,
             } => {
+                if (*direct && v["extended"] != true) || (*follow_up && v["followUp"] != true) {
+                    return Err("OBSERVER_UPGRADE_REQUIRED".into());
+                }
                 let cursor = v["eventCursor"].as_u64().ok_or("INVALID_OBSERVATION")?;
                 let since = since.get_or_insert_with(|| PaperMarker {
                     session: session.to_owned(),
@@ -589,18 +850,31 @@ impl Expect {
                 if v["droppedThrough"].as_u64().is_none_or(|n| n > since.after) {
                     return Err("EVENT_GAP".into());
                 }
-                let hit = v["events"].as_array().and_then(|events| {
-                    events.iter().find(|e| {
-                        e["seq"]
-                            .as_u64()
-                            .is_some_and(|n| n > since.after && n <= cursor)
-                            && e["action"] == *action
-                            && target.as_ref().is_none_or(|v| e["target"] == *v)
-                            && cancelled.is_none_or(|v| e["cancelled"] == v)
-                    })
+                let mut hits = v["events"].as_array().into_iter().flatten().filter(|e| {
+                    e["seq"]
+                        .as_u64()
+                        .is_some_and(|n| n > since.after && n <= cursor)
+                        && e["action"] == *action
+                        && target.as_ref().is_none_or(|v| e["target"] == *v)
+                        && cancelled.is_none_or(|v| e["cancelled"] == v)
+                        && (!*direct
+                            || (e["attacker"] == v["uuid"]
+                                && e["victim"] == e["target"]
+                                && e["cause"] == "ENTITY_ATTACK"
+                                && e["pair"] == e["seq"]))
                 });
-                last = hit.cloned().unwrap_or(Value::Null);
-                hit.is_some()
+                let hit = hits.next();
+                if (*direct || *follow_up) && hits.next().is_some() {
+                    return Err("AMBIGUOUS_EVENT".into());
+                }
+                let Some(event) = hit else {
+                    return Ok((false, Value::Null));
+                };
+                // A pre-existing event stays old even if the target is sampled
+                // only after the next action. Reject overlapping health windows.
+                let ready = !*follow_up || before || target_sample(event, v)?;
+                last = event.clone();
+                ready
             }
             _ => return Err("INVALID_EXPECTATION".into()),
         };
@@ -610,6 +884,7 @@ impl Expect {
     async fn independent(&mut self, p: &Player, g: u64, ms: u64) -> Outcome {
         let mut last = Value::Null;
         let mut delay = 50;
+        let mut evidence = serde_json::Map::new();
         let work = async {
             loop {
                 let mut sample = self.paper_sample(p, g, false).await?;
@@ -617,15 +892,22 @@ impl Expect {
                     return Ok(sample);
                 }
                 last = sample["observed"].take();
+                for key in ["storage", "clientBlocks", "slots"] {
+                    if let Some(value) = sample.get_mut(key) {
+                        evidence.insert(key.to_owned(), value.take());
+                    }
+                }
                 tokio::time::sleep(Duration::from_millis(delay)).await;
                 delay = (delay * 2).min(250);
             }
         };
         match tokio::time::timeout(Duration::from_millis(ms), work).await {
             Ok(result) => result,
-            Err(_) => Err(Fault(
-                json!({"ok":false,"error":"TIMEOUT","observed":last,"matched":false,"source":"paper"}),
-            )),
+            Err(_) => {
+                let mut v = json!({"ok":false,"error":"TIMEOUT","observed":last,"matched":false,"source":"paper"});
+                v.as_object_mut().unwrap().extend(evidence);
+                Err(Fault(v))
+            }
         }
     }
 
@@ -671,23 +953,29 @@ impl Expect {
         }
         let start = p.state().tick;
         let mut last = Value::Null;
-        let result=p.until(Duration::from_millis(timeout),|s|{
-            s.check(g)?;
-            let (matches,value,source)=self.sample(s,&p.db,since,start)?;
-            if matches{
-                let mut out=json!({"matched":true,"observed":value,"source":source,"cursor":s.seq,"marker":s.marker()});
-                if matches!(self,Self::Entity{..}) && let Some(e)=value.as_i64().and_then(|id|s.entities.get(&(id as i32))){
-                    out["uuid"]=json!(e.uuid);
-                    out["at"]=json!(e.at);
+        let result = p
+            .until(Duration::from_millis(timeout), |s| {
+                s.check(g)?;
+                let (matches, value, source) = self.sample(s, &p.db, since, start)?;
+                if matches {
+                    let mut out = json!({"matched":true,"source":source,"cursor":s.seq});
+                    out["marker"] = s.marker();
+                    if matches!(self, Self::Entity { .. })
+                        && let Some(e) = value.as_i64().and_then(|id| s.entities.get(&(id as i32)))
+                    {
+                        out["uuid"] = json!(e.uuid);
+                        out["at"] = json!(e.at);
+                    }
+                    out["observed"] = value;
+                    if self.has_ref() && s.inventory.view_ready() {
+                        out["ref"] = crate::action::reference(s).into();
+                    }
+                    return Ok(Some(out));
                 }
-                if self.has_ref() && s.inventory.active().synced && !s.inventory.pending_click {
-                    out["ref"]=crate::action::reference(s).into();
-                }
-                return Ok(Some(out));
-            }
-            last=value;
-            Ok(None)
-        }).await;
+                last = value;
+                Ok(None)
+            })
+            .await;
         match result {
             Err("TIMEOUT") => Err(Fault(
                 json!({"ok":false,"error":"TIMEOUT","observed":last,"matched":false}),
@@ -716,9 +1004,151 @@ pub fn timeout(ms: Option<u64>) -> Outcome<u64> {
     Ok(ms)
 }
 
+fn target_sample(event: &Value, snapshot: &Value) -> Outcome<bool> {
+    let next = &event["followUp"];
+    if next.as_object().is_some_and(|o| o.is_empty()) {
+        return Ok(false);
+    }
+    match next["error"].as_str() {
+        Some("AMBIGUOUS_EVENT" | "TARGET_CHANGED") => {
+            return Err(Fault(
+                json!({"ok":false,"error":next["error"],"source":"paper",
+                "tick":snapshot["tick"],"observed":event}),
+            ));
+        }
+        None if next.get("error").is_none() => (),
+        _ => return Err("INVALID_OBSERVATION".into()),
+    }
+    let valid_time = matches!(
+        (event["tick"].as_u64(), next["tick"].as_u64(), snapshot["tick"].as_u64()),
+        (Some(t),Some(after),Some(now)) if t < after && after <= now
+    );
+    if !valid_time
+        || !next["health"].as_f64().is_some_and(|n| n >= 0.)
+        || !next["gameMode"].is_string()
+    {
+        return Err("INVALID_OBSERVATION".into());
+    }
+    Ok(true)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    static DB: std::sync::LazyLock<Registry> =
+        std::sync::LazyLock::new(|| Registry::load("26.3").unwrap());
+    #[test]
+    fn lost_window_is_not_a_confirmed_close() {
+        let cfg = serde_json::from_value(json!({"host":"127.0.0.1","auth":"offline",
+            "version":"26.3","players":["Alice"]}))
+        .unwrap();
+        let packet = |s: &mut State, key, data: &[u8]| {
+            let mut playing = true;
+            crate::play::handle(
+                &DB,
+                s,
+                &mut playing,
+                key,
+                &mut crate::wire::Input(data),
+                &mut Vec::new(),
+                &cfg,
+            )
+            .unwrap();
+        };
+        let mut s = State::new(&DB, 0, 1);
+        s.inventory.closing = Some(crate::inventory::Window {
+            id: 7,
+            ..Default::default()
+        });
+        let sample = |s: &State| Expect::Closed.sample(s, &DB, 0, 0).unwrap();
+        assert_eq!(sample(&s).2, "predicted");
+        // Even a full refresh of the player's own slots cannot establish
+        // which menu is active. The server may still have window 7.
+        packet(&mut s, "container_close", &[7, 1]);
+        assert_eq!(s.stats.inventory_errors, 1);
+        assert!(!s.inventory.confirmed_closed());
+        assert!(!sample(&s).0);
+        let mut slots = vec![0, 0, 46];
+        slots.extend([0; 47]);
+        packet(&mut s, "container_set_content", &slots);
+        assert!(s.inventory.settled());
+        assert!(!s.inventory.view_ready());
+        assert!(!sample(&s).0);
+        let n = s.inventory.changes;
+        let closed = json!({"view":"CRAFTING"});
+        s.inventory.confirm_view(n - 1, &closed);
+        assert!(!sample(&s).0);
+        s.inventory.confirm_view(n, &closed);
+        assert!(s.inventory.view_ready());
+        assert!(s.inventory.confirmed_closed() && sample(&s).0);
+        packet(&mut s, "open_screen", &[3]);
+        assert!(!sample(&s).0);
+        // A later valid open and matching close restore the client view
+        // even without an observer.
+        packet(&mut s, "open_screen", &[3, 0, 8, 0, 1, b'X']);
+        assert_eq!(s.inventory.menu.as_ref().unwrap().id, 3);
+        packet(&mut s, "container_close", &[3]);
+        assert!(s.inventory.confirmed_closed() && sample(&s).0);
+    }
+    #[test]
+    fn material_and_state_conditions_share_a_snapshot() {
+        let mut check: Expect = serde_json::from_value(json!({"op":"paper_all","checks":[
+            {"op":"paper_block","at":[0,0,0],"expected":"stone_button"},
+            {"op":"paper_block","at":[1,0,0],"expected":"stone_button[powered=true,*]","sync":true}
+        ]}))
+        .unwrap();
+        check.validate(true, &DB).unwrap();
+        assert_eq!(check.selection().1, 16);
+        let mut data = json!({"blocks":["minecraft:stone_button","minecraft:stone_button"],
+            "states":["minecraft:stone_button[powered=true]","minecraft:stone_button[powered=false]"]});
+        assert!(!check.evaluate(&DB, "me", &data, true).unwrap().0);
+        data["states"][1] = "minecraft:stone_button[face=floor,powered=true]".into();
+        assert!(check.evaluate(&DB, "me", &data, false).unwrap().0);
+        assert!(!block_valid(&DB, "stone_button[powered=3,*]"));
+    }
+    #[test]
+    fn cursor_is_selected_once_and_matched_independently() {
+        let mut check: Expect = serde_json::from_value(json!({"op":"paper_all","checks":[
+            {"op":"paper_slot","slot":"cursor","item":"stick","count":3},
+            {"op":"paper_slot","slot":36,"item":"empty"}
+        ]}))
+        .unwrap();
+        check.validate(true, &DB).unwrap();
+        assert_eq!(
+            check.selection(),
+            (vec![], 1, vec![Slot::Cursor, Slot::Player(36)])
+        );
+        let mut data = json!({"slots":{"cursor":{"name":"minecraft:stick","count":3},"36":{"name":"empty","count":0}}});
+        assert!(check.evaluate(&DB, "me", &data, false).unwrap().0);
+        data["slots"]["cursor"]["count"] = 2.into();
+        assert!(!check.evaluate(&DB, "me", &data, false).unwrap().0);
+        assert!(serde_json::from_value::<Slot>(json!("36")).is_err());
+        assert!(!Slot::Player(46).valid());
+    }
+
+    #[test]
+    fn exact_player_slot_predicates_use_the_same_tick() {
+        let mut check:Expect=serde_json::from_value(json!({"op":"paper_all","checks":[
+            {"op":"paper_slot","slot":5,"item":"iron_helmet","count":1,"enchantments":{"minecraft:protection":1}},
+            {"op":"paper_slot","slot":45,"item":"empty"}
+        ]})).unwrap();
+        check.validate(true, &DB).unwrap();
+        assert_eq!(
+            check.selection(),
+            (vec![], 1, vec![Slot::Player(5), Slot::Player(45)])
+        );
+        let mut data = json!({"slots":{"5":{"name":"minecraft:iron_helmet","count":1,"enchantments":{"minecraft:protection":1}},"45":{"name":"empty","count":0}}});
+        assert!(check.evaluate(&DB, "me", &data, false).unwrap().0);
+        data["slots"]["5"]["enchantments"]["minecraft:unbreaking"] = 2.into();
+        assert!(!check.evaluate(&DB, "me", &data, false).unwrap().0);
+        data["slots"]["5"]["truncated"] = true.into();
+        assert_eq!(
+            check.evaluate(&DB, "me", &data, true).unwrap_err().0["error"],
+            "INCOMPLETE_SLOT"
+        );
+        data["slots"]["5"] = Value::Null;
+        assert!(check.evaluate(&DB, "me", &data, false).is_err());
+    }
     fn group() -> Expect {
         serde_json::from_value(json!({"op":"paper_all","checks":[
             {"op":"paper_block","at":[0,0,0],"expected":"stone"},
@@ -738,37 +1168,138 @@ mod tests {
     }
 
     #[test]
+    fn opt_in_threshold_preserves_exact_quantity_checks() {
+        let mut exact: Expect =
+            serde_json::from_value(json!({"op":"paper_inventory","item":"stick","count":4}))
+                .unwrap();
+        let mut minimum: Expect = serde_json::from_value(
+            json!({"op":"paper_inventory","item":"stick","count":4,"atLeast":true}),
+        )
+        .unwrap();
+        for n in [0, 3, 4, 5, 15] {
+            let inventory = read(0, n);
+            assert_eq!(
+                exact.evaluate(&DB, "me", &inventory, false).unwrap().0,
+                n == 4
+            );
+            assert_eq!(
+                minimum.evaluate(&DB, "me", &inventory, false).unwrap().0,
+                n >= 4
+            );
+        }
+        let never: Expect = serde_json::from_value(
+            json!({"op":"inventory","item":"stick","count":0,"atLeast":true}),
+        )
+        .unwrap();
+        assert!(never.validate(false, &DB).is_err());
+    }
+    #[test]
+    fn exact_attack_does_not_match_neighbours_sweeps_or_duplicate_events() {
+        let uuid = uuid::Uuid::from_u128(123);
+        let mut check: Expect =
+            serde_json::from_value(json!({"op":"paper_event","action":"attack"})).unwrap();
+        check.bind_attack(&mut Some(uuid)).unwrap();
+        let other = uuid::Uuid::from_u128(456);
+        assert!(check.bind_attack(&mut Some(other)).is_err());
+        let mut data = read(9, 0);
+        data["extended"] = true.into();
+        data["uuid"] = json!(other);
+        assert!(!check.evaluate(&DB, "me", &data, true).unwrap().0);
+        data["eventCursor"] = 15.into();
+        let hit = |id, target, cause| json!({"action":"attack","pair":id,"seq":id,"attacker":other,"victim":target,"target":target,"cause":cause});
+        data["events"] = json!([
+            hit(10, other, "ENTITY_ATTACK"),
+            hit(11, uuid, "ENTITY_SWEEP_ATTACK")
+        ]);
+        assert!(!check.evaluate(&DB, "me", &data, false).unwrap().0);
+        data["events"]
+            .as_array_mut()
+            .unwrap()
+            .push(hit(12, uuid, "ENTITY_ATTACK"));
+        assert_eq!(
+            check.evaluate(&DB, "me", &data, false).unwrap().1["pair"],
+            12
+        );
+        data["events"]
+            .as_array_mut()
+            .unwrap()
+            .push(hit(13, uuid, "ENTITY_ATTACK"));
+        assert_eq!(
+            check.evaluate(&DB, "me", &data, false).unwrap_err().0["error"],
+            "AMBIGUOUS_EVENT"
+        );
+    }
+    #[test]
+    fn follow_up_must_be_later_and_unambiguous() {
+        let mut event = json!({"tick":10,"followUp":{}});
+        let data = json!({"tick":12});
+        assert!(!target_sample(&event, &data).unwrap());
+        for tick in [9, 10, 11, 12, 13] {
+            event["followUp"] = json!({"tick":tick,"health":17.5,"gameMode":"SURVIVAL"});
+            assert_eq!(
+                target_sample(&event, &data).is_ok(),
+                matches!(tick, 11 | 12)
+            );
+        }
+        for error in ["AMBIGUOUS_EVENT", "TARGET_CHANGED"] {
+            event["followUp"] = json!({"error":error});
+            assert_eq!(target_sample(&event, &data).unwrap_err().0["error"], error);
+        }
+        let mut check: Expect =
+            serde_json::from_value(json!({"op":"paper_event","action":"damage","followUp":true}))
+                .unwrap();
+        check.validate(true, &DB).unwrap();
+        let mut state = read(3, 0);
+        assert_eq!(
+            check.evaluate(&DB, "me", &state, true).unwrap_err().0["error"],
+            "OBSERVER_UPGRADE_REQUIRED"
+        );
+        state["followUp"] = true.into();
+        assert!(!check.evaluate(&DB, "me", &state, true).unwrap().0);
+        state["tick"] = 12.into();
+        state["eventCursor"] = 4.into();
+        state["events"] = json!([{"seq":4,"tick":11,"action":"damage","followUp":{}}]);
+        assert!(!check.evaluate(&DB, "me", &state, false).unwrap().0);
+        assert!(check.evaluate(&DB, "me", &state, true).unwrap().0);
+        state["events"][0]["followUp"] = json!({"tick":12,"health":19.0,"gameMode":"SURVIVAL"});
+        assert!(check.evaluate(&DB, "me", &state, false).unwrap().0);
+    }
+
+    #[test]
     fn one_snapshot_and_a_strict_event_boundary() {
         let mut check = group();
-        assert!(check.validate(false).is_err());
-        check.validate(true).unwrap();
-        assert_eq!(check.selection(), (vec![[0, 0, 0], [1, 0, 0]], 3));
-        assert!(!check.evaluate("me", &read(10, 0), true).unwrap().0);
+        assert!(check.validate(false, &DB).is_err());
+        check.validate(true, &DB).unwrap();
+        assert_eq!(check.selection(), (vec![[0, 0, 0], [1, 0, 0]], 3, vec![]));
+        assert!(!check.evaluate(&DB, "me", &read(10, 0), true).unwrap().0);
         assert_eq!(check.selection().1, 11);
-        assert!(!check.evaluate("me", &read(10, 4), false).unwrap().0);
-        assert!(!check.evaluate("me", &read(11, 0), false).unwrap().0);
-        let (ok, observed) = check.evaluate("me", &read(11, 4), false).unwrap();
+        assert!(!check.evaluate(&DB, "me", &read(10, 4), false).unwrap().0);
+        assert!(!check.evaluate(&DB, "me", &read(11, 0), false).unwrap().0);
+        let (ok, observed) = check.evaluate(&DB, "me", &read(11, 4), false).unwrap();
         assert!(ok);
         assert_eq!(observed[1]["seq"], 11);
         assert_eq!(observed[2], 4);
         assert_eq!(observed[3], "minecraft:air");
         assert_eq!(
-            check.evaluate("me", &read(11, 0), true).unwrap_err().0["error"],
+            check.evaluate(&DB, "me", &read(11, 0), true).unwrap_err().0["error"],
             "EVENT_ALREADY_MATCHED"
         );
         assert_eq!(
-            check.evaluate("other", &read(11, 4), false).unwrap_err().0["error"],
+            check
+                .evaluate(&DB, "other", &read(11, 4), false)
+                .unwrap_err()
+                .0["error"],
             "STALE_MARKER"
         );
         let mut lost = read(12, 4);
         lost["droppedThrough"] = 11.into();
         assert_eq!(
-            check.evaluate("me", &lost, false).unwrap_err().0["error"],
+            check.evaluate(&DB, "me", &lost, false).unwrap_err().0["error"],
             "EVENT_GAP"
         );
         lost["blocks"][0] = Value::Null;
         assert_eq!(
-            group().evaluate("me", &lost, true).unwrap_err().0["error"],
+            group().evaluate(&DB, "me", &lost, true).unwrap_err().0["error"],
             "BLOCK_NOT_OBSERVED"
         );
     }
@@ -777,13 +1308,13 @@ mod tests {
     fn server_clock_requires_an_observer_and_is_not_a_state_assertion() {
         let server = json!({"op":"ticks","source":"paper","count":1});
         let clock: Expect = serde_json::from_value(server.clone()).unwrap();
-        assert!(clock.validate(false).is_err());
-        clock.validate(true).unwrap();
+        assert!(clock.validate(false, &DB).is_err());
+        clock.validate(true, &DB).unwrap();
         let client: Expect = serde_json::from_value(json!({"op":"ticks","count":1})).unwrap();
-        client.validate(false).unwrap();
+        client.validate(false, &DB).unwrap();
         let group: Expect =
             serde_json::from_value(json!({"op":"paper_all","checks":[server,server]})).unwrap();
-        assert!(group.validate(true).is_err());
+        assert!(group.validate(true, &DB).is_err());
     }
 
     #[test]
@@ -799,7 +1330,7 @@ mod tests {
         ] {
             let check: Expect =
                 serde_json::from_value(json!({"op":"paper_all","checks":checks})).unwrap();
-            assert!(check.validate(true).is_err());
+            assert!(check.validate(true, &DB).is_err());
         }
     }
 }

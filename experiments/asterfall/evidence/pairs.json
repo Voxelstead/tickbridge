@@ -1,0 +1,1208 @@
+{
+  "gate": [
+    {
+      "kind": "A",
+      "us": 47694,
+      "serverUs": 2947,
+      "calls": 3,
+      "argT": 2975,
+      "bodyT": 627,
+      "inB": 7480,
+      "outB": 3980
+    },
+    {
+      "kind": "B",
+      "us": 49363,
+      "serverUs": 3000,
+      "calls": 4,
+      "argT": 160,
+      "bodyT": 756,
+      "inB": 369,
+      "outB": 4642
+    },
+    {
+      "kind": "B",
+      "us": 46327,
+      "serverUs": 2304,
+      "calls": 4,
+      "argT": 156,
+      "bodyT": 747,
+      "inB": 369,
+      "outB": 4642
+    },
+    {
+      "kind": "A",
+      "us": 46179,
+      "serverUs": 2220,
+      "calls": 3,
+      "argT": 2975,
+      "bodyT": 628,
+      "inB": 7480,
+      "outB": 3980
+    },
+    {
+      "kind": "A",
+      "us": 49540,
+      "serverUs": 2671,
+      "calls": 3,
+      "argT": 2973,
+      "bodyT": 625,
+      "inB": 7480,
+      "outB": 3980
+    },
+    {
+      "kind": "B",
+      "us": 45332,
+      "serverUs": 2077,
+      "calls": 4,
+      "argT": 154,
+      "bodyT": 748,
+      "inB": 369,
+      "outB": 4642
+    },
+    {
+      "kind": "B",
+      "us": 49536,
+      "serverUs": 2535,
+      "calls": 4,
+      "argT": 151,
+      "bodyT": 744,
+      "inB": 369,
+      "outB": 4642
+    },
+    {
+      "kind": "A",
+      "us": 46954,
+      "serverUs": 2055,
+      "calls": 3,
+      "argT": 2977,
+      "bodyT": 633,
+      "inB": 7480,
+      "outB": 3980
+    },
+    {
+      "kind": "A",
+      "us": 50091,
+      "serverUs": 2068,
+      "calls": 3,
+      "argT": 2985,
+      "bodyT": 645,
+      "inB": 7480,
+      "outB": 3980
+    },
+    {
+      "kind": "B",
+      "us": 46863,
+      "serverUs": 1903,
+      "calls": 4,
+      "argT": 157,
+      "bodyT": 749,
+      "inB": 371,
+      "outB": 4642
+    },
+    {
+      "kind": "B",
+      "us": 46356,
+      "serverUs": 1850,
+      "calls": 4,
+      "argT": 156,
+      "bodyT": 753,
+      "inB": 371,
+      "outB": 4642
+    },
+    {
+      "kind": "A",
+      "us": 49101,
+      "serverUs": 2409,
+      "calls": 3,
+      "argT": 2975,
+      "bodyT": 629,
+      "inB": 7481,
+      "outB": 3980
+    },
+    {
+      "kind": "A",
+      "us": 49706,
+      "serverUs": 2045,
+      "calls": 3,
+      "argT": 2979,
+      "bodyT": 630,
+      "inB": 7481,
+      "outB": 3980
+    },
+    {
+      "kind": "B",
+      "us": 49690,
+      "serverUs": 2030,
+      "calls": 4,
+      "argT": 160,
+      "bodyT": 762,
+      "inB": 371,
+      "outB": 4642
+    },
+    {
+      "kind": "B",
+      "us": 53447,
+      "serverUs": 1537,
+      "calls": 4,
+      "argT": 161,
+      "bodyT": 761,
+      "inB": 371,
+      "outB": 4642
+    },
+    {
+      "kind": "A",
+      "us": 50113,
+      "serverUs": 1529,
+      "calls": 3,
+      "argT": 2975,
+      "bodyT": 627,
+      "inB": 7481,
+      "outB": 3980
+    },
+    {
+      "kind": "A",
+      "us": 50905,
+      "serverUs": 1707,
+      "calls": 3,
+      "argT": 2983,
+      "bodyT": 637,
+      "inB": 7481,
+      "outB": 3980
+    },
+    {
+      "kind": "B",
+      "us": 47819,
+      "serverUs": 1453,
+      "calls": 4,
+      "argT": 157,
+      "bodyT": 753,
+      "inB": 371,
+      "outB": 4642
+    },
+    {
+      "kind": "B",
+      "us": 24629,
+      "serverUs": 1626,
+      "calls": 4,
+      "argT": 155,
+      "bodyT": 752,
+      "inB": 371,
+      "outB": 4642
+    },
+    {
+      "kind": "A",
+      "us": 48927,
+      "serverUs": 1725,
+      "calls": 3,
+      "argT": 2981,
+      "bodyT": 638,
+      "inB": 7481,
+      "outB": 3980
+    },
+    {
+      "kind": "A",
+      "us": 49084,
+      "serverUs": 1573,
+      "calls": 3,
+      "argT": 2979,
+      "bodyT": 636,
+      "inB": 7481,
+      "outB": 3980
+    },
+    {
+      "kind": "B",
+      "us": 51332,
+      "serverUs": 1745,
+      "calls": 4,
+      "argT": 163,
+      "bodyT": 766,
+      "inB": 371,
+      "outB": 4642
+    },
+    {
+      "kind": "B",
+      "us": 48586,
+      "serverUs": 853,
+      "calls": 4,
+      "argT": 161,
+      "bodyT": 755,
+      "inB": 371,
+      "outB": 4640
+    },
+    {
+      "kind": "A",
+      "us": 51214,
+      "serverUs": 1112,
+      "calls": 3,
+      "argT": 2979,
+      "bodyT": 635,
+      "inB": 7481,
+      "outB": 3980
+    },
+    {
+      "kind": "A",
+      "us": 48504,
+      "serverUs": 805,
+      "calls": 3,
+      "argT": 2973,
+      "bodyT": 623,
+      "inB": 7481,
+      "outB": 3980
+    },
+    {
+      "kind": "B",
+      "us": 48905,
+      "serverUs": 830,
+      "calls": 4,
+      "argT": 154,
+      "bodyT": 743,
+      "inB": 371,
+      "outB": 4642
+    },
+    {
+      "kind": "B",
+      "us": 50029,
+      "serverUs": 1277,
+      "calls": 4,
+      "argT": 161,
+      "bodyT": 757,
+      "inB": 371,
+      "outB": 4644
+    },
+    {
+      "kind": "A",
+      "us": 49009,
+      "serverUs": 688,
+      "calls": 3,
+      "argT": 2975,
+      "bodyT": 625,
+      "inB": 7481,
+      "outB": 3980
+    },
+    {
+      "kind": "A",
+      "us": 49091,
+      "serverUs": 694,
+      "calls": 3,
+      "argT": 2979,
+      "bodyT": 631,
+      "inB": 7481,
+      "outB": 3980
+    },
+    {
+      "kind": "B",
+      "us": 48490,
+      "serverUs": 1241,
+      "calls": 4,
+      "argT": 157,
+      "bodyT": 753,
+      "inB": 371,
+      "outB": 4644
+    },
+    {
+      "kind": "B",
+      "us": 50324,
+      "serverUs": 813,
+      "calls": 4,
+      "argT": 154,
+      "bodyT": 745,
+      "inB": 371,
+      "outB": 4642
+    },
+    {
+      "kind": "A",
+      "us": 49518,
+      "serverUs": 1296,
+      "calls": 3,
+      "argT": 2987,
+      "bodyT": 650,
+      "inB": 7481,
+      "outB": 3982
+    },
+    {
+      "kind": "A",
+      "us": 50020,
+      "serverUs": 822,
+      "calls": 3,
+      "argT": 2981,
+      "bodyT": 631,
+      "inB": 7481,
+      "outB": 3980
+    },
+    {
+      "kind": "B",
+      "us": 50325,
+      "serverUs": 786,
+      "calls": 4,
+      "argT": 157,
+      "bodyT": 751,
+      "inB": 371,
+      "outB": 4642
+    },
+    {
+      "kind": "B",
+      "us": 51272,
+      "serverUs": 889,
+      "calls": 4,
+      "argT": 160,
+      "bodyT": 759,
+      "inB": 371,
+      "outB": 4642
+    },
+    {
+      "kind": "A",
+      "us": 49786,
+      "serverUs": 846,
+      "calls": 3,
+      "argT": 2985,
+      "bodyT": 642,
+      "inB": 7481,
+      "outB": 3980
+    },
+    {
+      "kind": "A",
+      "us": 50781,
+      "serverUs": 927,
+      "calls": 3,
+      "argT": 2979,
+      "bodyT": 632,
+      "inB": 7481,
+      "outB": 3980
+    },
+    {
+      "kind": "B",
+      "us": 50183,
+      "serverUs": 1179,
+      "calls": 4,
+      "argT": 157,
+      "bodyT": 750,
+      "inB": 371,
+      "outB": 4644
+    },
+    {
+      "kind": "B",
+      "us": 50019,
+      "serverUs": 1051,
+      "calls": 4,
+      "argT": 160,
+      "bodyT": 759,
+      "inB": 371,
+      "outB": 4644
+    },
+    {
+      "kind": "A",
+      "us": 50746,
+      "serverUs": 1248,
+      "calls": 3,
+      "argT": 2981,
+      "bodyT": 638,
+      "inB": 7481,
+      "outB": 3982
+    }
+  ],
+  "camera": [
+    {
+      "kind": "files",
+      "elapsed": 727414,
+      "calls": 74,
+      "us": 539984,
+      "argT": 3803,
+      "bodyT": 14316,
+      "mediaB": 150436,
+      "outB": 293842
+    },
+    {
+      "kind": "scene",
+      "elapsed": 142645,
+      "calls": 1,
+      "us": 138398,
+      "argT": 59,
+      "bodyT": 111,
+      "mediaB": 20551,
+      "outB": 28294
+    },
+    {
+      "kind": "scene",
+      "elapsed": 145097,
+      "calls": 1,
+      "us": 140716,
+      "argT": 59,
+      "bodyT": 111,
+      "mediaB": 20551,
+      "outB": 28294
+    },
+    {
+      "kind": "files",
+      "elapsed": 746155,
+      "calls": 74,
+      "us": 550381,
+      "argT": 3815,
+      "bodyT": 14340,
+      "mediaB": 150436,
+      "outB": 293842
+    },
+    {
+      "kind": "files",
+      "elapsed": 755255,
+      "calls": 74,
+      "us": 561753,
+      "argT": 3815,
+      "bodyT": 14340,
+      "mediaB": 150436,
+      "outB": 293846
+    },
+    {
+      "kind": "scene",
+      "elapsed": 145776,
+      "calls": 1,
+      "us": 140153,
+      "argT": 59,
+      "bodyT": 111,
+      "mediaB": 20551,
+      "outB": 28294
+    },
+    {
+      "kind": "scene",
+      "elapsed": 143984,
+      "calls": 1,
+      "us": 139728,
+      "argT": 59,
+      "bodyT": 111,
+      "mediaB": 20551,
+      "outB": 28294
+    },
+    {
+      "kind": "files",
+      "elapsed": 737245,
+      "calls": 74,
+      "us": 542556,
+      "argT": 3808,
+      "bodyT": 14326,
+      "mediaB": 150436,
+      "outB": 293844
+    },
+    {
+      "kind": "files",
+      "elapsed": 746267,
+      "calls": 74,
+      "us": 547756,
+      "argT": 3794,
+      "bodyT": 14298,
+      "mediaB": 150436,
+      "outB": 293844
+    },
+    {
+      "kind": "scene",
+      "elapsed": 144373,
+      "calls": 1,
+      "us": 139364,
+      "argT": 59,
+      "bodyT": 111,
+      "mediaB": 20551,
+      "outB": 28294
+    },
+    {
+      "kind": "scene",
+      "elapsed": 143934,
+      "calls": 1,
+      "us": 139649,
+      "argT": 59,
+      "bodyT": 111,
+      "mediaB": 20551,
+      "outB": 28294
+    },
+    {
+      "kind": "files",
+      "elapsed": 699309,
+      "calls": 74,
+      "us": 510859,
+      "argT": 3800,
+      "bodyT": 14310,
+      "mediaB": 150436,
+      "outB": 293838
+    },
+    {
+      "kind": "files",
+      "elapsed": 719725,
+      "calls": 74,
+      "us": 519995,
+      "argT": 3791,
+      "bodyT": 14292,
+      "mediaB": 150436,
+      "outB": 293840
+    },
+    {
+      "kind": "scene",
+      "elapsed": 144743,
+      "calls": 1,
+      "us": 139782,
+      "argT": 59,
+      "bodyT": 111,
+      "mediaB": 20551,
+      "outB": 28294
+    },
+    {
+      "kind": "scene",
+      "elapsed": 146040,
+      "calls": 1,
+      "us": 141857,
+      "argT": 59,
+      "bodyT": 111,
+      "mediaB": 20551,
+      "outB": 28294
+    },
+    {
+      "kind": "files",
+      "elapsed": 710693,
+      "calls": 74,
+      "us": 516100,
+      "argT": 3820,
+      "bodyT": 14350,
+      "mediaB": 150436,
+      "outB": 293844
+    },
+    {
+      "kind": "files",
+      "elapsed": 730094,
+      "calls": 74,
+      "us": 535728,
+      "argT": 3781,
+      "bodyT": 14272,
+      "mediaB": 150436,
+      "outB": 293842
+    },
+    {
+      "kind": "scene",
+      "elapsed": 144367,
+      "calls": 1,
+      "us": 138859,
+      "argT": 59,
+      "bodyT": 111,
+      "mediaB": 20551,
+      "outB": 28294
+    },
+    {
+      "kind": "scene",
+      "elapsed": 148850,
+      "calls": 1,
+      "us": 144147,
+      "argT": 59,
+      "bodyT": 111,
+      "mediaB": 20551,
+      "outB": 28294
+    },
+    {
+      "kind": "files",
+      "elapsed": 787387,
+      "calls": 74,
+      "us": 567908,
+      "argT": 3800,
+      "bodyT": 14310,
+      "mediaB": 150436,
+      "outB": 293846
+    },
+    {
+      "kind": "files",
+      "elapsed": 744117,
+      "calls": 74,
+      "us": 547971,
+      "argT": 3805,
+      "bodyT": 14320,
+      "mediaB": 150436,
+      "outB": 293842
+    },
+    {
+      "kind": "scene",
+      "elapsed": 145451,
+      "calls": 1,
+      "us": 141352,
+      "argT": 59,
+      "bodyT": 111,
+      "mediaB": 20551,
+      "outB": 28294
+    },
+    {
+      "kind": "scene",
+      "elapsed": 146853,
+      "calls": 1,
+      "us": 142170,
+      "argT": 59,
+      "bodyT": 111,
+      "mediaB": 20551,
+      "outB": 28294
+    },
+    {
+      "kind": "files",
+      "elapsed": 727349,
+      "calls": 74,
+      "us": 536512,
+      "argT": 3810,
+      "bodyT": 14330,
+      "mediaB": 150436,
+      "outB": 293840
+    },
+    {
+      "kind": "files",
+      "elapsed": 696120,
+      "calls": 74,
+      "us": 506628,
+      "argT": 3804,
+      "bodyT": 14318,
+      "mediaB": 150436,
+      "outB": 293842
+    },
+    {
+      "kind": "scene",
+      "elapsed": 151337,
+      "calls": 1,
+      "us": 147071,
+      "argT": 59,
+      "bodyT": 111,
+      "mediaB": 20551,
+      "outB": 28294
+    },
+    {
+      "kind": "scene",
+      "elapsed": 143828,
+      "calls": 1,
+      "us": 139527,
+      "argT": 59,
+      "bodyT": 111,
+      "mediaB": 20551,
+      "outB": 28294
+    },
+    {
+      "kind": "files",
+      "elapsed": 718758,
+      "calls": 74,
+      "us": 518108,
+      "argT": 3795,
+      "bodyT": 14300,
+      "mediaB": 150436,
+      "outB": 293840
+    },
+    {
+      "kind": "files",
+      "elapsed": 714994,
+      "calls": 74,
+      "us": 510732,
+      "argT": 3811,
+      "bodyT": 14332,
+      "mediaB": 150436,
+      "outB": 293840
+    },
+    {
+      "kind": "scene",
+      "elapsed": 139274,
+      "calls": 1,
+      "us": 135054,
+      "argT": 59,
+      "bodyT": 111,
+      "mediaB": 20551,
+      "outB": 28294
+    },
+    {
+      "kind": "scene",
+      "elapsed": 148503,
+      "calls": 1,
+      "us": 144165,
+      "argT": 59,
+      "bodyT": 111,
+      "mediaB": 20551,
+      "outB": 28294
+    },
+    {
+      "kind": "files",
+      "elapsed": 695443,
+      "calls": 74,
+      "us": 497525,
+      "argT": 3804,
+      "bodyT": 14318,
+      "mediaB": 150436,
+      "outB": 293838
+    },
+    {
+      "kind": "files",
+      "elapsed": 709624,
+      "calls": 74,
+      "us": 515424,
+      "argT": 3806,
+      "bodyT": 14322,
+      "mediaB": 150436,
+      "outB": 293842
+    },
+    {
+      "kind": "scene",
+      "elapsed": 146104,
+      "calls": 1,
+      "us": 141960,
+      "argT": 59,
+      "bodyT": 111,
+      "mediaB": 20551,
+      "outB": 28294
+    },
+    {
+      "kind": "scene",
+      "elapsed": 145965,
+      "calls": 1,
+      "us": 141703,
+      "argT": 59,
+      "bodyT": 111,
+      "mediaB": 20551,
+      "outB": 28294
+    },
+    {
+      "kind": "files",
+      "elapsed": 702740,
+      "calls": 74,
+      "us": 514674,
+      "argT": 3811,
+      "bodyT": 14310,
+      "mediaB": 150436,
+      "outB": 293842
+    },
+    {
+      "kind": "files",
+      "elapsed": 744532,
+      "calls": 74,
+      "us": 534818,
+      "argT": 3825,
+      "bodyT": 14310,
+      "mediaB": 150436,
+      "outB": 293842
+    },
+    {
+      "kind": "scene",
+      "elapsed": 144955,
+      "calls": 1,
+      "us": 140627,
+      "argT": 59,
+      "bodyT": 111,
+      "mediaB": 20551,
+      "outB": 28294
+    },
+    {
+      "kind": "scene",
+      "elapsed": 144196,
+      "calls": 1,
+      "us": 140016,
+      "argT": 59,
+      "bodyT": 111,
+      "mediaB": 20551,
+      "outB": 28294
+    },
+    {
+      "kind": "files",
+      "elapsed": 702259,
+      "calls": 74,
+      "us": 515720,
+      "argT": 3830,
+      "bodyT": 14320,
+      "mediaB": 150436,
+      "outB": 293842
+    }
+  ],
+  "primed": [
+    {
+      "kind": "files",
+      "elapsed": 264923,
+      "calls": 14,
+      "us": 173535,
+      "argT": 1134,
+      "bodyT": 1596,
+      "mediaB": 73138,
+      "outB": 109216
+    },
+    {
+      "kind": "scene",
+      "elapsed": 140797,
+      "calls": 1,
+      "us": 135648,
+      "argT": 59,
+      "bodyT": 111,
+      "mediaB": 20551,
+      "outB": 28294
+    },
+    {
+      "kind": "scene",
+      "elapsed": 147608,
+      "calls": 1,
+      "us": 142278,
+      "argT": 59,
+      "bodyT": 111,
+      "mediaB": 20551,
+      "outB": 28294
+    },
+    {
+      "kind": "files",
+      "elapsed": 254023,
+      "calls": 14,
+      "us": 164455,
+      "argT": 1134,
+      "bodyT": 1599,
+      "mediaB": 73138,
+      "outB": 109222
+    },
+    {
+      "kind": "files",
+      "elapsed": 269334,
+      "calls": 14,
+      "us": 173126,
+      "argT": 1134,
+      "bodyT": 1599,
+      "mediaB": 73138,
+      "outB": 109222
+    },
+    {
+      "kind": "scene",
+      "elapsed": 143914,
+      "calls": 1,
+      "us": 138755,
+      "argT": 59,
+      "bodyT": 111,
+      "mediaB": 20551,
+      "outB": 28294
+    },
+    {
+      "kind": "scene",
+      "elapsed": 143813,
+      "calls": 1,
+      "us": 138099,
+      "argT": 59,
+      "bodyT": 111,
+      "mediaB": 20551,
+      "outB": 28294
+    },
+    {
+      "kind": "files",
+      "elapsed": 264681,
+      "calls": 14,
+      "us": 171356,
+      "argT": 1134,
+      "bodyT": 1599,
+      "mediaB": 73138,
+      "outB": 109222
+    },
+    {
+      "kind": "files",
+      "elapsed": 244939,
+      "calls": 14,
+      "us": 155528,
+      "argT": 1134,
+      "bodyT": 1599,
+      "mediaB": 73138,
+      "outB": 109222
+    },
+    {
+      "kind": "scene",
+      "elapsed": 147354,
+      "calls": 1,
+      "us": 141895,
+      "argT": 59,
+      "bodyT": 111,
+      "mediaB": 20551,
+      "outB": 28294
+    },
+    {
+      "kind": "scene",
+      "elapsed": 144726,
+      "calls": 1,
+      "us": 138467,
+      "argT": 59,
+      "bodyT": 111,
+      "mediaB": 20551,
+      "outB": 28294
+    },
+    {
+      "kind": "files",
+      "elapsed": 255133,
+      "calls": 14,
+      "us": 163823,
+      "argT": 1134,
+      "bodyT": 1599,
+      "mediaB": 73138,
+      "outB": 109222
+    },
+    {
+      "kind": "files",
+      "elapsed": 260750,
+      "calls": 14,
+      "us": 165537,
+      "argT": 1134,
+      "bodyT": 1599,
+      "mediaB": 73138,
+      "outB": 109222
+    },
+    {
+      "kind": "scene",
+      "elapsed": 144615,
+      "calls": 1,
+      "us": 139391,
+      "argT": 59,
+      "bodyT": 111,
+      "mediaB": 20551,
+      "outB": 28294
+    },
+    {
+      "kind": "scene",
+      "elapsed": 144091,
+      "calls": 1,
+      "us": 138013,
+      "argT": 59,
+      "bodyT": 111,
+      "mediaB": 20551,
+      "outB": 28294
+    },
+    {
+      "kind": "files",
+      "elapsed": 256644,
+      "calls": 14,
+      "us": 164920,
+      "argT": 1134,
+      "bodyT": 1599,
+      "mediaB": 73138,
+      "outB": 109222
+    },
+    {
+      "kind": "files",
+      "elapsed": 249496,
+      "calls": 14,
+      "us": 159715,
+      "argT": 1134,
+      "bodyT": 1599,
+      "mediaB": 73138,
+      "outB": 109222
+    },
+    {
+      "kind": "scene",
+      "elapsed": 140251,
+      "calls": 1,
+      "us": 134763,
+      "argT": 59,
+      "bodyT": 111,
+      "mediaB": 20551,
+      "outB": 28294
+    },
+    {
+      "kind": "scene",
+      "elapsed": 143519,
+      "calls": 1,
+      "us": 138351,
+      "argT": 59,
+      "bodyT": 111,
+      "mediaB": 20551,
+      "outB": 28294
+    },
+    {
+      "kind": "files",
+      "elapsed": 245653,
+      "calls": 14,
+      "us": 157432,
+      "argT": 1134,
+      "bodyT": 1599,
+      "mediaB": 73138,
+      "outB": 109222
+    },
+    {
+      "kind": "files",
+      "elapsed": 258919,
+      "calls": 14,
+      "us": 169366,
+      "argT": 1134,
+      "bodyT": 1599,
+      "mediaB": 73138,
+      "outB": 109222
+    },
+    {
+      "kind": "scene",
+      "elapsed": 146465,
+      "calls": 1,
+      "us": 140100,
+      "argT": 59,
+      "bodyT": 111,
+      "mediaB": 20551,
+      "outB": 28294
+    },
+    {
+      "kind": "scene",
+      "elapsed": 145333,
+      "calls": 1,
+      "us": 139730,
+      "argT": 59,
+      "bodyT": 111,
+      "mediaB": 20551,
+      "outB": 28294
+    },
+    {
+      "kind": "files",
+      "elapsed": 269983,
+      "calls": 14,
+      "us": 174068,
+      "argT": 1134,
+      "bodyT": 1599,
+      "mediaB": 73138,
+      "outB": 109222
+    },
+    {
+      "kind": "files",
+      "elapsed": 251774,
+      "calls": 14,
+      "us": 162093,
+      "argT": 1134,
+      "bodyT": 1599,
+      "mediaB": 73138,
+      "outB": 109222
+    },
+    {
+      "kind": "scene",
+      "elapsed": 144336,
+      "calls": 1,
+      "us": 138155,
+      "argT": 59,
+      "bodyT": 111,
+      "mediaB": 20551,
+      "outB": 28294
+    },
+    {
+      "kind": "scene",
+      "elapsed": 143027,
+      "calls": 1,
+      "us": 137832,
+      "argT": 59,
+      "bodyT": 111,
+      "mediaB": 20551,
+      "outB": 28294
+    },
+    {
+      "kind": "files",
+      "elapsed": 244534,
+      "calls": 14,
+      "us": 154947,
+      "argT": 1134,
+      "bodyT": 1599,
+      "mediaB": 73138,
+      "outB": 109222
+    },
+    {
+      "kind": "files",
+      "elapsed": 260243,
+      "calls": 14,
+      "us": 169693,
+      "argT": 1134,
+      "bodyT": 1599,
+      "mediaB": 73138,
+      "outB": 109222
+    },
+    {
+      "kind": "scene",
+      "elapsed": 142146,
+      "calls": 1,
+      "us": 136964,
+      "argT": 59,
+      "bodyT": 111,
+      "mediaB": 20551,
+      "outB": 28294
+    },
+    {
+      "kind": "scene",
+      "elapsed": 148981,
+      "calls": 1,
+      "us": 143083,
+      "argT": 59,
+      "bodyT": 111,
+      "mediaB": 20551,
+      "outB": 28294
+    },
+    {
+      "kind": "files",
+      "elapsed": 257241,
+      "calls": 14,
+      "us": 165604,
+      "argT": 1134,
+      "bodyT": 1599,
+      "mediaB": 73138,
+      "outB": 109222
+    },
+    {
+      "kind": "files",
+      "elapsed": 246052,
+      "calls": 14,
+      "us": 151602,
+      "argT": 1134,
+      "bodyT": 1599,
+      "mediaB": 73138,
+      "outB": 109222
+    },
+    {
+      "kind": "scene",
+      "elapsed": 149746,
+      "calls": 1,
+      "us": 144641,
+      "argT": 59,
+      "bodyT": 111,
+      "mediaB": 20551,
+      "outB": 28294
+    },
+    {
+      "kind": "scene",
+      "elapsed": 145241,
+      "calls": 1,
+      "us": 138648,
+      "argT": 59,
+      "bodyT": 111,
+      "mediaB": 20551,
+      "outB": 28294
+    },
+    {
+      "kind": "files",
+      "elapsed": 250339,
+      "calls": 14,
+      "us": 157156,
+      "argT": 1134,
+      "bodyT": 1599,
+      "mediaB": 73138,
+      "outB": 109222
+    },
+    {
+      "kind": "files",
+      "elapsed": 240207,
+      "calls": 14,
+      "us": 150935,
+      "argT": 1134,
+      "bodyT": 1599,
+      "mediaB": 73138,
+      "outB": 109222
+    },
+    {
+      "kind": "scene",
+      "elapsed": 147086,
+      "calls": 1,
+      "us": 140322,
+      "argT": 59,
+      "bodyT": 111,
+      "mediaB": 20551,
+      "outB": 28294
+    },
+    {
+      "kind": "scene",
+      "elapsed": 144076,
+      "calls": 1,
+      "us": 137482,
+      "argT": 59,
+      "bodyT": 111,
+      "mediaB": 20551,
+      "outB": 28294
+    },
+    {
+      "kind": "files",
+      "elapsed": 242735,
+      "calls": 14,
+      "us": 153748,
+      "argT": 1134,
+      "bodyT": 1599,
+      "mediaB": 73138,
+      "outB": 109222
+    }
+  ]
+}

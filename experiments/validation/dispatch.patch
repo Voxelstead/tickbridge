@@ -1,0 +1,343 @@
+diff --git a/native/jobs.rs b/native/jobs.rs
+index 1348166..f268752 100644
+--- a/native/jobs.rs
++++ b/native/jobs.rs
+@@ -17,11 +17,29 @@ pub async fn compute<T: Send + 'static>(
+     work: impl FnOnce() -> T + Send + 'static,
+ ) -> Outcome<T> {
+-    let permit = COMPUTE.try_acquire().map_err(|_| "BACKPRESSURE")?;
+-    tokio::task::spawn_blocking(move || {
+-        let _slot = permit;
+-        work()
+-    })
+-    .await
+-    .map_err(|_| failure.into())
++    reserve()?.compute(failure, work).await
++}
++
++pub struct Admission(SemaphorePermit<'static>);
++pub fn reserve() -> Outcome<Admission> {
++    COMPUTE
++        .try_acquire()
++        .map(Admission)
++        .map_err(|_| "BACKPRESSURE".into())
++}
++
++impl Admission {
++    pub async fn compute<T: Send + 'static>(
++        self,
++        failure: &'static str,
++        work: impl FnOnce() -> T + Send + 'static,
++    ) -> Outcome<T> {
++        let Admission(permit) = self;
++        tokio::task::spawn_blocking(move || {
++            let _slot = permit;
++            work()
++        })
++        .await
++        .map_err(|_| failure.into())
++    }
+ }
+
+diff --git a/native/navigation/search.rs b/native/navigation/search.rs
+index b735636..f5a4eeb 100644
+--- a/native/navigation/search.rs
++++ b/native/navigation/search.rs
+@@ -19,4 +19,7 @@ pub(super) struct Footing {
+ }
+
++#[derive(Default)]
++pub(super) struct Pages(Vec<Page<Page<Node>>>);
++
+ pub(super) struct Search<'a> {
+     grid: &'a Grid,
+@@ -25,15 +28,18 @@ pub(super) struct Search<'a> {
+     // Each directory covers 16 384 cells. A short query in a large
+     // scene initializes neither nodes nor page pointers for distant cells.
+-    pages: Vec<Page<Page<Node>>>,
++    pages: &'a [Page<Page<Node>>],
+ }
+
+ impl<'a> Search<'a> {
+-    pub fn new(grid: &'a Grid, db: &'a Registry, levels: usize) -> Self {
++    pub fn new(grid: &'a Grid, db: &'a Registry, levels: usize, pages: &'a mut Pages) -> Self {
+         let area = grid.size[0] * grid.size[2];
++        pages
++            .0
++            .resize_with((area * levels).div_ceil(PAGE * PAGE), OnceCell::new);
+         Self {
+             grid,
+             db,
+             area,
+-            pages: vec![OnceCell::new(); (area * levels).div_ceil(PAGE * PAGE)],
++            pages: &pages.0,
+         }
+     }
+diff --git a/native/navigation.rs b/native/navigation.rs
+index 3433154..64199ae 100644
+--- a/native/navigation.rs
++++ b/native/navigation.rs
+@@ -173,4 +173,78 @@ fn find(
+     physics: Physics,
+ ) -> Outcome<Option<Vec<Waypoint>>> {
++    let query = Query {
++        from,
++        goal,
++        radius,
++        physics,
++    };
++    finish(advance(
++        grid,
++        db,
++        query,
++        &mut Frontier::default(),
++        expanded,
++        usize::MAX,
++    ))
++}
++
++// One rejected step between two otherwise standable cells. It is
++// evidence about the local transition only, never an instruction
++// to remove a block or proof that this is the only obstruction.
++struct Rejection {
++    distance: u32,
++    src: usize,
++    dst: usize,
++    at: usize,
++    reason: &'static str,
++}
++
++#[derive(Default)]
++struct Frontier {
++    queue: BinaryHeap<Reverse<(u32, u32, usize)>>,
++    pages: search::Pages,
++    rejected: Option<Rejection>,
++}
++
++#[derive(Clone, Copy)]
++struct Query {
++    from: Option<Waypoint>,
++    goal: Waypoint,
++    radius: u8,
++    physics: Physics,
++}
++
++enum Step {
++    Path(Vec<Waypoint>),
++    Widen,
++    Pending,
++}
++fn finish(r: Outcome<Step>) -> Outcome<Option<Vec<Waypoint>>> {
++    match r? {
++        Step::Path(path) => Ok(Some(path)),
++        Step::Widen => Ok(None),
++        Step::Pending => Err("SEARCH_FAILED".into()),
++    }
++}
++
++fn advance(
++    grid: &Grid,
++    db: &Registry,
++    query: Query,
++    work: &mut Frontier,
++    expanded: &mut usize,
++    until: usize,
++) -> Outcome<Step> {
++    let Query {
++        from,
++        goal,
++        radius,
++        physics,
++    } = query;
++    let Frontier {
++        queue,
++        pages,
++        rejected: frontier,
++    } = work;
+     let pace = physics.pace()?;
+     let [width, height, depth] = grid.size;
+@@ -206,5 +280,5 @@ fn find(
+         ]
+     };
+-    let search = search::Search::new(grid, db, levels);
++    let search = search::Search::new(grid, db, levels, pages);
+     let pass = |i| search.footing(i).map(|p| p.height);
+     let overhead = |i, n| search.overhead(i, n);
+@@ -249,18 +323,8 @@ fn find(
+         ));
+     }
+-    // One rejected step between two otherwise standable cells. It is
+-    // evidence about the local transition only, never an instruction
+-    // to remove a block or proof that this is the only obstruction.
+-    struct Frontier {
+-        distance: u32,
+-        src: usize,
+-        dst: usize,
+-        at: usize,
+-        reason: &'static str,
++    if queue.is_empty() {
++        search.node(start).cost.set(0);
++        queue.push(Reverse((heuristic(start), 0, start)));
+     }
+-    let mut frontier: Option<Frontier> = None;
+-    let mut queue = BinaryHeap::new();
+-    search.node(start).cost.set(0);
+-    queue.push(Reverse((heuristic(start), 0, start)));
+     while let Some(Reverse((_, cost, i))) = queue.pop() {
+         if cost != search.node(i).cost.get() {
+@@ -281,5 +345,5 @@ fn find(
+             }
+             path.reverse();
+-            return Ok(Some(path));
++            return Ok(Step::Path(path));
+         }
+         let (x, level, z) = (i % width, i / area, i / width % depth);
+@@ -288,5 +352,5 @@ fn find(
+         if from.is_none() && width < SIDE && (x == 0 || z == 0 || x + 1 == width || z + 1 == depth)
+         {
+-            return Ok(None);
++            return Ok(Step::Widen);
+         }
+         if *expanded >= if from.is_some() { plan::BUDGET } else { 4096 } {
+@@ -350,5 +414,5 @@ fn find(
+                     distance < b.distance || search.node(b.dst).cost.get() != u32::MAX
+                 }) {
+-                    frontier = Some(Frontier {
++                    *frontier = Some(Rejection {
+                         distance,
+                         src: i,
+@@ -433,6 +497,12 @@ fn find(
+             queue.push(Reverse((new + heuristic(j), new, j)));
+         }
++        if *expanded >= until && !queue.is_empty() {
++            return Ok(Step::Pending);
++        }
+     }
+-    if let Some(edge) = frontier.filter(|f| search.node(f.dst).cost.get() == u32::MAX) {
++    if let Some(edge) = frontier
++        .as_ref()
++        .filter(|f| search.node(f.dst).cost.get() == u32::MAX)
++    {
+         let state = grid.ids.get(edge.at).and_then(|&id| db.label(id));
+         let reason = if state.is_some() {
+@@ -524,11 +594,34 @@ pub async fn route(
+                 .capture([x - reach, y - below, z - reach], [side, h, side])
+         };
+-        let db = p.db.clone();
+-        let (route, count) = crate::jobs::compute("SEARCH_FAILED", move || {
+-            let result = find(&grid, &db, None, goal, radius, &mut expanded, physics);
+-            (result, expanded)
+-        })
+-        .await?;
+-        expanded = count;
++        let query = Query {
++            from: None,
++            goal,
++            radius,
++            physics,
++        };
++        let permit = crate::jobs::reserve()?;
++        let mut work = Frontier::default();
++        // Keep at most one short prefix on the calling thread. A queued
++        // search takes its exact frontier and the original budget with it.
++        const INLINE: usize = 12;
++        let progress = if expanded == 0 && distance <= INLINE as u32 && grid.ids.len() <= 4096 {
++            advance(&grid, &p.db, query, &mut work, &mut expanded, INLINE)
++        } else {
++            Ok(Step::Pending)
++        };
++        let route = if matches!(progress, Ok(Step::Pending)) {
++            let db = p.db.clone();
++            let (result, count) = permit
++                .compute("SEARCH_FAILED", move || {
++                    let r = advance(&grid, &db, query, &mut work, &mut expanded, usize::MAX);
++                    (finish(r), expanded)
++                })
++                .await?;
++            expanded = count;
++            result
++        } else {
++            drop(permit);
++            finish(progress)
++        };
+         let s = p.state();
+         s.check(g)?;
+@@ -1308,5 +1401,29 @@ mod tests {
+             let goal = Waypoint(8, 1., 6);
+             let full = search(&field, &db, goal, 0, &mut 0);
+-            match search(&short, &db, goal, 0, &mut 0) {
++            let mut count = 0;
++            let single = search(&short, &db, goal, 0, &mut count);
++            // Give control back after exactly one node each time. This
++            // also exercises the transition to a larger window.
++            let mut work = Frontier::default();
++            let query = Query {
++                from: None,
++                goal,
++                radius: 0,
++                physics: Physics::default(),
++            };
++            let mut spent = 0;
++            let resumed = loop {
++                let next = spent + 1;
++                match advance(&short, &db, query, &mut work, &mut spent, next) {
++                    Ok(Step::Pending) => assert_eq!(spent, next),
++                    end => break finish(end),
++                }
++            };
++            assert_eq!(spent, count);
++            assert_eq!(
++                resumed.map_err(|e| e.0),
++                single.as_ref().map(Clone::clone).map_err(|e| e.0.clone())
++            );
++            match single {
+                 Ok(None) => widened += 1,
+                 Ok(Some(route)) => {
+diff --git a/test/native-queries.mjs b/test/native-queries.mjs
+index 8ab2caf..19c111e 100644
+--- a/test/native-queries.mjs
++++ b/test/native-queries.mjs
+@@ -62,4 +62,6 @@ async function run(kind){
+     assert.equal(site.unknown,0)
+     const cost=async tool=>(await call('status',{metrics:true})).metrics.tools['mc_'+tool]
++    const resources=process.argv.includes('--resources')
++    const started=resources&&await sample.read(transport.pid)
+     for(const [name,input] of cases){
+       const path=Array.isArray(input),tool=path?'path':'survey'
+@@ -101,5 +103,36 @@ async function run(kind){
+       console.log(kind,name,data.n,data.p50,data.p95,data.handlerUs)
+     }
++    const burstProof={}
++    row.bursts={}
++    for(const [size,divisor] of [[4,0],[16,0],[16,4]]){
++      const samples=[],statusTimes=[]
++      const key=`${size}-${divisor}`
++      for(let j=0;j<(quick?16:110);j++){
++        const start=performance.now()
++        let status
++        const work=Array.from({length:size},(_,i)=>{
++          const [name,at]=cases[divisor&&(i+j)%divisor===0?3:1+((i+j)%2)]
++          return call('path',{player,at,radius:0}).then(({path,expanded,ticks})=>({name,path,expanded,ticks}))
++        })
++        const check=call('status').then(data=>{status=performance.now()-start;assert(data.players[0].connected)})
++        const [{all,elapsed}]=await Promise.all([Promise.all(work).then(all=>({all,elapsed:performance.now()-start})),check])
++        if(j>=10){samples.push(elapsed); statusTimes.push(status)}
++        for(const {name,path,expanded,ticks} of all){
++          assert.equal(sha(JSON.stringify(path)),report.hashes[name])
++          const evidence=[expanded,ticks]
++          burstProof[name]??=evidence
++          assert.deepEqual(evidence,burstProof[name])
++        }
++      }
++      const paths=stats(samples),status=stats(statusTimes)
++      console.log(kind,key,paths.p50,paths.p95,status.p50,status.p95)
++      row.bursts[key]={paths,status}
++    }
++    if(resources){
++      const ended=await sample.read(transport.pid)
++      row.resources={rss:ended.rss,cpuUs:Math.round((ended.cpuMs-started.cpuMs)*1000)}
++    }
+     await call('session',{player,op:'leave'})
++    row.burstProof=burstProof
+     row.status='pass'
+   }finally{await client.close();save()}

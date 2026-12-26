@@ -1,0 +1,403 @@
+diff --git a/native/model/delta/progress.rs b/native/model/delta/progress.rs
+index b123c3c..cc5fc1e 100644
+--- a/native/model/delta/progress.rs
++++ b/native/model/delta/progress.rs
+@@ -7,3 +7,3 @@ use crate::{
+     state::Player,
+-    world::{Grid, Pos, State, UNKNOWN},
++    world::{Blocks, Grid, Pos, State, UNKNOWN},
+ };
+@@ -110,2 +110,3 @@ pub(super) fn check(
+             s.check(witness.generation)?;
++            let world = s.world.nearby();
+             states.extend(
+@@ -113,3 +114,3 @@ pub(super) fn check(
+                     .iter()
+-                    .map(|&(_, at)| s.world.get(at).unwrap_or(UNKNOWN)),
++                    .map(|&(_, at)| world.get(at).unwrap_or(UNKNOWN)),
+             );
+diff --git a/native/motion/step.rs b/native/motion/step.rs
+index b05c5a3..2643443 100644
+--- a/native/motion/step.rs
++++ b/native/motion/step.rs
+@@ -2,3 +2,3 @@
+ //! has stricter rules and cannot use a knockback step as evidence of a path.
+-use super::{Bounds, Check, EPS, Point, Registry, World, clip};
++use super::{Blocks, Bounds, Check, EPS, Point, Registry, clip};
+
+@@ -13,3 +13,3 @@ fn reach(delta: Point) -> f64 {
+ // along the smaller one. Return the actual displacement in all three axes.
+-fn sweep(world: &World, db: &Registry, mut at: Point, mut v: Point) -> Check<Point> {
++fn sweep(world: &impl Blocks, db: &Registry, mut at: Point, mut v: Point) -> Check<Point> {
+     let axes = if v[0].abs() < v[2].abs() {
+@@ -32,3 +32,3 @@ fn sweep(world: &World, db: &Registry, mut at: Point, mut v: Point) -> Check<Poi
+ fn levels(
+-    world: &World,
++    world: &impl Blocks,
+     db: &Registry,
+@@ -67,3 +67,3 @@ fn levels(
+ pub(super) fn resolve(
+-    world: &World,
++    world: &impl Blocks,
+     db: &Registry,
+@@ -107,3 +107,3 @@ pub(super) fn resolve(
+ fn legacy(
+-    world: &World,
++    world: &impl Blocks,
+     db: &Registry,
+diff --git a/native/motion.rs b/native/motion.rs
+index b9eb28d..2a7f93d 100644
+--- a/native/motion.rs
++++ b/native/motion.rs
+@@ -9,3 +9,3 @@ use crate::{
+     wire::{Input, invalid},
+-    world::{Pos, World},
++    world::{Blocks, Pos},
+ };
+@@ -186,3 +186,3 @@ pub fn start(s: &mut State, db: &Registry, vector: Point, allowed: bool, kind: &
+         && s.flight.is_none()
+-        && advance(&s.world, db, from, v, None, s.motion.physics)
++        && advance(&s.world.nearby(), db, from, v, None, s.motion.physics)
+             .is_ok_and(|step| step.ground && step.at == from && step.v[1] <= 0.)
+@@ -248,3 +248,3 @@ impl Contact {
+ fn clip(
+-    world: &World,
++    world: &impl Blocks,
+     db: &Registry,
+@@ -315,3 +315,3 @@ struct Footing {
+ }
+-fn footing(world: &World, db: &Registry, p: Point) -> Check<Option<Footing>> {
++fn footing(world: &impl Blocks, db: &Registry, p: Point) -> Check<Option<Footing>> {
+     let Some(Contact {
+@@ -371,3 +371,3 @@ struct Step {
+ fn advance(
+-    world: &World,
++    world: &impl Blocks,
+     db: &Registry,
+@@ -443,3 +443,3 @@ impl Frame {
+             && let Some(at) = s.position
+-            && matches!(footing(&s.world, db, at), Ok(None))
++            && matches!(footing(&s.world.nearby(), db, at), Ok(None))
+         {
+@@ -459,4 +459,4 @@ impl Frame {
+         }
+-        let next = match advance(
+-            &s.world,
++        let result = advance(
++            &s.world.nearby(),
+             db,
+@@ -466,3 +466,4 @@ impl Frame {
+             s.motion.physics,
+-        ) {
++        );
++        let next = match result {
+             Ok(step) => step,
+@@ -609,3 +610,3 @@ mod tests {
+         assert_eq!(
+-            advance(&s.world, &db, p, v, None, Physics::default())
++            advance(&s.world.nearby(), &db, p, v, None, Physics::default())
+                 .unwrap()
+@@ -616,3 +617,3 @@ mod tests {
+         assert_eq!(
+-            advance(&s.world, &db, p, v, None, Physics::default())
++            advance(&s.world.nearby(), &db, p, v, None, Physics::default())
+                 .unwrap()
+@@ -621,3 +622,7 @@ mod tests {
+         );
+-        let friction = |s: &State, at| footing(&s.world, &db, at).unwrap().map(|b| b.friction);
++        let friction = |s: &State, at| {
++            footing(&s.world.nearby(), &db, at)
++                .unwrap()
++                .map(|b| b.friction)
++        };
+         assert_eq!(friction(&s, [5., 2., 4.5]), Some(0.6)); // stone wins tie
+@@ -631,3 +636,3 @@ mod tests {
+             s.world.update([4, 1, 4], id(b));
+-            assert!(footing(&s.world, &db, p).is_err());
++            assert!(footing(&s.world.nearby(), &db, p).is_err());
+         }
+@@ -646,3 +651,3 @@ mod tests {
+         let hit = [0.4, 0.439, 0.];
+-        let raised = advance(&s.world, &db, p, hit, None, Physics::default()).unwrap();
++        let raised = advance(&s.world.nearby(), &db, p, hit, None, Physics::default()).unwrap();
+         assert_eq!(raised.at, [4.9, 2.5, 4.5]);
+@@ -650,3 +655,3 @@ mod tests {
+         let landed = advance(
+-            &s.world,
++            &s.world.nearby(),
+             &db,
+@@ -661,3 +666,3 @@ mod tests {
+         let air = advance(
+-            &s.world,
++            &s.world.nearby(),
+             &db,
+@@ -671,3 +676,3 @@ mod tests {
+         let down = advance(
+-            &s.world,
++            &s.world.nearby(),
+             &db,
+@@ -682,3 +687,3 @@ mod tests {
+         s.world.update([4, 4, 4], 1);
+-        let roof = advance(&s.world, &db, p, hit, None, Physics::default()).unwrap();
++        let roof = advance(&s.world.nearby(), &db, p, hit, None, Physics::default()).unwrap();
+         assert!(roof.wall && roof.at[1] < 2.21);
+@@ -687,3 +692,3 @@ mod tests {
+         let low = advance(
+-            &s.world,
++            &s.world.nearby(),
+             &db,
+@@ -700,3 +705,11 @@ mod tests {
+             s.world.update([5, 2, 4], id(b));
+-            let out = advance(&s.world, &db, p, [1., -0.1, 0.], None, Physics::default()).unwrap();
++            let out = advance(
++                &s.world.nearby(),
++                &db,
++                p,
++                [1., -0.1, 0.],
++                None,
++                Physics::default(),
++            )
++            .unwrap();
+             assert!(out.wall && out.ground && out.at[1] == 2.);
+@@ -711,3 +724,3 @@ mod tests {
+         s.world.update([5, 2, 4], slab);
+-        let old = advance(&s.world, &legacy, p, hit, None, Physics::default()).unwrap();
++        let old = advance(&s.world.nearby(), &legacy, p, hit, None, Physics::default()).unwrap();
+         assert_eq!(old.at, raised.at);
+@@ -723,3 +736,3 @@ mod tests {
+         let stop = advance(
+-            &s.world,
++            &s.world.nearby(),
+             &db,
+@@ -735,3 +748,11 @@ mod tests {
+         s.world.update([4, 4, 4], 1);
+-        let roof = advance(&s.world, &db, from, [0., 1.5, 0.], None, Physics::default()).unwrap();
++        let roof = advance(
++            &s.world.nearby(),
++            &db,
++            from,
++            [0., 1.5, 0.],
++            None,
++            Physics::default(),
++        )
++        .unwrap();
+         assert!((roof.at[1] - 2.2).abs() < EPS);
+@@ -739,3 +760,3 @@ mod tests {
+             advance(
+-                &s.world,
++                &s.world.nearby(),
+                 &db,
+diff --git a/native/navigation.rs b/native/navigation.rs
+index c1d4aee..3433154 100644
+--- a/native/navigation.rs
++++ b/native/navigation.rs
+@@ -487,3 +487,3 @@ pub async fn route(
+             && self::distance(at, goal.center()) > 1e-5
+-            && direct(&s.world, &p.db, at, goal.center(), pace)
++            && direct(&s.world.nearby(), &p.db, at, goal.center(), pace)
+         {
+@@ -550,3 +550,3 @@ pub async fn route(
+                 let ticks = (path.len() <= MAX_WAYPOINTS)
+-                    .then(|| preflight(&s.world, &p.db, from, &path, physics))
++                    .then(|| preflight(&s.world.nearby(), &p.db, from, &path, physics))
+                     .transpose()?;
+@@ -588,3 +588,3 @@ pub async fn edge(p: &Player, g: u64, anchor: Pos, at: Pos) -> Outcome<()> {
+             || (distance(origin, from) > 0.18 && distance(goal, from) > 1e-5)
+-            || !collision::ledge(&s.world, &p.db, from, goal, anchor)
++            || !collision::ledge(&s.world.nearby(), &p.db, from, goal, anchor)
+         {
+@@ -630,3 +630,3 @@ async fn stride(
+             }
+-            let ground = collision::stride(&s.world, &p.db, from, to, anchor);
++            let ground = collision::stride(&s.world.nearby(), &p.db, from, to, anchor);
+             if to != from && !ground {
+@@ -945,6 +945,7 @@ impl Flight {
+         let at = f.points[f.next];
+-        let ground = can_stand(&s.world, db, at);
++        let world = s.world.nearby();
++        let ground = can_stand(&world, db, at);
+         if !s
+             .position
+-            .is_some_and(|from| clear_transition(&s.world, db, from, at))
++            .is_some_and(|from| clear_transition(&world, db, from, at))
+             || (!ground && (f.grounded_steps || f.next + 1 == f.points.len()))
+@@ -990,3 +991,3 @@ async fn launch(
+         }
+-        if s.teleport != teleport || !can_stand(&s.world, &p.db, from) {
++        if s.teleport != teleport || !can_stand(&s.world.nearby(), &p.db, from) {
+             return Err("POSITION_CORRECTED".into());
+@@ -997,4 +998,4 @@ async fn launch(
+         let to = target.unwrap_or(from);
+-        let (points, grounded_steps) =
+-            arc(&s.world, &p.db, from, to, s.motion.physics).ok_or("BLOCKED_OR_UNKNOWN")?;
++        let (points, grounded_steps) = arc(&s.world.nearby(), &p.db, from, to, s.motion.physics)
++            .ok_or("BLOCKED_OR_UNKNOWN")?;
+         s.flight = Some(Flight {
+@@ -1030,3 +1031,3 @@ async fn ready(p: &Player, g: u64) -> Outcome<([f32; 2], u64)> {
+         }
+-        if !can_stand(&s.world, &p.db, at) {
++        if !can_stand(&s.world.nearby(), &p.db, at) {
+             return Err("UNSAFE_START");
+diff --git a/native/region/reader.rs b/native/region/reader.rs
+index d2805b6..e1899e2 100644
+--- a/native/region/reader.rs
++++ b/native/region/reader.rs
+@@ -5,3 +5,3 @@
+ use super::{Capture, differences, same_backend};
+-use crate::world::UNKNOWN;
++use crate::world::{Blocks, UNKNOWN};
+ use crate::{
+@@ -53,5 +53,6 @@ pub(super) async fn observe(
+                     if t.targets.len() < grid.ids.len() / 32 {
++                        let world = s.world.nearby();
+                         if !t.targets.iter().all(|&idx| {
+                             let i = usize::from(idx);
+-                            s.world.get(grid.pos(i)) == Some(grid.ids[i])
++                            world.get(grid.pos(i)) == Some(grid.ids[i])
+                         }) {
+diff --git a/native/state.rs b/native/state.rs
+index 06e74e9..1e526c5 100644
+--- a/native/state.rs
++++ b/native/state.rs
+@@ -316,3 +316,9 @@ impl Guard {
+                         || (s.motion.physics.permits_stride(*from, *to)
+-                            && crate::collision::stride(&s.world, db, *from, *to, *anchor)))
++                            && crate::collision::stride(
++                                &s.world.nearby(),
++                                db,
++                                *from,
++                                *to,
++                                *anchor,
++                            )))
+             }
+diff --git a/native/studio.rs b/native/studio.rs
+index 8d95dc6..5c38aae 100644
+--- a/native/studio.rs
++++ b/native/studio.rs
+@@ -7,3 +7,3 @@ use crate::{
+     wire::{invalid, text},
+-    world::Pos,
++    world::{Blocks, Pos},
+ };
+@@ -245,4 +245,5 @@ impl Part {
+         s.check(g)?;
++        let world = s.world.nearby();
+         for c in &self.cells {
+-            let actual = s.world.get(c.at);
++            let actual = world.get(c.at);
+             if actual != Some(c.before) {
+@@ -616,2 +617,3 @@ impl Studio {
+                     s.check(g)?;
++                    let world = s.world.nearby();
+                     Ok(part
+@@ -619,3 +621,3 @@ impl Studio {
+                         .iter()
+-                        .all(|c| s.world.get(c.at) == Some(c.after))
++                        .all(|c| world.get(c.at) == Some(c.after))
+                         .then_some(()))
+diff --git a/native/world.rs b/native/world.rs
+index 0b81339..b99456d 100644
+--- a/native/world.rs
++++ b/native/world.rs
+@@ -2,3 +2,3 @@
+ use crate::wire::{Input, invalid};
+-use std::{collections::HashMap, io::Result};
++use std::{cell::Cell, collections::HashMap, io::Result};
+
+@@ -302,6 +302,9 @@ impl World {
+
+-    pub fn get(&self, [x, y, z]: Pos) -> Option<State> {
++    pub fn get(&self, at @ [x, _, z]: Pos) -> Option<State> {
++        self.read(at, self.columns.get(&[x >> 4, z >> 4])?)
++    }
++
++    fn read(&self, [x, y, z]: Pos, column: &[Section]) -> Option<State> {
+         let row = y.checked_sub(self.min_y)?;
+-        let col = self.columns.get(&[x >> 4, z >> 4])?;
+-        let id = col.get((row >> 4) as usize)?.get(index(x, row, z));
++        let id = column.get((row >> 4) as usize)?.get(index(x, row, z));
+         (usize::from(id) <= self.max_state).then_some(id)
+@@ -309,2 +312,11 @@ impl World {
+
++    /// Reuse a column lookup across nearby block reads. The borrow ends
++    /// before the next packet can edit, unload or replace any section.
++    pub fn nearby(&self) -> impl Blocks + '_ {
++        Nearby {
++            world: self,
++            columns: [const { Cell::new(None) }; 4],
++        }
++    }
++
+     pub fn update(&mut self, [x, y, z]: Pos, state: State) -> Option<State> {
+@@ -424,2 +436,27 @@ impl Blocks for World {
+
++type Column<'a> = ([i32; 2], &'a [Section]);
++
++struct Nearby<'a> {
++    world: &'a World,
++    columns: [Cell<Option<Column<'a>>>; 4],
++}
++
++impl Blocks for Nearby<'_> {
++    fn get(&self, at @ [x, _, z]: Pos) -> Option<State> {
++        // Even at a chunk corner a player can straddle four columns.
++        // Parity selects a slot, never the identity of its contents.
++        let key = [x >> 4, z >> 4];
++        let slot = &self.columns[((key[0] & 1) | ((key[1] & 1) << 1)) as usize];
++        let column = match slot.get() {
++            Some((stored, sections)) if stored == key => sections,
++            _ => {
++                let sections = self.world.columns.get(&key)?.as_ref();
++                slot.set(Some((key, sections)));
++                sections
++            }
++        };
++        self.world.read(at, column)
++    }
++}
++
+ impl Blocks for Grid {
+@@ -482,2 +519,43 @@ mod tests {
+
++    #[test]
++    fn nearby_reads_check_column_identity_and_expire_with_the_world_borrow() {
++        let mut world = World::new(34000);
++        world.reset(-64, 32).unwrap();
++        for (i, [x, z]) in [[-1, -1], [0, -1], [-1, 0], [0, 0], [2, 0], [2, 2]]
++            .into_iter()
++            .enumerate()
++        {
++            let mut data = section(i as i32 + 1);
++            data.extend(section(i as i32 + 10));
++            world.insert(x, z, Input(&data), 779, [0, 0]).unwrap();
++        }
++        let check = |world: &World| {
++            let area = world.nearby();
++            for y in [i32::MIN, -65, -64, -49, -48, -33, -32, i32::MAX] {
++                for [x, z] in [
++                    [0, 0],
++                    [0, -1],
++                    [-1, -1],
++                    [-1, 0],
++                    [32, 32],
++                    [64, 64],
++                    [32, 0],
++                    [0, 0],
++                ] {
++                    assert_eq!(area.get([x, y, z]), world.get([x, y, z]));
++                }
++            }
++        };
++        check(&world);
++        world.update([0, -64, 0], 24);
++        world.update([0, -48, 0], UNKNOWN);
++        world.unload(2, 2);
++        check(&world);
++        assert_eq!(world.nearby().get([0, -64, 0]), Some(24));
++        assert_eq!(world.nearby().get([0, -48, 0]), None);
++        assert_eq!(world.nearby().get([32, -64, 32]), None);
++        world.reset(-64, 32).unwrap();
++        assert_eq!(world.nearby().get([0, -64, 0]), None);
++    }
++
+     #[test]

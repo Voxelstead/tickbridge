@@ -7,7 +7,10 @@ import { spawnSync } from 'node:child_process'
 import { strict as assert } from 'node:assert'
 import { root, modern, driver,driverVersion } from '../src/config.mjs'
 import { artifact, binary, requireEula, java, vanillaBundle } from '../src/fixtures.mjs'
-import { stateOf, rgb, studioBlocks } from '../src/materials.mjs'
+import { stateOf, rgb, studioBlocks, formOf } from '../src/materials.mjs'
+import { shapesFor,compact,transformBox } from './native-shapes.mjs'
+import { collect,outlines } from './native-outlines.mjs'
+import { supportTags } from './native-tags.mjs'
 import { sha } from '../src/core.mjs'
 import { formats } from '../src/blockbench.mjs'
 
@@ -33,29 +36,25 @@ const air=new Set(['air','void_air','cave_air'])
 // Missing, dynamic, crossing or non-integral geometry keeps the cube fallback.
 // Movement only trusts reviewed, level surfaces with an exact one-box
 // collision shape. Renderer fallbacks and fluid-filled states never qualify.
-function floorHeights(data,name,states,collision){
+function floorHeights(data,name,states,motion){
   const slab=name.endsWith('_slab')
   const carpet=name.endsWith('_carpet')&&!name.includes('moss')
   if(!slab&&!carpet)return []
-  assert(collision.length===1||collision.length===states.length,name)
   return states.map(({id,properties:p},i)=>{
     const sample=stateOf(data,id)
     assert.equal(sample.name,name)
     assert.deepEqual(sample.props,p??{})
-    const shape=data.blockCollisionShapes.shapes[collision[collision.length===1?0:i]]
+    const shape=motion[i]
     const top=carpet?1:p.type==='bottom'?8:16
     const bottom=slab&&p.type==='top'?8:0
-    assert.deepEqual(shape,[[0,bottom/16,0,1,top/16,1]],name+' state '+id)
+    assert.deepEqual(shape,[[0,bottom*2,0,32,top*2,32]],name+' state '+id)
     return slab&&p.waterlogged!=='false'?0:top
   })
 }
 
-function blockGeometry(data,shapes,lookup,name,states){
-  function intern(parts){
-    const key=JSON.stringify(parts)
-    if(!lookup.has(key))lookup.set(key,shapes.push(parts))
-    return lookup.get(key)
-  }
+const cube=parts=>parts?.length===1&&parts[0].join(',')==='0,0,0,32,32,32'
+function blockGeometry(name,states,probe,encode){
+  const intern=parts=>encode(parts.map(box=>box.map(v=>v*2)))
   if(name==='snow')return states.map(({properties:p})=>{
     const height=Number(p.layers)*2
     assert(Number.isInteger(height)&&height>=2&&height<=16)
@@ -78,28 +77,25 @@ function blockGeometry(data,shapes,lookup,name,states){
     }
     return list.length?intern(list):0
   })
-  if(foliage.has(name))return [intern([[2,0,7,14,12,9],[7,0,2,9,12,14]])]
-  const source=data.blockCollisionShapes
-  const list=source?.blocks[name]
-  const ids=Array.isArray(list)?list:[list]
-  const original=data.blocksByName[name]
-  if(!original||original.minStateId!==states[0].id||original.maxStateId!==states.at(-1).id||
-    (ids.length!==1&&ids.length!==states.length))return []
-  const boxes=ids.map(id=>source?.shapes[id])
-  if(!boxes.some(b=>b?.length))return []
-  const indices=boxes.map(box=>{
-    if(!box?.length||box.length>8||box.some(b=>b.length!==6||b.some(v=>!Number.isInteger(16*v)||v<0||v>1)))return 0
-    const parts=box.map(row=>row.map(v=>v*16))
-    if(JSON.stringify(parts)==='[[0,0,0,16,16,16]]')return 0
-    return intern(parts)
+  // A segment occupies a corner. The server interaction outline is
+  // a bounding box, which loses the empty fourth corner at count three.
+  // Recover the L from the measured half and opposite first quarter.
+  const segments=['flower_amount','segment_amount'].find(k=>states[0].properties?.[k])
+  if(segments)return states.map(({properties:p},i)=>{
+    if(p[segments]!=='3')return encode(probe.shapes[i])
+    const parts=count=>probe.shapes[states.findIndex(({properties:q})=>
+      q.facing===p.facing&&q[segments]===count)]
+    return encode([...parts('2'),...parts('1').map(b=>transformBox(b,2,32))])
   })
-  if(!indices.some(Boolean))return []
-  if(ids.length>1)for(const state of states){
-    const sample=stateOf(data,state.id)
-    assert.equal(sample.name,name)
-    assert.deepEqual(sample.props,state.properties??{},name+' state '+state.id)
-  }
-  return indices
+  if(foliage.has(name))return [intern([[2,0,7,14,12,9],[7,0,2,9,12,14]])]
+  // A nonempty static outline is a better schematic for small details
+  // (buttons, rails, switches) than an entire cube. Preserve air, special
+  // decorations above and the opaque fallback for unresolved states.
+  const indices=probe.motion.map((shape,i)=>{
+    const parts=shape?.length&&shape.every(b=>b[4]<=32)?shape:probe.shapes[i]
+    return !parts?.length||cube(parts)?0:encode(parts)
+  })
+  return indices.some(Boolean)?compact(indices):[]
 }
 const reportDir=v=>join(root,'runtime','reports',v)
 if(process.argv.includes('--generate')){
@@ -115,6 +111,7 @@ if(process.argv.includes('--generate')){
       '-DbundlerMainClass=net.minecraft.data.Main','-jar',jar,'--reports'],
       {cwd:base,windowsHide:true,stdio:'inherit',timeout:180000})
     assert.equal(result.status,0)
+    await collect(version,modern[version],base)
   }
 }
 
@@ -157,8 +154,20 @@ for(const version of versions){
   const {data}=driver({server:version,client,protocol,id:protocol>=778?'264':protocol>775?'263':'261'})
   const packets=protocol===766?olderPackets(data):read('packets')
   assert.equal(data.version.dataVersion,info.world_version)
-  const shapes=[],lookup=new Map()
+  const inspect=outlines(version,base),{generate,encode,shapes,transforms}=shapesFor(data)
   let next=0
+  // Many materials share the entire ordered state space (stairs, rails,
+  // wood families). Share only byte-for-byte identical property orders,
+  // shapes and behaviour. Start/default IDs remain local to each material.
+  const medium=[],layouts=[],seen=new Map()
+  function layout(values){
+    const key=JSON.stringify(values)
+    if(!seen.has(key)){
+      seen.set(key,layouts.length)
+      layouts.push(values)
+    }
+    return seen.get(key)
+  }
   const blocks=Object.entries(read('blocks')).sort((a,b)=>a[1].states[0].id-b[1].states[0].id).map(([key,b])=>{
     const name=key.slice(10),start=next
     // Report key order and value order vary across generators. Derive both
@@ -177,20 +186,31 @@ for(const version of versions){
     const original=data.blocksByName[name]
     const swatch=original&&stateOf(data,original.defaultState)
     // Only trust an exact, constant full-cube collision box for walking.
-    const shape=data.blockCollisionShapes?.blocks[name]
-    const full=typeof shape==='number'&&JSON.stringify(data.blockCollisionShapes.shapes[shape])==='[[0,0,0,1,1,1]]'
-    const safe=full&&!/magma|ice|cactus|leaves|campfire|powder_snow|slime_block|honey_block|soul_sand/.test(name)
-    const collision=Array.isArray(shape)?shape:[shape]
-    const through=air.has(name)||(foliage.has(name)&&original?.minStateId===start&&
-      (collision.length===1||collision.length===b.states.length)&&collision.every(n=>data.blockCollisionShapes.shapes[n]?.length===0))
-    const geometry=blockGeometry(data,shapes,lookup,name,b.states)
+    const probe=inspect(name,b.states)
+    medium.push(...probe.medium)
+    const full=probe.motion.every(cube)
+    const safe=full&&probe.friction===0.6&&probe.speed===1&&!/magma|ice|cactus|leaves|campfire|powder_snow|slime_block|honey_block|soul_sand/.test(name)
+    const through=air.has(name)||foliage.has(name)&&probe.motion.every(n=>n?.length===0)
+    const geometry=compact(blockGeometry(name,b.states,probe,encode))
     const defaults=b.states.filter(s=>s.default)
     assert.equal(defaults.length,1,name+' default state')
     const palette=studio.has(name)&&full&&swatch?.swatch.source==='measured'
-    return [name,start,safe,rgb(swatch?.swatch.top??swatch?.color??'#99918a'),props,defaults[0].id,studio.has(name),palette,through,geometry,
-      floorHeights(data,name,b.states,collision)]
+    const top=swatch?.swatch.top??swatch?.color??'#99918a'
+    const side=swatch?.swatch.side??swatch?.color??top
+    const sample=swatch?.swatch
+    const [motion,turns,outline]=generate(name,b.states,probe,studio.has(name))
+    const group=layout([props,geometry,floorHeights(data,name,b.states,probe.motion),motion,turns,outline,
+      compact(probe.features),probe.occlusion.every(v=>v?.length===0)?[]:compact(probe.occlusion.map(encode))])
+    return [name,start,safe,rgb(top),group,defaults[0].id,studio.has(name),palette,through,
+      [rgb(side),rgb(sample?.bottom??side),sample?.group??'other',sample?.source??'estimated',formOf(name),sample?.noise??null],
+      probe.friction,probe.speed,probe.bounce]
   })
-  const value={blocks,shapes,items:ids('item'),entities:ids('entity_type'),components:ids('data_component_type'),menus:ids('menu'),
+  // Geometry is encoded in 32nds (chains, thin bars). Keep conservative
+  // floor heights in 16ths, and collision independent of visual fallbacks.
+  const tags=supportTags(version,protocol,base,blocks)
+  assert.equal(medium.length,next)
+  const value={blocks,layouts,medium,tags,shapes,transforms,items:ids('item'),attributes:ids('attribute'),entities:ids('entity_type'),components:ids('data_component_type'),menus:ids('menu'),
+    ...(protocol===766?{enchantments:ids('enchantment').map(k=>'minecraft:'+k)}:{}),
     sounds:ids('sound_event'),particles:ids('particle_type'),displays:protocol<768?[]:ids('slot_display'),
     recipes:ids(protocol<768?'recipe_serializer':'recipe_display'),
     inbound:names(packets.play.clientbound),outbound:names(packets.play.serverbound),

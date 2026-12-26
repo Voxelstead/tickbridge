@@ -46,12 +46,12 @@ export const action = z.discriminatedUnion('op',[
 ])
 export const condition = z.discriminatedUnion('op',[
   op('position',{at:xyz,radius:z.number().min(0.1).max(8).default(1.5)}),
-  op('inventory',{item:name,count:z.number().int().min(0).max(100000)}),
+  op('inventory',{item:name,count:z.number().int().min(0).max(100000),atLeast:z.boolean().optional()}),
   op('menu',{item:name,slot:slot.optional()}),
   op('locator',{selector}),
   op('closed'),op('block',{at:xyz,expected:name}),
   op('paper_block',{at:xyz,expected:name}),
-  op('paper_inventory',{item:name,count:z.number().int().min(0).max(100000)}),
+  op('paper_inventory',{item:name,count:z.number().int().min(0).max(100000),atLeast:z.boolean().optional()}),
   op('paper_event',{since:paperMarker,action:name,target:text.optional(),cancelled:z.boolean().optional()}),
   op('paper_tick',{generation:z.string().uuid(),atLeast:z.number().int()}),
   op('paper_plugin',{plugin:z.string().min(1).max(64),enabled:z.boolean().default(true)}),

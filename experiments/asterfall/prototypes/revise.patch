@@ -1,0 +1,425 @@
+diff --git a/native/studio.rs b/native/studio.rs
+index 93a838b..d124e3c 100644
+--- a/native/studio.rs
++++ b/native/studio.rs
+@@ -22,6 +22,36 @@ pub const CHANNEL: &str = "tickbridge:studio";
+ pub struct Studio {
+     signer: Hmac<Sha256>,
+     sequence: AtomicI32,
++    revise: bool,
++}
++
++#[derive(Clone, Copy, PartialEq, Eq)]
++#[repr(u8)]
++enum Action {
++    Apply = 0,
++    Undo = 1,
++    Revise = 2,
++}
++impl Action {
++    fn parse(name: &str, can_revise: bool) -> Outcome<Self> {
++        match name {
++            "apply" => Ok(Self::Apply),
++            "undo" => Ok(Self::Undo),
++            "revise" if can_revise => Ok(Self::Revise),
++            _ => Err("INVALID_OPERATION".into()),
++        }
++    }
++
++    fn accepts(self, prior: u16, target: u16, observed: u16) -> bool {
++        if prior == UNKNOWN || target == UNKNOWN {
++            return false;
++        }
++        if self == Self::Revise {
++            return prior != target && observed == prior;
++        }
++        (prior == 0 || prior == target)
++            && observed == if self == Self::Undo { target } else { prior }
++    }
+ }
+ 
+ #[derive(Deserialize)]
+@@ -32,8 +62,11 @@ struct Request {
+ }
+ 
+ impl Studio {
+-    pub fn load(path: &Path) -> std::io::Result<Self> {
++    pub fn load(path: &Path, revise: bool) -> std::io::Result<Self> {
+         let config = std::fs::read_to_string(path)?;
++        if revise && !config.lines().any(|line| line == "owned-revisions: true") {
++            return Err(invalid("missing operator grant for Studio revisions"));
++        }
+         let key = config
+             .lines()
+             .next()
+@@ -50,6 +83,7 @@ impl Studio {
+             Hmac::<Sha256>::new_from_slice(&bytes).map_err(|_| invalid("invalid Studio key"))?;
+         Ok(Self {
+             signer,
++            revise,
+             sequence: AtomicI32::new(0),
+         })
+     }
+@@ -59,8 +93,10 @@ impl Studio {
+         p: &Player,
+         c: &Capture,
+         nonce: &str,
+-        undo: bool,
++        action: Action,
+     ) -> Outcome<(Vec<u8>, usize)> {
++        let undo = action == Action::Undo;
++        let revise = action == Action::Revise;
+         let plan = c.plan.as_ref().ok_or("MODEL_REQUIRED")?;
+         let base = plan.baseline.as_ref().ok_or("SURVEY_REQUIRED")?;
+         if !(1..=4096).contains(&plan.targets.len()) || c.grid.size.iter().any(|&v| v > 64) {
+@@ -79,7 +115,7 @@ impl Studio {
+             message.extend_from_slice(s.uuid.as_bytes());
+             message.extend_from_slice(nonce.as_bytes());
+             message.extend_from_slice(c.id.as_bytes());
+-            message.push(u8::from(undo));
++            message.push(action as u8);
+             if message.len() != 113 {
+                 return Err("INVALID_ID".into());
+             }
+@@ -89,10 +125,7 @@ impl Studio {
+                 let id = c.grid.ids[i];
+                 let prior = base.ids[i];
+                 let observed = s.world.get(at).ok_or("UNLOADED")?;
+-                if prior == UNKNOWN
+-                    || (prior != 0 && prior != id)
+-                    || observed != if undo { id } else { prior }
+-                {
++                if !action.accepts(prior, id, observed) {
+                     return Err("STALE_EDIT".into());
+                 }
+                 if prior != id {
+@@ -108,6 +141,14 @@ impl Studio {
+                         rows.push((pos - origin) as u8)
+                     }
+                     rows.push(code as u8 | if prior == id { 128 } else { 0 });
++                    if revise {
++                        let n = palette.len();
++                        let prev = *palette.entry(prior).or_insert(n);
++                        if prev >= 96 {
++                            return Err("STUDIO_LIMIT".into());
++                        }
++                        rows.push(prev as u8);
++                    }
+                 }
+             }
+         }
+@@ -119,6 +160,10 @@ impl Studio {
+             message.push(palette.len() as u8);
+             let mut labels = vec![String::new(); palette.len()];
+             for (id, i) in palette {
++                if revise && id == 0 {
++                    labels[i] = "air".to_owned();
++                    continue;
++                }
+                 let b =
+                     p.db.block(id)
+                         .filter(|b| b.studio_state(id))
+@@ -148,18 +193,15 @@ impl Studio {
+     }
+     pub async fn construct(&self, p: &Player, args: Value) -> Outcome {
+         let Request { op, r#ref } = parse(args)?;
+-        let undo = match op.as_str() {
+-            "apply" => false,
+-            "undo" => true,
+-            _ => return Err("INVALID_OPERATION".into()),
+-        };
++        let action = Action::parse(&op, self.revise)?;
++        let undo = action == Action::Undo;
+         let c = Region {
+             r#ref: Some(r#ref),
+             ..Default::default()
+         }
+         .capture(p)?;
+         let nonce = uuid::Uuid::new_v4().to_string();
+-        let (packet, changes) = self.packet(p, &c, &nonce, undo)?;
++        let (packet, changes) = self.packet(p, &c, &nonce, action)?;
+         let plan = c.plan.as_ref().ok_or("MODEL_REQUIRED")?;
+         let baseline = plan.baseline.as_ref().ok_or("SURVEY_REQUIRED")?;
+         let g = c.generation;
+@@ -205,3 +247,32 @@ fn matches(s: &State, grid: &Grid, targets: &[u16]) -> bool {
+         s.world.get(grid.pos(i)) == Some(grid.ids[i])
+     })
+ }
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++    #[test]
++    fn offline_revisions_are_explicit_and_opt_in() {
++        assert!(Action::parse("revise", false).is_err());
++        assert!(matches!(Action::parse("revise", true), Ok(Action::Revise)));
++        for a in [Action::Apply, Action::Undo] {
++            assert!(!a.accepts(1, 2, 1));
++            assert!(!a.accepts(1, 0, 1));
++            assert!(a.accepts(2, 2, 2));
++        }
++        let a = Action::Revise;
++        assert!(a.accepts(0, 2, 0));
++        assert!(a.accepts(1, 2, 1));
++        assert!(a.accepts(2, 0, 2));
++        for (old, new, current) in [
++            (1, 2, 2),
++            (1, 2, 3),
++            (1, 1, 1),
++            (UNKNOWN, 1, UNKNOWN),
++            (0, UNKNOWN, 0),
++            (0, 2, UNKNOWN),
++        ] {
++            assert!(!a.accepts(old, new, current));
++        }
++    }
++}
+diff --git a/native/server.rs b/native/server.rs
+index ab204c1..f6c9d2a 100644
+--- a/native/server.rs
++++ b/native/server.rs
+@@ -136,6 +136,9 @@ impl Server {
+             "capabilities":{"lifecycle":self.lab.is_some(),"studio":c.studio(),"observer":c.observer},"players":players});
+         if let Some(lab) = &self.lab {
+             result["lab"] = lab.status();
++            if c.studio() && c.lab.as_ref().is_some_and(|spec| spec.revise) {
++                result["capabilities"]["revise"] = json!(true);
++            }
+             if let Some(item) = self.cfg.order_item() {
+                 result["grants"]["orderItem"] = item.into()
+             }
+diff --git a/native/catalog.rs b/native/catalog.rs
+index 7927495..8434c6b 100644
+--- a/native/catalog.rs
++++ b/native/catalog.rs
+@@ -199,11 +199,20 @@ pub fn tools(c: &Config) -> Vec<Tool> {
+         );
+     }
+     if c.studio() {
++        let revise = c.lab.as_ref().is_some_and(|s| s.revise);
++        let mut operations = vec!["apply", "undo"];
++        if revise {
++            operations.push("revise");
++        }
+         add(
+             "mc_construct",
+-            "Apply a reviewed survey-based model into air or undo the last placement in this isolated lab. Requires loaded cells. Reconcile on timeout.",
++            if revise {
++                "Apply a reviewed survey-based model into air, undo the last placement, or revise a delta of cells this player built here (including explicit air). Revise invalidates undo. Reconcile on timeout."
++            } else {
++                "Apply a reviewed survey-based model into air or undo the last placement in this isolated lab. Requires loaded cells. Reconcile on timeout."
++            },
+             false,
+-            json!({"player":player,"ref":reference,"op":{"type":"string","enum":["apply","undo"]},"requestId":id}),
++            json!({"player":player,"ref":reference,"op":{"type":"string","enum":operations},"requestId":id}),
+             &["player", "ref", "op", "requestId"],
+         );
+     }
+diff --git a/native/lab.rs b/native/lab.rs
+index ed7b24d..5f95032 100644
+--- a/native/lab.rs
++++ b/native/lab.rs
+@@ -34,6 +34,8 @@ pub struct Spec {
+     whitelist: String,
+     observer: String,
+     pub studio: Option<String>,
++    #[serde(default)]
++    pub revise: bool,
+     #[serde(rename = "orderItem")]
+     pub order_item: Option<String>,
+     #[serde(skip)]
+@@ -87,6 +89,7 @@ impl Spec {
+             || !self.plugins.contains_key("Observer")
+             || self.plugins.len() > 27
+             || self.plugins.contains_key("Studio") != self.studio.is_some()
++            || self.revise && self.studio.is_none()
+             || self
+                 .order_item
+                 .as_ref()
+@@ -383,7 +386,10 @@ impl Lab {
+             .studio
+             .as_ref()
+             .map(|_| {
+-                crate::studio::Studio::load(&spec.run.join("plugins/TickbridgeStudio/config.yml"))
++                crate::studio::Studio::load(
++                    &spec.run.join("plugins/TickbridgeStudio/config.yml"),
++                    spec.revise,
++                )
+             })
+             .transpose()?;
+         Ok(Arc::new(Self {
+diff --git a/plugins/Studio/Studio.java b/plugins/Studio/Studio.java
+index 0ac6486..e719b9f 100644
+--- a/plugins/Studio/Studio.java
++++ b/plugins/Studio/Studio.java
+@@ -17,18 +17,38 @@ import org.bukkit.block.sign.Side;
+ import io.papermc.paper.block.TileStateInventoryHolder;
+ import org.bukkit.block.data.BlockData;
+ import org.bukkit.entity.Player;
++import org.bukkit.event.*;
++import org.bukkit.event.block.BlockBreakEvent;
++import org.bukkit.event.block.BlockPlaceEvent;
+ import org.bukkit.plugin.java.JavaPlugin;
+ import org.bukkit.plugin.messaging.PluginMessageListener;
+ import org.bukkit.util.BoundingBox;
+ 
+ /** Opt-in, single-tick edits in the disposable local overworld only. */
+-public final class Studio extends JavaPlugin implements PluginMessageListener {
++public final class Studio extends JavaPlugin implements PluginMessageListener, Listener {
+     private static final String CHANNEL = "tickbridge:studio";
+     private final Map<UUID,Integer> sequences = new HashMap<>();
+     private final Map<UUID,Edit> history = new HashMap<>();
+     private Set<String> names, allowed;
+     private SecretKeySpec key;
+-    private record Cell(int x, int y, int z, BlockData state, boolean existing) {}
++    // Volatile receipts for this dedicated static plot. A restart loses all
++    // ownership. A fresh observation alone never authorizes an overwrite.
++    private boolean revisions;
++    private static final int CAPACITY=100_000;
++    private record Pos(int x, int y, int z) {}
++    private record Receipt(UUID owner, UUID world, BlockData state) {}
++    private final Map<Pos,Receipt> written=new HashMap<>();
++    private record Cell(int x, int y, int z, BlockData state, boolean existing, BlockData prior) {
++        Pos pos() {return new Pos(x,y,z);}
++    }
++    private void forget(Block b) {
++        if(b.getWorld().equals(Bukkit.getWorlds().getFirst()))
++            written.remove(new Pos(b.getX(),b.getY(),b.getZ()));
++    }
++    @EventHandler(priority=EventPriority.MONITOR,ignoreCancelled=true)
++    public void broken(BlockBreakEvent e) {forget(e.getBlock());}
++    @EventHandler(priority=EventPriority.MONITOR,ignoreCancelled=true)
++    public void placed(BlockPlaceEvent e) {forget(e.getBlock());}
+     private record Edit(String ref, UUID world, List<Cell> placed) {}
+     private static final class Refusal extends RuntimeException {
+         Refusal(String message) { super(message); }
+@@ -42,6 +62,8 @@ public final class Studio extends JavaPlugin implements PluginMessageListener {
+         check(key.getEncoded().length == 32 && !names.isEmpty() && !allowed.isEmpty(), "MISSING_CONFIG");
+         if (getConfig().getBoolean("static-plot"))
+             check(Bukkit.getWorlds().getFirst().setGameRule(GameRules.RANDOM_TICK_SPEED,0),"STATIC_PLOT_FAILED");
++        revisions=getConfig().getBoolean("owned-revisions") && getConfig().getBoolean("static-plot");
++        if(revisions) getServer().getPluginManager().registerEvents(this,this);
+         getServer().getMessenger().registerIncomingPluginChannel(this, CHANNEL, this);
+         getServer().getMessenger().registerOutgoingPluginChannel(this, CHANNEL);
+     }
+@@ -65,7 +87,7 @@ public final class Studio extends JavaPlugin implements PluginMessageListener {
+             if (!id.toString().equals(ascii(in,36)) || seq <= sequences.getOrDefault(id,0)) return;
+             sequences.put(id,seq);
+             String nonce = ascii(in,36), ref = ascii(in,36);
+-            boolean undo = in.readBoolean();
++            int action=in.readUnsignedByte();
+             getServer().getScheduler().runTask(this, () -> {
+                 if (!player.isOnline()) return;
+                 JsonObject reply = new JsonObject();
+@@ -74,7 +96,7 @@ public final class Studio extends JavaPlugin implements PluginMessageListener {
+                 reply.addProperty("tick",Bukkit.getCurrentTick());
+                 long start = System.nanoTime();
+                 try {
+-                    execute(player,in,ref,undo,reply);
++                    execute(player,in,ref,action,reply);
+                 } catch (Refusal e) {
+                     reply.addProperty("error",e.getMessage());
+                 } catch (IOException | RuntimeException e) {
+@@ -92,7 +114,7 @@ public final class Studio extends JavaPlugin implements PluginMessageListener {
+         return new String(bytes,StandardCharsets.US_ASCII);
+     }
+ 
+-    private List<Cell> read(DataInputStream in) throws IOException {
++    private List<Cell> read(DataInputStream in, boolean revise) throws IOException {
+         int x=in.readInt(), y=in.readInt(), z=in.readInt();
+         int n=in.readUnsignedShort(), types=in.readUnsignedByte();
+         check(n>=1 && n<=4096 && types>=1 && types<=96,"STUDIO_LIMIT");
+@@ -100,7 +122,7 @@ public final class Studio extends JavaPlugin implements PluginMessageListener {
+         for (int i=0;i<types;i++) {
+             String text=ascii(in,in.readUnsignedByte());
+             BlockData state=Bukkit.createBlockData("minecraft:"+text);
+-            check(allowed.contains(state.getMaterial().getKey().getKey()) && !text.contains("waterlogged=true")
++            check((allowed.contains(state.getMaterial().getKey().getKey()) || (revise && text.equals("air"))) && !text.contains("waterlogged=true")
+                 && !text.contains("type=double"),"UNSUPPORTED_MATERIAL");
+             states.add(state);
+         }
+@@ -109,7 +131,10 @@ public final class Studio extends JavaPlugin implements PluginMessageListener {
+         for (int i=0;i<n;i++) {
+             int dx=in.readUnsignedByte(), dy=in.readUnsignedByte(), dz=in.readUnsignedByte(), code=in.readUnsignedByte();
+             check(dx<64 && dy<64 && dz<64 && seen.add(dx+64*dz+4096*dy),"INVALID_CELL");
+-            cells.add(new Cell(x+dx,y+dy,z+dz,states.get(code&127),(code&128)!=0));
++            BlockData prior=revise?states.get(in.readUnsignedByte()):null;
++            BlockData next=states.get(code&127);
++            check(!revise || (code<128 && !prior.equals(next)),"INVALID_REVISION");
++            cells.add(new Cell(x+dx,y+dy,z+dz,next,(code&128)!=0,prior));
+         }
+         return cells;
+     }
+@@ -145,7 +170,9 @@ public final class Studio extends JavaPlugin implements PluginMessageListener {
+         return true;
+     }
+ 
+-    private void execute(Player player, DataInputStream in, String ref, boolean undo, JsonObject reply) throws IOException {
++    private void execute(Player player, DataInputStream in, String ref, int action, JsonObject reply) throws IOException {
++        boolean undo=action==1, revise=action==2;
++        check(action==0 || undo || (revise && revisions),"INVALID_OPERATION");
+         UUID id=player.getUniqueId();
+         World world=player.getWorld();
+         check(world.equals(Bukkit.getWorlds().getFirst()) && world.getEnvironment()==World.Environment.NORMAL,"WRONG_WORLD");
+@@ -154,9 +181,10 @@ public final class Studio extends JavaPlugin implements PluginMessageListener {
+             Edit edit=history.get(id);
+             check(edit!=null && edit.ref.equals(ref) && edit.world.equals(world.getUID()),"NO_UNDO");
+             cells=edit.placed;
+-        } else cells=read(in);
++        } else cells=read(in,revise);
+         check(in.available()==0,"INVALID_LENGTH");
+         List<Cell> changes=new ArrayList<>();
++        int projected=written.size();
+         Location p=player.getLocation();
+         List<BoundingBox> players=world.getPlayers().stream().map(Player::getBoundingBox).toList();
+         // Preflight every target including previously matching cells before writing.
+@@ -165,14 +193,26 @@ public final class Studio extends JavaPlugin implements PluginMessageListener {
+                 Math.abs((long)c.x-p.getBlockX())<=48 && Math.abs((long)c.y-p.getBlockY())<=48 &&
+                 Math.abs((long)c.z-p.getBlockZ())<=48 && world.isChunkLoaded(c.x>>4,c.z>>4),"STUDIO_RANGE");
+             Block block=world.getBlockAt(c.x,c.y,c.z);
+-            if (undo || c.existing) check(same(block,c.state),"STALE_EDIT");
++            if (revise) check(same(block,c.prior),"STALE_EDIT");
++            else if (undo || c.existing) check(same(block,c.state),"STALE_EDIT");
+             else check(block.getType()==Material.AIR,"STALE_EDIT");
+             if (undo) check(untouched(block),"MODIFIED_DECORATION");
+             if (c.existing) continue;
++            if(revisions) {
++                Receipt prior=written.get(c.pos());
++                if (undo || (revise && c.prior.getMaterial()!=Material.AIR)) {
++                    check(prior!=null && prior.owner.equals(id) && prior.world.equals(world.getUID())
++                        && same(block,prior.state),"NOT_OWNED");
++                    if (revise) check(!(block.getState() instanceof TileState),"PROTECTED_DECORATION");
++                }
++                if (prior!=null) projected--;
++                if (!undo && c.state.getMaterial()!=Material.AIR) projected++;
++            }
+             BoundingBox cell=new BoundingBox(c.x,c.y,c.z,c.x+1,c.y+1,c.z+1);
+             for (BoundingBox box:players) check(!box.overlaps(cell),"PLAYER_IN_CELL");
+             changes.add(c);
+         }
++        check(projected<=CAPACITY,"REVISION_BUDGET");
+         BlockData air=Material.AIR.createBlockData();
+         int attempted=0;
+         try {
+@@ -187,13 +227,18 @@ public final class Studio extends JavaPlugin implements PluginMessageListener {
+                 Cell c=changes.get(i);
+                 try {
+                     Block block=world.getBlockAt(c.x,c.y,c.z);
+-                    if (same(block,undo?air:c.state)) block.setBlockData(undo?c.state:air,false);
+-                    restored &= same(block,undo?c.state:air);
++                    BlockData original=revise?c.prior:undo?c.state:air;
++                    if (same(block,undo?air:c.state)) block.setBlockData(original,false);
++                    restored &= same(block,original);
+                 } catch (RuntimeException e) { restored=false; }
+             }
+             throw new Refusal(restored?"EDIT_ROLLED_BACK":"PARTIAL_EDIT");
+         }
+-        if (undo) history.remove(id);
++        if(revisions) for(Cell c:changes){
++            if (undo || c.state.getMaterial()==Material.AIR) written.remove(c.pos());
++            else written.put(c.pos(),new Receipt(id,world.getUID(),c.state));
++        }
++        if (undo || revise) history.remove(id);
+         else if (!changes.isEmpty()) history.put(id,new Edit(ref,world.getUID(),List.copyOf(changes)));
+         reply.addProperty("changed",changes.size());
+         reply.addProperty("verified",cells.size());

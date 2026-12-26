@@ -1,0 +1,10 @@
+name: Asterfall
+version: '1.0.2'
+main: aster.Asterfall
+api-version: '26.3'
+description: Vier Winde – a four-harbour BedWars arena for a dedicated Paper instance
+commands:
+  af:
+    description: Asterfall spielen
+    usage: /af [join|team|ready|status|shop|upgrades|depot|leave]
+    aliases: [asterfall]

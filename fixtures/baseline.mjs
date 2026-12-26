@@ -9,7 +9,7 @@ import { compileProbe } from '../src/platforms.mjs'
 import { java,eula,digest } from '../src/fixtures.mjs'
 import { requireThat } from '../src/core.mjs'
 
-export const baseline='ff0ca5cb9da2aebdb2917feedb784908d022ec91'
+export const baseline='69c72445a99e18aa2ee49eacab456cffe33c0633'
 const area=join(root,'runtime','ab')
 export const before=join(area,baseline)
 export const players=Array.from({length:8},(_,i)=>'LabPerf'+i)

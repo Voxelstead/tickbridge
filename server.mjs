@@ -242,8 +242,8 @@ tool('palette','Find block states and material roles by version, shape, name or 
     minNoise:z.number().min(0).max(100).default(0),maxNoise:z.number().min(0).max(100).default(100),
     color:hex.optional(),toColor:hex.optional(),steps:z.number().int().min(2).max(16).default(6),offset:page,limit},
   args=>palette(getDriver().data,args))
-tool('model','Plan relative to at. Use spec, example from mc_status.models, or copy a survey/model ref as source. Mirror before clockwise rotation. Air cuts only the plan.',
-  {player,at:xyz,spec:design.optional(),example:z.enum(['lodge','loaded']).optional(),source:region.optional(),rotate:rotation,
+tool('model','Plan relative to at. Use spec, example from mc_status.models, or copy a survey/model ref as source. Preserve model anchors. Mirror then rotate. detached omits site checks. links=preserve skips inferred connections and pairs.',
+  {player,at:xyz,spec:design.optional(),example:z.enum(['lodge','loaded']).optional(),source:region.optional(),rotate:rotation,detached:z.boolean().optional(),links:z.enum(['auto','preserve']).optional(),
     mirror:z.boolean().default(false),foundation:z.object({block:name,depth:z.number().int().min(1).max(12)}).strict().optional()},args=>{
     requireThat(!args.example||!args.spec&&!args.source,'CONFLICTING_MODELS')
     requireThat(args.example!=='loaded'||loaded,'NO_LOADED_DESIGN')

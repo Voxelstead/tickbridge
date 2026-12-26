@@ -87,6 +87,7 @@ export class Observer {
     const valid=Array.isArray(values) && values.length===batch.size &&
       values.every(v=>v===null||typeof v==='string'&&v.length<=120)
     for(const job of batch.jobs){
+      if(reply.overflow===true){job.end(new Failure('OBSERVER_LIMIT','Narrow the requested sections or coordinates.'));continue}
       if(!valid){job.end(new Failure('INVALID_OBSERVATION'));continue}
       const blocks=job.index.map(i=>values[i])
       job.end(null,{...reply,blocks,block:blocks[0]})

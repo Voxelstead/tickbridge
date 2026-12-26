@@ -1,7 +1,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { resolve } from 'node:path'
-import { readFileSync } from 'node:fs'
+import { readFileSync,writeFileSync } from 'node:fs'
+import { scratch } from '../src/fixtures.mjs'
 import { action, authorize, scenarioStep } from '../src/contracts.mjs'
 import { Requests, Journal, bounded, safeText } from '../src/core.mjs'
 import { connection, driver, loadConfig, parseArgs, root } from '../src/config.mjs'
@@ -12,6 +13,24 @@ import { connect } from './client.mjs'
 const read=path=>JSON.parse(readFileSync(resolve(root,path),'utf8'))
 const local=loadConfig()
 const external=read('examples/target.json')
+
+test('managed rosters are bounded and match the shop and whitelist',()=>{
+  const path=resolve(scratch('roster'),'project.json')
+  const project=input=>{
+    writeFileSync(path,JSON.stringify(input))
+    return parseArgs(['--profile','263','--project',path])
+  }
+  assert.deepEqual(project({}).players,['LabAlice','LabBob'])
+  const players=Array.from({length:8},(_,i)=>'LabAgent'+i)
+  const cfg=project({players})
+  assert.deepEqual(cfg.players,players)
+  assert.match(settings(cfg),/max-players=8/)
+  for(const list of [[],['LabBot','labbot'],[...players,'LabExtra'],['not allowed']]){
+    assert.throws(()=>project({players:list,shop:false}),/Invalid settings/)
+  }
+  assert.throws(()=>project({players:['Alpha']}),{code:'SHOP_PLAYER_NAME'})
+  assert.deepEqual(project({players:['Alpha'],shop:false}).players,['Alpha'])
+})
 
 test('each driver loads its own protocol and registry',()=>{
   for(const id of ['261','263']){

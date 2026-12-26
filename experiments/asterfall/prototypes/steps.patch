@@ -1,0 +1,305 @@
+diff --git a/native/navigation.rs b/native/navigation.rs
+index a6087c0..14fcf63 100644
+--- a/native/navigation.rs
++++ b/native/navigation.rs
+@@ -39,11 +39,45 @@ fn through(db: &Registry, id: u16) -> bool {
+     db.block(id).is_some_and(|b| b.through)
+ }
+ 
++// Only accept registry states whose two collision boxes exactly match a
++// dry, straight, lower staircase. No fallback to visual or full-block bounds.
++fn stair(db: &Registry, id: u16) -> Option<[i32; 2]> {
++    let b = db.block(id)?;
++    if !b.name.ends_with("_stairs") || !b.studio_state(id) {
++        return None;
++    }
++    let [[0, 0, 0, 16, 8, 16], tread] = db.geometry(b, id)? else {
++        return None;
++    };
++    match tread {
++        [0, 8, 0, 16, 16, 8] => Some([0, -1]),
++        [0, 8, 8, 16, 16, 16] => Some([0, 1]),
++        [0, 8, 0, 8, 16, 16] => Some([-1, 0]),
++        [8, 8, 0, 16, 16, 16] => Some([1, 0]),
++        _ => None,
++    }
++}
++
++// Positive area of contact with the upper tread. Caller checks the cell.
++fn touches_upper([dx, dz]: [i32; 2], bx: i32, bz: i32, x: f64, z: f64) -> bool {
++    (x - f64::from(bx) - 0.5) * f64::from(dx) + (z - f64::from(bz) - 0.5) * f64::from(dz)
++        > -0.299999
++}
++
+ // Height relative to the feet cell in sixteenths. The neighboring
+ // column may be lower while a player's box straddles the step.
+ fn floor(db: &Registry, ground: u16, feet: u16) -> Option<i8> {
+     let block = db.block(feet)?;
+-    let support = || db.block(ground).map_or(0, |b| b.floor(ground));
++    let support = || {
++        db.block(ground).map_or(0, |b| {
++            let h = b.floor(ground);
++            if h == 0 && stair(db, ground).is_some() {
++                16
++            } else {
++                h
++            }
++        })
++    };
+     if block.through {
+         let below = support();
+         return (below > 0).then_some(below as i8 - 16);
+@@ -76,7 +110,18 @@ pub fn can_step(world: &World, db: &Registry, from: Point, [x, y, z]: Point) ->
+     for bx in span(from[0], x) {
+         for bz in span(from[2], z) {
+             let at = |h| world.get([bx, h, bz]).unwrap_or(UNKNOWN);
+-            let Some(top) = floor(db, at(y - 1), at(y)) else {
++            let base = at(y - 1);
++            let feet = at(y);
++            let top = if let Some(top) = floor(db, base, feet) {
++                top
++            } else if offset == 8
++                && stair(db, feet).is_some_and(|dir| {
++                    !touches_upper(dir, bx, bz, x, z)
++                        && !touches_upper(dir, bx, bz, from[0], from[2])
++                })
++            {
++                8
++            } else {
+                 return false;
+             };
+             if !(0..=8).contains(&(offset - top))
+@@ -85,7 +130,10 @@ pub fn can_step(world: &World, db: &Registry, from: Point, [x, y, z]: Point) ->
+             {
+                 return false;
+             }
+-            supported |= top == offset && end_x.contains(&bx) && end_z.contains(&bz);
++            supported |= top == offset
++                && end_x.contains(&bx)
++                && end_z.contains(&bz)
++                && (top != 0 || stair(db, base).is_none_or(|dir| touches_upper(dir, bx, bz, x, z)));
+         }
+     }
+     supported
+@@ -276,6 +324,21 @@ fn search(
+                 continue;
+             };
+             let change = height - here;
++            let current_step = stair(db, grid.ids[i]);
++            let next_step = stair(db, grid.ids[next]);
++            // Permit connected straight treads or a level exit onto a full landing.
++            let along = [dx as i32, dz as i32];
++            if (current_step.is_some() || next_step.is_some())
++                && (diagonal
++                    || match change {
++                        16 => next_step != Some(along),
++                        -16 => current_step != Some(along.map(|v| -v)),
++                        0 => false,
++                        _ => true,
++                    })
++            {
++                continue;
++            }
+             let weight = if diagonal {
+                 if change != 0
+                     || pass(level_base + nz * side + x) != Some(here)
+@@ -288,6 +351,7 @@ fn search(
+                 match change {
+                     0 => 10,
+                     1..=8 if height <= 3 || overhead(i, 3) => 11,
++                    16 if next_step == Some(along) && overhead(i, 3) => 12,
+                     9..=16 if overhead(i, 3) && overhead(i, 4) && overhead(j, 4) => 19,
+                     -16..=-1 if overhead(j, 2) && (here <= 3 || overhead(j, 3)) => 18,
+                     _ => continue,
+@@ -317,7 +381,10 @@ pub async fn route(p: &Player, g: u64, goal: Waypoint, radius: u8) -> Outcome<Ro
+         let at = s.position.ok_or("NOT_CONNECTED")?;
+         let [x, y, z] = at.map(|v| v.floor() as i32);
+         let distance = x.abs_diff(gx).max(z.abs_diff(gz));
+-        if gy.abs_diff(y) > RISE as u32 || distance > RADIUS as u32 {
++        if gy.abs_diff(y) > 8
++            || distance > RADIUS as u32
++            || (gy.abs_diff(y) > RISE as u32 && distance > 20)
++        {
+             return Err("DESTINATION_OUT_OF_RANGE".into());
+         }
+         if radius == 0 && distance > 0 && direct(&s.world, &p.db, at, goal.center()) {
+@@ -329,6 +396,7 @@ pub async fn route(p: &Player, g: u64, goal: Waypoint, radius: u8) -> Outcome<Ro
+         (Some(at), [x, y, z], distance)
+     };
+     let mut reach = RADIUS.min(distance as i32 + 4);
++    let rise = (gy - y).abs().max(RISE);
+     let mut tall = y != gy;
+     let mut expanded = 0;
+     loop {
+@@ -339,7 +407,7 @@ pub async fn route(p: &Player, g: u64, goal: Waypoint, radius: u8) -> Outcome<Ro
+                 return Err("POSITION_CHANGED".into());
+             }
+             let (below, h) = if tall {
+-                (RISE + 1, (2 * RISE + 5) as usize)
++                (rise + 1, (2 * rise + 5) as usize)
+             } else {
+                 (1, 4)
+             };
+@@ -361,6 +429,8 @@ pub async fn route(p: &Player, g: u64, goal: Waypoint, radius: u8) -> Outcome<Ro
+         }
+         match route {
+             Ok(Some(path)) => return Ok(Route { path, expanded }),
++            Ok(None) if rise > RISE && reach < 24 => reach = 24,
++            Ok(None) if rise > RISE => return Err("DESTINATION_OUT_OF_RANGE".into()),
+             Ok(None) => reach = RADIUS,
+             Err(e) if !tall && e.0["error"] == "NO_KNOWN_PATH" => tall = true,
+             Err(e) => return Err(e),
+@@ -478,9 +548,46 @@ fn trajectory(from: Point, to: Point) -> Vec<Point> {
+     points
+ }
+ 
+-fn clear_body(world: &World, db: &Registry, [x, y, z]: Point) -> bool {
+-    for x in [x - 0.299999, x + 0.299999] {
+-        for z in [z - 0.299999, z + 0.299999] {
++// A 1.0 rise takes two half-steps on the treads. A 0.6 wide footprint
++// contacts them after 0.2 and 0.7 blocks, respectively. Test the live
++// geometry once more before scheduling any movement.
++fn stair_path(world: &World, db: &Registry, from: Point, to: Point) -> Option<Vec<Point>> {
++    let up = to[1] > from[1];
++    let (lo, hi) = if up { (from, to) } else { (to, from) };
++    if (hi[1] - lo[1] - 1.).abs() > 1e-6 || (hi[1] - hi[1].round()).abs() > 1e-6 {
++        return None;
++    }
++    let block = [
++        hi[0].floor() as i32,
++        hi[1].round() as i32 - 1,
++        hi[2].floor() as i32,
++    ];
++    let [dx, dz] = stair(db, world.get(block)?)?;
++    if (hi[0] - lo[0] - f64::from(dx)).abs() > 1e-6 || (hi[2] - lo[2] - f64::from(dz)).abs() > 1e-6
++    {
++        return None;
++    }
++    let steps = if up {
++        [0., 0.5, 0.5, 1., 1.]
++    } else {
++        [1., 0.5, 0.5, 0., 0.]
++    };
++    let mut points = Vec::with_capacity(steps.len());
++    for (i, h) in steps.into_iter().enumerate() {
++        let mut at: Point =
++            std::array::from_fn(|j| from[j] + (to[j] - from[j]) * (i + 1) as f64 / 5.);
++        at[1] = lo[1] + h;
++        if !can_stand(world, db, at) {
++            return None;
++        }
++        points.push(at);
++    }
++    Some(points)
++}
++
++fn clear_body(world: &World, db: &Registry, [cx, y, cz]: Point) -> bool {
++    for x in [cx - 0.299999, cx + 0.299999] {
++        for z in [cz - 0.299999, cz + 0.299999] {
+             for h in y.floor() as i32..=(y + 1.799999).floor() as i32 {
+                 if !world
+                     .get([x.floor() as i32, h, z.floor() as i32])
+@@ -489,6 +596,16 @@ fn clear_body(world: &World, db: &Registry, [x, y, z]: Point) -> bool {
+                             if b.through {
+                                 return true;
+                             }
++                            if let Some(dir) = stair(db, id) {
++                                return y + 1e-6 >= f64::from(h) + 0.5
++                                    && !touches_upper(
++                                        dir,
++                                        x.floor() as i32,
++                                        z.floor() as i32,
++                                        cx,
++                                        cz,
++                                    );
++                            }
+                             let top = b.floor(id);
+                             top > 0 && y + 1e-6 >= f64::from(h) + f64::from(top) / 16.
+                         })
+@@ -557,7 +674,22 @@ async fn launch(
+             return Err("LANDING".into());
+         }
+         let to = target.unwrap_or(from);
+-        let points = trajectory(from, to);
++        let high = if to[1] > from[1] { to } else { from };
++        let stair_move = target.is_some()
++            && (to[1] - from[1]).abs() > 0.5
++            && s.world
++                .get([
++                    high[0].floor() as i32,
++                    high[1].floor() as i32 - 1,
++                    high[2].floor() as i32,
++                ])
++                .and_then(|id| stair(&p.db, id))
++                .is_some();
++        let points = if stair_move {
++            stair_path(&s.world, &p.db, from, to).ok_or("BLOCKED_OR_UNKNOWN")?
++        } else {
++            trajectory(from, to)
++        };
+         if !can_stand(&s.world, &p.db, to)
+             || points.iter().any(|&v| !clear_body(&s.world, &p.db, v))
+         {
+@@ -662,6 +794,62 @@ mod tests {
+         world
+     }
+ 
++    #[test]
++    fn supported_straight_treads_are_directional() {
++        let db = Registry::load("26.3").unwrap();
++        let base = db
++            .blocks
++            .iter()
++            .find(|b| b.name == "smooth_sandstone_stairs")
++            .unwrap();
++        let mut world = flat(&db);
++        let mut tested = 0;
++        for id in base.start..base.start + 80 {
++            let state = base.label(id);
++            let dir = stair(&db, id);
++            let dry = state.contains("waterlogged=false")
++                && state.contains("half=bottom")
++                && state.contains("shape=straight");
++            assert_eq!(dir.is_some(), dry, "{state}");
++            let Some([dx, dz]) = dir else { continue };
++            tested += 1;
++            let name = match [dx, dz] {
++                [0, -1] => "north",
++                [0, 1] => "south",
++                [-1, 0] => "west",
++                [1, 0] => "east",
++                _ => unreachable!(),
++            };
++            assert!(state.contains(name));
++            world.update([8, 1, 8], id);
++            let low = [8.5 - f64::from(dx), 1., 8.5 - f64::from(dz)];
++            let high = [8.5, 2., 8.5];
++            for (from, to) in [(low, high), (high, low)] {
++                let path = stair_path(&world, &db, from, to).unwrap();
++                assert_eq!(path.len(), 5);
++                assert_eq!(path.last(), Some(&to));
++                for p in path {
++                    assert!(clear_body(&world, &db, p));
++                    assert!(can_stand(&world, &db, p));
++                }
++            }
++            assert!(!can_stand(&world, &db, [8.5, 1.5, 8.5]));
++            assert!(!clear_body(&world, &db, [8.5, 1.5, 8.5]));
++            assert!(!can_stand(
++                &world,
++                &db,
++                [8.5 - 0.4 * f64::from(dx), 2., 8.5 - 0.4 * f64::from(dz)]
++            ));
++            let bad = [8.5 + f64::from(dx), 1., 8.5 + f64::from(dz)];
++            assert!(stair_path(&world, &db, bad, high).is_none());
++            world.update([8, 3, 8], 1);
++            assert!(stair_path(&world, &db, low, high).is_none());
++            world.update([8, 3, 8], 0);
++        }
++        assert_eq!(tested, 4);
++        assert!(stair(&db, UNKNOWN).is_none());
++    }
++
+     #[test]
+     fn level_route_checks_body_support_coverage_and_real_stride_count() {
+         let db = Registry::load("26.4.1").unwrap();

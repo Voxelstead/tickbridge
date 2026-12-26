@@ -1,36 +1,45 @@
 // Real isolated Paper run, including lifecycle, pinned third-party deployment
 // and actual plugin side effects. Run after operator EULA consent + preparation.
 import assert from 'node:assert/strict'
-import { existsSync, mkdtempSync, readdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs'
-import { delimiter, dirname, join, relative } from 'node:path'
+import { existsSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs'
+import { dirname, join, relative } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { parseArgs,root } from '../src/config.mjs'
-import { sha } from '../src/core.mjs'
 import { stage } from '../tools/native-prepare.mjs'
 import { connectNative,executable } from './client.mjs'
-import { digest,java,scratch } from '../src/fixtures.mjs'
-import { compileProbe } from '../src/platforms.mjs'
+import { digest,scratch } from '../src/fixtures.mjs'
+import { diagnostics } from './native-proof.mjs'
 
 const id=process.argv[2]??'263'
 const args=['--profile',id]
 const cfg=parseArgs(args,{native:true}), item=cfg.item, player=cfg.players[0]
-const project=process.argv.includes('--project')
+const arrivals=process.argv.includes('--arrivals')
+if(arrivals)assert(['263','264'].includes(id),'arrival stress test needs profile 263 or 264')
+const project=arrivals||process.argv.includes('--project')
 const studio=process.argv.includes('--studio')
+const rosterNames=[...cfg.players,'LabCara','LabDino','LabEmber','LabFinn','LabGrace','LabHugo']
 if(studio)args.push('--studio','--static-plot')
 if(project){
   const file=join(cfg.home,'bin','LabShop.jar')
-  const config=join(mkdtempSync(join(root,'runtime','plugin-')),'project.json')
-  const deps=join(cfg.home,'libraries')
-  const cp=readdirSync(deps,{recursive:true}).filter(x=>x.endsWith('.jar')).sort().map(x=>join(deps,x)).join(delimiter)
-  const jar=compileProbe({dir:dirname(config),jdk:java(25)},cp,'diagnostics','plugins')
-  writeFileSync(config,JSON.stringify({shop:false,plugins:[{name:'LabShop',file,sha256:sha(readFileSync(file))},
-    {name:'TickbridgeDiagnostics',file:jar,sha256:digest(jar)}],commands:['/labshop','/labbalance','/labdiagnose']}))
-  args.push('--project',config)
+  args.push('--project',diagnostics(cfg,{players:rosterNames,shop:false,
+    plugins:[{name:'LabShop',file,sha256:digest(file)}],
+    commands:['/labshop','/labbalance','/labdiagnose','/laboverlap','/labtray']}))
 }
 const path=stage(args)
 const {client,call}=await connectNative('--lab',path)
 const steps=cfg.players.map(player=>({player,together:'ready',expect:{op:'paper_plugin',plugin:'LabShop'}}))
-const checks=[]
+const checks=[],waves=[]
+async function checkSpawns(names,cursor){
+  const summary=await call('observe',{player:names,fields:['metrics']})
+  const waits=names.map(name=>{
+    const spawn=summary.players[name].metrics.spawn
+    assert.equal(spawn.ack,'chunks',name)
+    return spawn.waitMs
+  })
+  const warnings=await call('logs',{after:cursor,contains:'moved too quickly'})
+  assert.equal(warnings.lines.length,0)
+  return waits
+}
 function pass(s){checks.push(s);console.log('PASS',s)}
 try{
   assert.equal((await call('status')).lab.phase,'stopped')
@@ -69,10 +78,52 @@ try{
   pass('owned Paper run, readiness, coexisting profile lock and paginated logs')
   const bad=await call('scenario',{join:true,steps:[...steps,{player,action:{op:'command',text:'/not-granted'}}]},'NOT_ALLOWED')
   assert.equal(bad.step,2)
+  for(const [sample,error] of [[{sample:['menu','menu']},'INVALID_FIELDS'],
+    [{sample:{slots:[5,5]}},'INVALID_SLOTS'],[{sample:{items:['stone'],slots:[8]}},'INVALID_SLOTS'],
+    [{sample:{blocks:[[30000001,0,9]]}},'INVALID_BLOCKS'],
+    [{sample:{include:['motion']}},'INVALID_FIELDS'],[{sample:{include:['light']}},'INVALID_FIELDS'],
+    [{sample:{}},'INVALID_FIELDS'],
+    [{sample:['inventory'],expect:{op:'ticks',count:1}},'INVALID_SAMPLE'],
+    [{sample:['pose'],route:{from:[0,0,0],moves:'n',source:'paper'}},'INVALID_ROUTE']]){
+    await call('scenario',{join:true,steps:[...steps,{player,...sample}]},error)
+  }
+  await call('scenario',{join:true,steps:Array.from({length:9},()=>({player,sample:['vitals']}))},'SAMPLE_LIMIT')
+  for(const [players,error] of [[[player,player],'REPEATED_PLAYER_IN_GROUP'],
+    [[player,'LabUnknown'],'PLAYER_NOT_CONFIGURED'],[[player],'INVALID_PLAYERS']]){
+    await call('scenario',{join:true,steps:[{player:players,sample:['vitals']}]},error)
+  }
+  await call('scenario',{join:true,steps:[{player:cfg.players,action:{op:'command',text:'/not-granted'}}]},'NOT_ALLOWED')
+  await call('scenario',{join:true,steps:[{player:cfg.players,marker:{},sample:['pose']}]},'INVALID_PLAYERS')
+  const capture=(x=0,size=[1,1,1],p=player)=>({player:p,capture:{origin:[x,0,0],size}})
+  const large=capture(0,[256,128,128])
+  for(const [steps,error] of [
+    [[capture(0,[385,1,1])],'SCENE_BOUNDS'],
+    [[capture(0),capture(384)],'SCENE_BOUNDS'],
+    [[{...capture(),action:{op:'look',at:[1,64,1]}}],'INVALID_CAPTURE'],
+    [[{...capture(),route:{from:[0,0,0],moves:'n',source:'paper'}}],'INVALID_ROUTE'],
+    [[{...large,player:cfg.players}],'SCENE_WORK_LIMIT'],
+    [[large,large,large],'SCENE_WORK_LIMIT']
+  ])await call('scenario',{join:true,steps},error)
   assert.ok((await call('status')).players.every(p=>!p.connected))
-  const team=await call('scenario',{join:true,steps})
+  await call('scenario',{join:true,markersFrom:'missing',steps},'MARKERS_WITH_JOIN')
+  await call('scenario',{markersFrom:null,steps},'INVALID_REQUEST_ID')
+  assert.ok((await call('status')).players.every(p=>!p.connected))
+  const team=await call('scenario',{requestId:'roster',join:true,steps})
   assert.equal(team.completed,2)
   assert.deepEqual(team.steps,['paper','paper'])
+  const guarded={requestId:'guarded',markersFrom:'roster',steps:[{player:cfg.players,sample:['vitals']}]}
+  const tied=await call('scenario',guarded)
+  assert.equal(tied.markers,undefined)
+  assert.equal(tied.markersFrom,guarded.markersFrom)
+  assert(tied.steps.every(row=>row.sample.tick>0&&row.sample.marker===undefined))
+  assert((await call('scenario',guarded)).replayed)
+  await call('scenario',{markersFrom:'missing',steps},'MARKERS_UNAVAILABLE')
+  await call('scenario',{markersFrom:'guarded',steps},'MARKERS_UNAVAILABLE')
+  await call('scenario',{requestId:'solo',steps:steps.slice(0,1)})
+  await call('scenario',{markersFrom:'solo',steps},'MARKER_REQUIRED')
+  const mismatch=await call('scenario',{markersFrom:'roster',steps:[steps[0],{...steps[1],marker:team.markers[player]}]},'STALE_MARKER')
+  assert.equal(mismatch.step,1)
+  pass('one roster guard, no dangling references, uncovered and conflicting players refused')
   pass('preflight before join and independent proof for both players')
   if(project){
     for(let i=0;i<2;i++){
@@ -129,6 +180,18 @@ try{
     const evidence=await call('snapshot',{player,include:['blocks'],blocks:[origin,[origin[0],y+2,z+1]]})
     assert.equal(evidence.blocks[0].server,'minecraft:stone')
     assert.equal(evidence.blocks[1].server,'minecraft:oak_log')
+    const support=await call('scenario',{steps:[
+      {player,together:'panel',sample:{include:['states','light','inventory'],blocks:[[origin[0],y+2,z+1]],slots:[6,45]}},
+      {player:cfg.players[1],together:'panel',sample:{items:['stone']}}
+    ]})
+    const [mine,peer]=support.steps.map(v=>v.sample)
+    assert.equal(mine.blocks[0].matches,true)
+    assert.match(mine.blocks[0].server,/oak_log\[axis=x\]/)
+    assert.equal(mine.blockLight[0],0)
+    assert(mine.inventory.slots.every(row=>row.matches))
+    assert.deepEqual(peer.inventory.server,{'minecraft:stone':0})
+    assert(peer.inventory.matches&&peer.player===cfg.players[1]&&!peer.pose)
+    assert.equal(mine.evidence.blockScope,'state')
     assert.equal((await call('construct',{player,ref:plan.ref,op:'undo'})).changed,46)
     assert.equal((await call('compare',{player,ref:survey.ref})).equal,true)
     pass('signed Studio apply, stale preview and replay checks, independent verification and undo')
@@ -140,7 +203,9 @@ try{
   assert.ok(ref)
   const purchaseProof={op:'paper_all',checks:[
     {op:'paper_event',action:'click',target:'4:LEFT',cancelled:true},
-    {op:'paper_inventory',item,count:4}
+    {op:'paper_inventory',item,count:4,sync:true,closed:true},
+    {op:'paper_slot',slot:36,item,count:4,enchantments:{}},
+    {op:'paper_slot',slot:45,item:'empty'}
   ]}
   const checkout={player,requestId:'checkout',action:{op:'click',ref,slot:4,expected:item},
     expect:purchaseProof}
@@ -151,6 +216,11 @@ try{
   assert.equal(click.cancelled,true)
   assert.ok(click.tick<=checked.condition.tick)
   assert.equal(amount,4)
+  assert.deepEqual(checked.condition.observed.slice(2),[{name:'minecraft:'+item,count:4},{name:'empty',count:0}])
+  assert.deepEqual(checked.condition.slots,{36:{matches:true},45:{matches:true}})
+  await call('wait',{player,expect:{op:'paper_slot',slot:36,item,enchantments:{'minecraft:protection':1}},timeoutMs:200},'TIMEOUT')
+  await call('wait',{player,expect:{op:'paper_slot',slot:4,item}},'INVALID_EXPECTATION')
+  assert.deepEqual(checked.condition.storage[item],{client:4,server:4,matches:true})
   await call('wait',{player,expect:purchaseProof,timeoutMs:250},'TIMEOUT')
   pass('one Observer snapshot checks a fresh cancelled menu click and the resulting inventory')
   assert.equal((await call('act',checkout)).replayed,true)
@@ -186,12 +256,128 @@ try{
   await call('scenario',{steps:[{player:secondPlayer,action:{op:'click',ref:'$menu',slot:4,expected:item}}]},'MENU_EXPECTATION_REQUIRED')
   const checkoutFlow={requestId:'gui',steps:[
     {player:secondPlayer,action:{op:'command',text:'/labshop'},expect:{op:'menu',item,title:'Lab Shop',slot:4,count:4}},
+    {player:secondPlayer,sample:['menu']},
     {player:secondPlayer,action:{op:'click',ref:'$menu',expected:item},expect:purchaseProof},
+    {player:secondPlayer,sample:['inventory','vitals']},
     {player:secondPlayer,action:{op:'command',text:'/labbalance'},expect:{op:'response',contains:'LAB STATE balance=80 count=4'}}
   ]}
-  assert.equal((await call('scenario',checkoutFlow)).completed,3)
-  assert.equal((await call('scenario',checkoutFlow)).replayed,true)
+  const purchased=await call('scenario',checkoutFlow)
+  assert.equal(purchased.completed,5)
+  assert(purchased.steps[1].sample.menu.client)
+  assert.equal(purchased.steps[2],'serverObserved')
+  const sampled=purchased.steps[3].sample
+  assert.equal(sampled.player,secondPlayer)
+  assert.equal(sampled.source,'paper')
+  assert(sampled.tick>0&&sampled.vitals.serverHealth>0)
+  assert(sampled.inventory.matches)
+  assert.equal(sampled.inventory.server['minecraft:'+item],4)
+  assert(!sampled.marker&&purchased.markers[secondPlayer].session)
+  const replay=await call('scenario',checkoutFlow)
+  assert.equal(replay.replayed,true)
+  assert.deepEqual(replay.steps,purchased.steps)
   pass('one-call menu purchase with revision guard and server check')
+  {
+    // The failed predicate belongs to Alice. Bob's action in the same group
+    // may already have reached the server. No future group should be named.
+    const action={op:'command',text:'/labbalance'}
+    const cursor=(await call('snapshot',{player:secondPlayer,include:['events']})).paperMarker
+    const uncertain={requestId:'paired-timeout',steps:[
+      {player,action},
+      {player,together:'live',expect:{op:'ticks',source:'paper',count:160},timeoutMs:800},
+      {player:secondPlayer,together:'live',action,expect:{op:'paper_inventory',item,count:99},timeoutMs:4500},
+      {player:secondPlayer,action}
+    ]}
+    const fault=await call('scenario',uncertain,'TIMEOUT')
+    assert.deepEqual(fault.completed,[0])
+    assert.deepEqual(fault.unconfirmed,[0])
+    assert.deepEqual(fault.reconcile,[{player:secondPlayer,step:2}])
+    const repeat=await call('scenario',uncertain,'TIMEOUT')
+    assert(repeat.replayed)
+    assert.deepEqual(repeat.reconcile,fault.reconcile)
+    const evidence=await call('snapshot',{player:secondPlayer,include:['events']})
+    const fired=evidence.events.filter(e=>e.seq>cursor.after&&e.action==='command'&&e.target===action.text)
+    assert.equal(fired.length,1)
+    pass('failed group separates completed, uncertain and possibly in-flight action indices')
+  }
+  const roster=cfg.players
+  const items=[item,'diamond_sword']
+  const all=await call('snapshot',{player:roster,include:['inventory'],items})
+  assert.equal(all.atomic,false)
+  const local=await call('observe',{player:roster,items})
+  for(const name of roster){
+    const row=all.players[name]
+    assert.equal(row.inventory.matches,true)
+    assert.equal(row.evidence.inventoryScope,'selectedStorage')
+    assert.deepEqual(row.inventory.server,{['minecraft:'+item]:4,'minecraft:diamond_sword':0})
+    assert.deepEqual(row.inventory.server,local.players[name].inventory)
+    assert.equal(row.marker.session,local.players[name].marker.session)
+    assert(Number.isInteger(row.tick))
+  }
+  const factored=await call('snapshot',{player:roster,include:['inventory','plugins'],items,common:true})
+  const compactRoster=await call('observe',{player:roster,fields:['inventory','sync'],items,common:true})
+  assert.equal(factored.atomic,false)
+  assert.deepEqual(factored.common.inventory,all.players[player].inventory)
+  assert.deepEqual(compactRoster.common.inventory,local.players[player].inventory)
+  assert(factored.common.plugins)
+  for(const name of roster){
+    const row=factored.players[name], client={...compactRoster.common,...compactRoster.players[name]}
+    assert.equal(row.inventory,undefined)
+    assert.equal(row.paperMarker.session,client.marker.session)
+    assert.equal(row.marker.session,local.players[name].marker.session)
+    assert.equal(client.sync.inventorySync,true)
+    assert.equal(client.sync.pendingClick,false)
+    assert.equal(client.sync.inventoryErrors,0)
+    assert.equal(client.evidence.inventorySync,client.sync.inventorySync)
+    assert(Number.isInteger(row.tick)&&Number.isInteger(client.cursor))
+  }
+  await call('observe',{player:roster,items,common:1},'INVALID_ARGUMENTS')
+  await call('snapshot',{player,items,common:true},'INVALID_ARGUMENTS')
+  pass('shared roster values retain reader-specific cursors, ticks and evidence')
+  const gear=await call('snapshot',{player:roster,include:['inventory'],slots:[36,5,8,9,37,44,45]})
+  for(const name of roster){
+    const slots=gear.players[name].inventory.slots
+    assert.deepEqual(slots[0],{slot:36,matches:true,server:{name:'minecraft:'+item,count:4}})
+    assert(slots.slice(1).every(s=>s.matches&&s.server.name==='empty'&&s.server.count===0))
+  }
+  for(const slots of [[],[4],[46],[5,5]])await call('snapshot',{player,slots},'INVALID_SLOTS')
+  await call('snapshot',{player,slots:[36],items},'INVALID_SLOTS')
+  await call('snapshot',{player:[player,player],items},'INVALID_PLAYERS')
+  await call('observe',{player:[player,'Unknown'],items},'PLAYER_NOT_CONFIGURED')
+  await call('observe',{player,slots:[36],items},'INVALID_ITEMS')
+  await call('snapshot',{player,items:['unknown_item']},'INVALID_ITEMS')
+  await call('wait',{player,expect:{op:'inventory',item,count:3,atLeast:true,closed:true}})
+  await call('act',{player,action:{op:'hotbar',slot:1,item}},'HOTBAR_MISMATCH')
+  await call('act',{player,action:{op:'hotbar',slot:1},expect:{op:'paper_held',item:'air',slot:1}})
+  const selected=await call('act',{player,action:{op:'hotbar',item},expect:{op:'paper_held',item}})
+  assert.equal(selected.effect.status,'serverObserved')
+  assert.deepEqual(selected.condition.observed,{slot:0,item:'minecraft:'+item})
+  assert.equal((await call('snapshot',{player,include:['inventory']})).held.predicted,false)
+  const again=await call('act',{player,action:{op:'command',text:'/labshop'},expect:{op:'menu',item,slot:4}})
+  const close=await call('act',{player,action:{op:'close',ref:again.condition.ref},
+    expect:{op:'paper_inventory',item,count:4,closed:true,sync:true}})
+  assert.equal(close.effect.status,'serverObserved')
+  await call('wait',{player,expect:{op:'inventory',item,count:4,closed:true}})
+  assert.equal((await call('observe',{player,fields:['menu']})).evidence.menu,undefined)
+  pass('named clients, matched storage, client close and selected stack both confirmed on Paper')
+  const transfer=(from,to)=>call('scenario',{steps:[
+    {player,expect:{op:'slot',slot:from,item,count:4}},
+    {player,action:{op:'click',slot:from,ref:'$menu',expected:item},expect:{op:'cursor',item,count:4}},
+    {player,action:{op:'click',slot:to,ref:'$menu',expected:'empty'},expect:{op:'cursor',item:'empty'}},
+    {player,expect:{op:'paper_all',checks:[
+      {op:'paper_slot',slot:from,item:'empty'},
+      {op:'paper_slot',slot:to,item,count:4},
+      {op:'paper_inventory',item,count:to===45?0:4,sync:true,closed:true}
+    ]}}
+  ]})
+  assert.equal((await transfer(36,45)).completed,4)
+  const open=await call('act',{player,action:{op:'command',text:'/labshop'},expect:{op:'menu',item,slot:4}})
+  const offhand=await call('snapshot',{player,include:['menu','inventory'],slots:[36,45]})
+  assert(offhand.inventory.slots.every(row=>row.matches))
+  const freshMenu=await call('observe',{player,fields:['menu','sync']})
+  assert.equal(open.condition.ref,freshMenu.ref)
+  await call('act',{player,action:{op:'close',ref:freshMenu.ref},expect:{op:'paper_inventory',item,count:0,sync:true,closed:true}})
+  assert.equal((await transfer(45,36)).completed,4)
+  pass('occupied offhand preserves the active menu, checked outside storage in both directions')
   if(id==='263'&&!project){
     // Exceed the burst with equivalent read-only commands in a single
     // workflow. Require a distinct server event for every step.
@@ -225,6 +411,83 @@ try{
     assert.equal((await call('purchase',buy)).replayed,true)
     assert.equal((await call('purchase',{...buy,requestId:'again'})).reconciled,true)
   }
+  if(project){
+    // Track a real carried stack across a client close. A read of the
+    // player's view AND the credited storage must agree before the next click.
+    const shard='amethyst_shard'
+    const tray=await call('act',{player,action:{op:'command',text:'/labtray'},
+      expect:{op:'menu',slot:2,item:shard,count:3}})
+    const carrying=await call('act',{player,action:{op:'click',slot:2,expected:shard,ref:tray.condition.ref},
+      expect:{op:'cursor',item:shard,count:3}})
+    const occupied=await call('snapshot',{player,include:['inventory'],slots:['cursor',37]})
+    assert(occupied.inventory.slots.every(row=>row.matches))
+    assert.deepEqual(occupied.inventory.slots[0],{slot:'cursor',server:{name:'minecraft:'+shard,count:3},matches:true})
+    assert.equal(occupied.inventory.slots[1].server.name,'empty')
+    await call('wait',{player,expect:{op:'paper_slot',slot:'cursor',item:'empty'},timeoutMs:200},'TIMEOUT')
+    const deposited=await call('act',{player,action:{op:'close',ref:carrying.condition.ref},
+      expect:{op:'paper_all',checks:[
+        {op:'paper_event',action:'close',target:'CHEST',cancelled:false},
+        {op:'paper_slot',slot:'cursor',item:'empty'},
+        {op:'paper_slot',slot:37,item:shard,count:3},
+        {op:'paper_inventory',item:shard,count:3,closed:true,sync:true}
+      ]}})
+    assert.equal(deposited.effect.status,'serverObserved')
+    assert.deepEqual(deposited.condition.slots,{cursor:{matches:true},37:{matches:true}})
+    assert.equal(deposited.condition.observed[0].target,'CHEST')
+    const afterClose=await call('observe',{player,fields:['menu','sync']})
+    assert.equal(afterClose.sync.closed,true)
+    assert.equal(afterClose.cursorItem,null)
+    assert(afterClose.ref)
+    const credited=await call('snapshot',{player,include:['inventory'],slots:[36,37,'cursor']})
+    assert(credited.inventory.slots.every(row=>row.matches))
+    assert.equal(credited.inventory.slots[1].server.name,'minecraft:'+shard)
+    assert.equal(credited.inventory.slots[1].server.count,3)
+    assert.equal(credited.inventory.slots[2].server.name,'empty')
+    pass('close event, released cursor, credited player slot and total at a single observation tick')
+    const cursor=(await call('logs',{limit:1,contains:'observer_ready'})).cursor
+    const joined=await call('scenario',{join:true,steps:[{player:rosterNames.slice(2),
+      expect:{op:'paper_plugin',plugin:'TickbridgeDiagnostics'}}]})
+    assert.equal(joined.completed,6)
+    assert(joined.steps.every(s=>s==='paper'))
+    await call('wait',{player:'LabCara',expect:{op:'ticks',source:'paper',count:65},timeoutMs:8000})
+    const poses=await call('snapshot',{player:rosterNames,include:['pose']})
+    if(['263','264'].includes(id))await checkSpawns(rosterNames,cursor)
+    assert.equal(poses.atomic,false)
+    assert.deepEqual(Object.keys(poses.players).sort(),[...rosterNames].sort())
+    const rosterCheck={requestId:'crew_check',summary:true,steps:[{player:rosterNames,sample:['pose','vitals']}]}
+    const check=await call('scenario',rosterCheck)
+    const again=await call('scenario',rosterCheck)
+    assert(again.replayed)
+    assert.deepEqual(again.samples,check.samples)
+    assert.equal(check.completed,8)
+    assert.equal(check.samples.length,8)
+    assert.deepEqual(check.counts,{})
+    for(const [i,s] of check.samples.entries()){
+      assert.equal(s.step,i)
+      assert.equal(s.player,rosterNames[i])
+      assert.equal(s.source,'paper')
+      assert.equal(s.pose.mode,poses.players[s.player].pose.mode)
+      assert.equal(check.markers[s.player].session,poses.players[s.player].marker.session)
+    }
+    const hit=await call('act',{player,action:{op:'command',text:'/laboverlap'},
+      expect:{op:'paper_event',action:'attack',followUp:true},timeoutMs:2500},'AMBIGUOUS_EVENT')
+    assert.equal(hit.effect.status,'unconfirmed')
+    const events=await call('snapshot',{player:rosterNames.slice(0,3),include:['events']})
+    const damage=events.players.LabCara.events.filter(e=>e.action==='damage')
+    assert.equal(damage.length,2)
+    assert.equal(damage[0].tick,damage[1].tick)
+    assert.notEqual(damage[0].attacker,damage[1].attacker)
+    for(const [i,d] of damage.entries()){
+      const pair=events.players[rosterNames[i]].events.find(e=>e.action==='attack'&&e.pair===d.pair)
+      assert(pair&&!pair.cancelled)
+      assert.equal(pair.followUp.error,'AMBIGUOUS_EVENT')
+      assert.equal(pair.followUp.overlap,'attack')
+      assert.deepEqual(pair.followUp,d.followUp)
+      assert.equal(pair.followUp.health,undefined)
+    }
+    pass('eight managed players, overlapping attackers and no shared damage attribution')
+  }
+  await call('scenario',{requestId:'before-boot',steps:steps.slice(0,1)})
   const second=await call('lab',{op:'restart'})
   assert.equal(second.lab.runId,lab.runId)
   assert.equal(second.lab.boot,2)
@@ -243,9 +506,29 @@ try{
     assert(inventory.matches)
     pass('immediate post-login order confirmed once with a player-scoped receipt')
   }
+  if(arrivals){
+    for(let i=0;i<8;i++){
+      const cursor=(await call('logs',{contains:'observer_ready',limit:1})).cursor
+      const start=performance.now()
+      const joined=await call('scenario',{join:true,steps:rosterNames.map(player=>({
+        player,together:'login',expect:{op:'paper_plugin',plugin:'LabShop'}}))})
+      const ms=Math.round(performance.now()-start)
+      assert.equal(joined.completed,8)
+      const snap=await call('snapshot',{player:rosterNames,include:['pose']})
+      for(const name of rosterNames)assert.ok(snap.players[name].pose.distance<.01,name)
+      await call('wait',{player,expect:{op:'ticks',source:'paper',count:12},timeoutMs:8000})
+      waves.push({ms,ackMs:await checkSpawns(rosterNames,cursor)})
+      await Promise.all(rosterNames.map(player=>call('session',{player,op:'leave'})))
+    }
+    pass('64 arrivals on a warm lab with verified poses and no movement warnings or fallback')
+  }
   await call('session',{op:'join',player})
   await call('survey',{player,ref:region.ref},'STALE_REGION')
   await call('act',{player,marker:team.markers[player],action:{op:'command',text:'/labbalance'}},'STALE_MARKER')
+  const stale=await call('scenario',{markersFrom:'before-boot',steps:[{player,action:{op:'command',text:'/labshop'}}]},'STALE_MARKER')
+  assert.deepEqual(stale.completed,[])
+  assert.equal(stale.step,0)
+  await call('wait',{player,expect:{op:'closed'},timeoutMs:500})
   await call('wait',{player,expect:{op:'paper_inventory',item,count:project?4:8}})
   if(!project){
     const receipt=await call('purchase',{...buy,requestId:'recover'})
@@ -264,5 +547,5 @@ assert.ok(!existsSync(join(cfg.home,'owner.lock')))
 pass('clean shutdown and release')
 const proof=join(scratch('lab-'+id),'lab.json')
 writeFileSync(proof,
-  JSON.stringify({profile:id,project,studio,binary:digest(executable),checks,finished:new Date().toISOString()},null,2)+'\n')
+  JSON.stringify({profile:id,project,studio,binary:digest(executable),checks,waves,finished:new Date().toISOString()},null,2)+'\n')
 console.log(relative(root,proof))

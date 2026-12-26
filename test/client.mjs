@@ -17,6 +17,20 @@ export async function connectCommand(command,args){
     env:process.env.JAVA_HOME?{JAVA_HOME:process.env.JAVA_HOME}:{},stderr:'inherit'
   })
   await client.connect(transport)
+  if(process.env.TICKBRIDGE_CHECK_INPUT==='1'){
+    // Exercise the real published schemas against successful test traffic.
+    // Leave this off for timing measurements.
+    try{
+      const {checkInputs}=await import('./mcp-schemas.mjs')
+      const check=checkInputs((await client.listTools()).tools)
+      const invoke=client.callTool.bind(client)
+      client.callTool=async(request,...rest)=>{
+        const result=await invoke(request,...rest)
+        if(!result.isError)check(request)
+        return result
+      }
+    }catch(error){await client.close();throw error}
+  }
   let seq=0
   async function call(tool,input={},error){
     const args={...input}

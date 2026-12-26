@@ -1,7 +1,9 @@
 //! Tickbridge local Java Edition client. All authority comes from the operator.
 mod action;
+mod aim;
 mod catalog;
 mod client;
+mod collision;
 mod config;
 mod expect;
 mod inventory;
@@ -9,22 +11,27 @@ mod item;
 mod jobs;
 mod lab;
 mod ledger;
+mod light;
 mod model;
+mod motion;
 mod navigation;
 mod nbt;
 mod observer;
 mod orders;
 mod play;
+mod ray;
 mod recipes;
 mod region;
 mod registry;
 mod render;
 mod scenario;
+mod scene;
 mod schematic;
 mod server;
 mod signals;
 mod state;
 mod studio;
+mod support;
 mod wire;
 mod world;
 
@@ -39,6 +46,9 @@ const HELP: &str = "Tickbridge native
   tickbridge --target FILE     Local offline server with explicit Observer access
   tickbridge --lab FILE        Prepared Paper run with local lifecycle controls
   tickbridge --check FILE      Validate and describe settings without connecting
+  Append --focus design for detached authoring or --focus play for game tests
+  Append --structured-only for clients reading structuredContent directly
+  Append --swatches FILE for a local numeric block colour profile
   tickbridge --versions        List built-in Java versions and wire IDs
   tickbridge --version
 See docs/native.md for grants, supported versions and driver selection.";
@@ -69,11 +79,33 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
         println!("{HELP}");
         return Ok(());
     }
-    let [mode, path] = args.as_slice() else {
+    let [mode, path, options @ ..] = args.as_slice() else {
         return Err(HELP.into());
     };
-    let cfg = config::Config::read(mode, path)?;
-    let server = server::Server::new(cfg)?;
+    let mut focus = config::Focus::All;
+    let mut swatches = None;
+    let mut structured_only = false;
+    let mut options = options.iter();
+    while let Some(flag) = options.next() {
+        match flag.as_str() {
+            "--swatches" if swatches.is_none() => {
+                swatches = Some(options.next().ok_or(HELP)?.as_str())
+            }
+            "--structured-only" if !structured_only => structured_only = true,
+            "--focus" if focus == config::Focus::All => {
+                focus = match options.next().map(String::as_str) {
+                    Some("design") => config::Focus::Design,
+                    Some("play") => config::Focus::Play,
+                    _ => return Err(HELP.into()),
+                }
+            }
+            _ => return Err(HELP.into()),
+        }
+    }
+    let mut cfg = config::Config::read(mode, path)?;
+    cfg.set_focus(focus);
+    cfg.structured_only = structured_only;
+    let server = server::Server::new(cfg, swatches)?;
     if mode == "--check" {
         println!("{}", server.status());
         return Ok(());

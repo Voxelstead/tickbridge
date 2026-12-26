@@ -1,0 +1,175 @@
+diff --git a/native/registry.rs b/native/registry.rs
+index fdc1d63..b1b4fe0 100644
+--- a/native/registry.rs
++++ b/native/registry.rs
+@@ -79,6 +79,7 @@ impl Block {
+ pub struct Registry {
+     pub blocks: Vec<Block>,
+     shapes: Vec<Box<[[u8; 6]]>>,
++    shape_scale: u8,
+     pub items: Vec<String>,
+     pub entities: Vec<String>,
+     pub components: Vec<String>,
+@@ -111,6 +112,9 @@ impl Registry {
+             std::io::Read::read_to_end(&mut ZlibDecoder::new(data), &mut plain)?;
+             plain
+         })?;
++        if db.shape_scale != 32 {
++            return Err(invalid("unexpected display shape units"));
++        }
+         db.protocol = protocol;
+         db.data_version = data_version;
+         if db
+@@ -142,7 +146,7 @@ impl Registry {
+         Ok(db)
+     }
+ 
+-    /// Display boxes use sixteenths of a block and are always in-cell.
++    /// Display boxes use 32nds of a block and are always in-cell.
+     pub fn geometry(&self, block: &Block, id: State) -> Option<&[[u8; 6]]> {
+         let shape = match &*block.geometry {
+             [] => return None,
+@@ -191,7 +195,7 @@ mod tests {
+             for shape in &db.shapes {
+                 assert!((1..=9).contains(&shape.len()));
+                 for part in shape {
+-                    assert!((0..3).all(|i| part[i] < part[i + 3] && part[i + 3] <= 16));
++                    assert!((0..3).all(|i| part[i] < part[i + 3] && part[i + 3] <= 32));
+                 }
+             }
+             for name in ["air", "short_grass", "tall_grass", "poppy", "fern"] {
+diff --git a/native/render.rs b/native/render.rs
+index ebc3c2c..f6b7125 100644
+--- a/native/render.rs
++++ b/native/render.rs
+@@ -86,8 +86,8 @@ fn part_face(eye: Point, dir: Point, pos: Pos, parts: &[[u8; 6]]) -> Option<usiz
+         let mut exit = nearest;
+         let mut face = 1;
+         for i in 0..3 {
+-            let lo = f64::from(bounds[i]) / 16.;
+-            let hi = f64::from(bounds[i + 3]) / 16.;
++            let lo = f64::from(bounds[i]) / 32.;
++            let hi = f64::from(bounds[i + 3]) / 32.;
+             if inv[i] == 0. {
+                 if !(lo..hi).contains(&local[i]) {
+                     continue 'part;
+@@ -714,6 +714,52 @@ mod tests {
+         assert_eq!(got["areas"][0], got["areas"][1]);
+         assert_eq!(got["areas"][2], json!({"pixels":0}));
+     }
++    #[test]
++    fn chain_allows_off_centre_sightlines_in_every_axis() {
++        let db = Registry::load("26.3").unwrap();
++        let chain = db.blocks.iter().find(|b| b.name == "iron_chain").unwrap();
++        for axis in ['x', 'y', 'z'] {
++            let id = (chain.start..chain.start + 6)
++                .find(|&v| {
++                    db.label(v)
++                        .is_some_and(|s| s == format!("iron_chain[axis={axis},waterlogged=false]"))
++                })
++                .unwrap();
++            let grid = Grid {
++                origin: [0; 3],
++                size: [1; 3],
++                ids: vec![id],
++            };
++            let scene = Scene {
++                grid: &grid,
++                db: &db,
++            };
++            let [along, across] = match axis {
++                'x' => [1, 2],
++                'y' => [2, 0],
++                _ => [0, 1],
++            };
++            for (s, hit) in [
++                (0.402, false),
++                (0.41, true),
++                (0.5, true),
++                (0.59, true),
++                (0.598, false),
++            ] {
++                let mut eye = [0.5; 3];
++                let mut dir = [0.; 3];
++                eye[along] = -1.;
++                eye[across] = s;
++                dir[along] = 1.;
++                assert_eq!(
++                    scene.ray(eye, dir, 1).1.is_some(),
++                    hit,
++                    "axis {axis}, transverse position {s}"
++                );
++            }
++        }
++    }
++
+     #[test]
+     fn cutouts_reveal_the_next_surface_but_never_unknown_terrain() {
+         let db = Registry::load("26.4.1").unwrap();
+@@ -742,7 +788,7 @@ mod tests {
+             (UNKNOWN, Some([1, 0, 0]))
+         );
+         // The smaller box is closer even though it comes last.
+-        let boxes = [[10, 0, 0, 16, 16, 16], [0, 0, 0, 8, 8, 16]];
++        let boxes = [[20, 0, 0, 32, 32, 32], [0, 0, 0, 16, 16, 32]];
+         assert_eq!(
+             part_face([-1., 1.15, 0.5], [1., -0.5, 0.], [0; 3], &boxes),
+             Some(1)
+diff --git a/native/navigation.rs b/native/navigation.rs
+index 14fcf63..833d344 100644
+--- a/native/navigation.rs
++++ b/native/navigation.rs
+@@ -46,14 +46,14 @@ fn stair(db: &Registry, id: u16) -> Option<[i32; 2]> {
+     if !b.name.ends_with("_stairs") || !b.studio_state(id) {
+         return None;
+     }
+-    let [[0, 0, 0, 16, 8, 16], tread] = db.geometry(b, id)? else {
++    let [[0, 0, 0, 32, 16, 32], tread] = db.geometry(b, id)? else {
+         return None;
+     };
+     match tread {
+-        [0, 8, 0, 16, 16, 8] => Some([0, -1]),
+-        [0, 8, 8, 16, 16, 16] => Some([0, 1]),
+-        [0, 8, 0, 8, 16, 16] => Some([-1, 0]),
+-        [8, 8, 0, 16, 16, 16] => Some([1, 0]),
++        [0, 16, 0, 32, 32, 16] => Some([0, -1]),
++        [0, 16, 16, 32, 32, 32] => Some([0, 1]),
++        [0, 16, 0, 16, 32, 32] => Some([-1, 0]),
++        [16, 16, 0, 32, 32, 32] => Some([1, 0]),
+         _ => None,
+     }
+ }
+diff --git a/tools/native-data.mjs b/tools/native-data.mjs
+index f9d7d93..74de2f4 100644
+--- a/tools/native-data.mjs
++++ b/tools/native-data.mjs
+@@ -12,7 +12,7 @@ import { sha } from '../src/core.mjs'
+ import { formats } from '../src/blockbench.mjs'
+ 
+ const versions=Object.keys(modern)
+-const dir=join(root,'native','data')
++const dir=join(import.meta.dirname,'..','native','data')
+ mkdirSync(dir,{recursive:true})
+ const names=entries=>Object.entries(entries).sort((a,b)=>a[1].protocol_id-b[1].protocol_id).map(([key,row],i)=>{
+   assert.equal(row.protocol_id,i)
+@@ -88,7 +88,7 @@ function blockGeometry(data,shapes,lookup,name,states){
+   const boxes=ids.map(id=>source?.shapes[id])
+   if(!boxes.some(b=>b?.length))return []
+   const indices=boxes.map(box=>{
+-    if(!box?.length||box.length>8||box.some(b=>b.length!==6||b.some(v=>!Number.isInteger(16*v)||v<0||v>1)))return 0
++    if(!box?.length||box.length>8||box.some(b=>b.length!==6||b.some(v=>!Number.isInteger(32*v)||v<0||v>1)))return 0
+     const parts=box.map(row=>row.map(v=>v*16))
+     if(JSON.stringify(parts)==='[[0,0,0,16,16,16]]')return 0
+     return intern(parts)
+@@ -190,7 +190,10 @@ for(const version of versions){
+     return [name,start,safe,rgb(swatch?.swatch.top??swatch?.color??'#99918a'),props,defaults[0].id,studio.has(name),palette,through,geometry,
+       floorHeights(data,name,b.states,collision)]
+   })
+-  const value={blocks,shapes,items:ids('item'),entities:ids('entity_type'),components:ids('data_component_type'),menus:ids('menu'),
++  // Keep the generator's architectural recipes in sixteenths. Store the
++  // final visual mesh in exact 32nds (e.g. 13..19 for an iron chain).
++  // Movement tables, including the floor unit, retain their old contract.
++  const value={blocks,shape_scale:32,shapes:shapes.map(shape=>shape.map(box=>box.map(u=>2*u))),items:ids('item'),entities:ids('entity_type'),components:ids('data_component_type'),menus:ids('menu'),
+     sounds:ids('sound_event'),particles:ids('particle_type'),displays:protocol<768?[]:ids('slot_display'),
+     recipes:ids(protocol<768?'recipe_serializer':'recipe_display'),
+     inbound:names(packets.play.clientbound),outbound:names(packets.play.serverbound),

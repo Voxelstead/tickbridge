@@ -6,7 +6,7 @@ import { gunzipSync } from 'node:zlib'
 import { driver,loadConfig,parseArgs,root } from '../src/config.mjs'
 import { parseState,stateOf,orient,roles,styles,palette } from '../src/materials.mjs'
 import { compile,design } from '../src/model.mjs'
-import { capture,section,modelGrid,voxels } from '../src/terrain.mjs'
+import { capture,section,modelGrid,voxels,Library } from '../src/terrain.mjs'
 import { schematic,readSchematic } from '../src/schematic.mjs'
 import { render } from '../src/render.mjs'
 import { connect } from './client.mjs'
@@ -35,6 +35,14 @@ for(const id of ['263','261']){
     assert.equal(c.total,data.blocksArray.length)
     assert.equal(c.studioCount,id==='263'?1197:1080)
     assert.equal(c.results.filter(r=>r.source==='measured').length,168)
+    for(const stage of ['','exposed_','weathered_','oxidized_']){
+      const waxed=parseState(data,'waxed_'+stage+'cut_copper').swatch
+      for(const form of ['','_stairs','_slab']){
+        const inherited=parseState(data,stage+'cut_copper'+form).swatch
+        assert.equal(inherited.source,'family')
+        assert.deepEqual([inherited.top,inherited.side],[waxed.top,waxed.side])
+      }
+    }
     assert.equal(c.results.find(v=>v.name==='command_block').studio,false)
     for(const style of styles)for(const {blocks} of Object.values(roles(data,style)))
       for(const b of blocks)assert.ok(parseState(data,b).allowed,b)
@@ -61,6 +69,24 @@ for(const id of ['263','261']){
 }
 const {data,Vec3}=versions['263']
 const build=(steps,props={},extra={})=>compile(data,{at,spec:design.parse({steps,...props}),...extra})
+test('detached copies use the original pivot, independent of the sparse bounds and the live site',()=>{
+  const p={live:{registry:data,game:{dimension:'overworld'}},cfg:{id:'263'},journal:{session:'a'},epoch:1}
+  const library=new Library()
+  const at=[-32,156,102]
+  const spec=design.parse({steps:[point('oak_log[axis=x]',[-6,0,-2]),point('stone',[0,9,2])]})
+  const src=library.model(p,{at,spec,detached:true})
+  const copy=library.model(p,{at,spec:design.parse({}),source:src.ref,detached:true})
+  assert.equal(src.digest,copy.digest)
+  assert.equal(copy.diff.ready,false)
+  const g=library.get(p,copy.ref)
+  assert.deepEqual([...voxels(data,g,'anchor')].map(c=>c.at),[[-6,0,-2],[0,9,2]])
+  assert.deepEqual([...voxels(data,g,true)].map(c=>c.at),[[0,0,0],[6,9,4]])
+  const turn=library.model(p,{at,spec:design.parse({}),source:copy.ref,mirror:true,rotate:90,detached:true})
+  const cells=[...voxels(data,library.get(p,turn.ref),'anchor')]
+  assert.deepEqual(cells.map(c=>c.at),[[2,0,6],[-2,9,0]])
+  assert.equal(cells[0].state.props.axis,'z')
+  assert.throws(()=>library.model(p,{at,spec,detached:true,foundation:{}}),{code:'FOUNDATION_REQUIRES_SITE'})
+})
 test('mixed-radix state properties fail closed and transformations are reversible',()=>{
   for(const name of ['no_such_block','stone[axis=x]','spruce_stairs[facing=up]','oak_log[axis=x,axis=x]',
     'iron_bars[west=maybe]','snow[layers=0]','constructor'])assert.throws(()=>parseState(data,name))
@@ -71,7 +97,19 @@ test('mixed-radix state properties fail closed and transformations are reversibl
   assert.equal(orient(data,parseState(data,'oak_log[axis=x]'),1,false).props.axis,'z')
   assert.equal(orient(data,parseState(data,'oak_sign[rotation=4]'),1,true).props.rotation,'0')
   assert.equal(orient(data,parseState(data,'glass_pane[east=true]'),1,false).props.south,'true')
-  assert.throws(()=>orient(data,parseState(data,'rail'),1,false),{code:'UNSUPPORTED_ROTATION'})
+  assert.equal(orient(data,parseState(data,'rail'),1,false).props.shape,'east_west')
+  assert.equal(orient(data,parseState(data,'rail[shape=north_west]'),0,true).props.shape,'north_east')
+  assert.equal(orient(data,parseState(data,'oak_shelf[side_chain=left]'),0,true).props.side_chain,'right')
+  for(const name of ['pink_petals','wildflowers','leaf_litter']){
+    const count=name==='leaf_litter'?'segment_amount':'flower_amount'
+    const expected=['east','south','west','north']
+    for(let n=1;n<=4;n++){
+      const state=parseState(data,name+'[facing=north,'+count+'='+n+']')
+      const reflected=orient(data,state,0,true)
+      assert.equal(reflected.props.facing,expected[n-1])
+      assert.equal(orient(data,reflected,0,true).id,state.id)
+    }
+  }
 })
 test('all solid brushes obey physical bounds and later steps cut only the plan',()=>{
   for(const op of ['box','cylinder','ellipsoid','arch','roof']){

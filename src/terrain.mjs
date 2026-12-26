@@ -59,7 +59,12 @@ export function* voxels(data,g,relative=false){
     const id=g.ids[i]
     if(id<0)continue
     const state=stateOf(data,id)
-    if(!state.air)yield {at:relative?local(g,i):coord(g,i),state}
+    if(state.air)continue
+    // Wire rows are always relative to the minimum corner. Design
+    // coordinates refer to the original pivot, including empty margins.
+    const at=relative==='anchor'&&g.anchor?coord(g,i).map((v,k)=>v-g.anchor[k]):
+      relative?local(g,i):coord(g,i)
+    yield {at,state}
   }
 }
 
@@ -277,14 +282,15 @@ export class Library{
     const data=p.live.registry
     const base=args.source?this.get(p,args.source):null
     requireThat(!base||!base.ids.includes(UNKNOWN),'INCOMPLETE_SOURCE')
-    const cells=compile(data,args,base?voxels(data,base,true):args.imported)
+    requireThat(!args.detached||!args.foundation,'FOUNDATION_REQUIRES_SITE')
+    const cells=compile(data,args,base?voxels(data,base,'anchor'):args.imported)
     const extended=args.foundation?support(p,cells,args.foundation):0
     const g=modelGrid(cells)
     g.anchor=args.at
     const counts=new Map()
     for(const {state} of cells)bump(counts,state.name)
     requireThat(counts.size<=256,'TOO_MANY_MATERIALS')
-    const diff=compare(p,g,{limit:6})
+    const diff=args.detached?{ready:false,source:'simulation'}:compare(p,g,{limit:6})
     if(diff.ready)g.baseline=capture(p,g).ids
     return {...this.save(p,g),anchor:args.at,blocks:cells.length,foundation:extended,materials:Object.fromEntries(counts),diff}
   }

@@ -25,6 +25,14 @@ jobs:
         with:
           node-version-file: .nvmrc
       - run: node test/native-stdio.mjs --debug
+      - name: Check offline scenes and native tool inputs
+        if: runner.os == 'Linux'
+        env:
+          TICKBRIDGE_TEST_EXE: ${{ github.workspace }}/target/debug/tickbridge
+          TICKBRIDGE_CHECK_INPUT: '1'
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          node test/native-design.mjs
   contracts:
     runs-on: ubuntu-latest
     timeout-minutes: 10

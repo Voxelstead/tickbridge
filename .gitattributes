@@ -2,3 +2,5 @@
 *.jar binary
 *.png binary
 native/data/*.zlib binary
+# Unified diffs use one space to represent empty lines of context.
+experiments/**/*.patch whitespace=-blank-at-eol

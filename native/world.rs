@@ -1,6 +1,6 @@
 //! Per-perspective chunk cache. Absent sections never imply air.
 use crate::wire::{Input, invalid};
-use std::{collections::HashMap, io::Result};
+use std::{cell::Cell, collections::HashMap, io::Result};
 
 pub type Pos = [i32; 3];
 pub type State = u16;
@@ -158,6 +158,7 @@ pub struct World {
     sections: usize,
     max_state: usize,
     columns: HashMap<[i32; 2], Box<[Section]>>,
+    version: u64,
 }
 
 fn index(x: i32, y: i32, z: i32) -> usize {
@@ -185,6 +186,7 @@ impl World {
             sections: 0,
             max_state,
             columns: HashMap::new(),
+            version: 0,
         }
     }
 
@@ -197,6 +199,7 @@ impl World {
             return Err(invalid("dimension height"));
         }
         self.columns.clear();
+        self.version += 1;
         self.min_y = min_y;
         self.sections = (height / 16) as usize;
         Ok(())
@@ -215,7 +218,9 @@ impl World {
             })
     }
     pub fn unload(&mut self, x: i32, z: i32) {
-        self.columns.remove(&[x, z]);
+        if self.columns.remove(&[x, z]).is_some() {
+            self.version += 1;
+        }
     }
 
     pub fn load(&mut self, r: &mut Input<'_>, protocol: i32, center: [i32; 2]) -> Result<()> {
@@ -291,14 +296,27 @@ impl World {
             }
         }
         self.columns.insert(key, sections.into_boxed_slice());
+        self.version += 1;
         Ok(())
     }
 
-    pub fn get(&self, [x, y, z]: Pos) -> Option<State> {
+    pub fn get(&self, at @ [x, _, z]: Pos) -> Option<State> {
+        self.read(at, self.columns.get(&[x >> 4, z >> 4])?)
+    }
+
+    fn read(&self, [x, y, z]: Pos, column: &[Section]) -> Option<State> {
         let row = y.checked_sub(self.min_y)?;
-        let col = self.columns.get(&[x >> 4, z >> 4])?;
-        let id = col.get((row >> 4) as usize)?.get(index(x, row, z));
+        let id = column.get((row >> 4) as usize)?.get(index(x, row, z));
         (usize::from(id) <= self.max_state).then_some(id)
+    }
+
+    /// Reuse a column lookup across nearby block reads. The borrow ends
+    /// before the next packet can edit, unload or replace any section.
+    pub fn nearby(&self) -> impl Blocks + '_ {
+        Nearby {
+            world: self,
+            columns: [const { Cell::new(None) }; 4],
+        }
     }
 
     pub fn update(&mut self, [x, y, z]: Pos, state: State) -> Option<State> {
@@ -309,6 +327,9 @@ impl World {
             .get_mut((row >> 4) as usize)?;
         let i = index(x, row, z);
         let old = s.get(i);
+        if old != state {
+            self.version += 1;
+        }
         s.set(
             i,
             if usize::from(state) <= self.max_state {
@@ -321,32 +342,71 @@ impl World {
         (usize::from(old) <= self.max_state).then_some(old)
     }
 
-    pub fn capture(&self, origin: Pos, size: [usize; 3]) -> Grid {
+    pub fn version(&self) -> u64 {
+        self.version
+    }
+
+    // Each run is a contiguous piece of one chunk row, at most 16 cells.
+    // Unknown sections leave holes in a capture and fail an equality check.
+    fn rows(
+        &self,
+        origin: Pos,
+        size: [usize; 3],
+        complete: bool,
+        mut visit: impl FnMut(&Section, usize, std::ops::Range<usize>) -> bool,
+    ) -> bool {
         let [w, h, d] = size;
-        let mut ids = vec![UNKNOWN; w * h * d];
         let [ox, oy, oz] = origin;
         for (cz, zs) in spans(oz, d) {
             for (cx, xs) in spans(ox, w) {
                 let Some(col) = self.columns.get(&[cx, cz]) else {
+                    if complete {
+                        return false;
+                    }
                     continue;
                 };
                 let ax = ox + xs.start as i32;
                 for y in 0..h {
                     let row = oy + y as i32 - self.min_y;
                     let Some(section) = col.get((row >> 4) as usize) else {
+                        if complete {
+                            return false;
+                        }
                         continue;
                     };
                     for z in zs.clone() {
                         let start = (y * d + z) * w + xs.start;
-                        section.copy(
+                        if !visit(
+                            section,
                             index(ax, row, oz + z as i32),
-                            &mut ids[start..start + xs.len()],
-                            self.max_state,
-                        );
+                            start..start + xs.len(),
+                        ) {
+                            return false;
+                        }
                     }
                 }
             }
         }
+        true
+    }
+
+    /// Early out on the first mismatch. No temporary full-size copy on
+    /// every wait tick, including comparisons against multi-million-cell scenes.
+    pub fn agrees(&self, grid: &Grid) -> bool {
+        self.rows(grid.origin, grid.size, true, |section, start, range| {
+            let mut cells = [0; 16];
+            let line = &mut cells[..range.len()];
+            section.copy(start, line, self.max_state);
+            line == &grid.ids[range] && !line.contains(&UNKNOWN)
+        })
+    }
+
+    pub fn capture(&self, origin: Pos, size: [usize; 3]) -> Grid {
+        let mut ids = vec![UNKNOWN; size.iter().product()];
+        self.rows(origin, size, false, |section, start, range| {
+            section.copy(start, &mut ids[range], self.max_state);
+            true
+        });
         Grid { origin, size, ids }
     }
 }
@@ -355,23 +415,92 @@ fn r_count(data: &mut Input<'_>) -> Result<usize> {
     Ok(data.short()? as usize)
 }
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct Grid {
     pub origin: Pos,
     pub size: [usize; 3],
     pub ids: Vec<State>,
 }
 
-impl Grid {
-    pub fn pos(&self, i: usize) -> Pos {
-        let [w, _, d] = self.size;
-        let [x, y, z] = self.origin;
-        [
-            x + (i % w) as i32,
-            y + (i / (w * d)) as i32,
-            z + (i / w % d) as i32,
-        ]
+/// Collision checks use the same lookup on a live world and on a frozen plan.
+/// Unknown cells and positions outside a capture never count as air.
+pub trait Blocks {
+    fn get(&self, at: Pos) -> Option<State>;
+}
+
+impl Blocks for World {
+    fn get(&self, at: Pos) -> Option<State> {
+        World::get(self, at)
     }
+}
+
+type Column<'a> = ([i32; 2], &'a [Section]);
+
+struct Nearby<'a> {
+    world: &'a World,
+    columns: [Cell<Option<Column<'a>>>; 4],
+}
+
+impl Blocks for Nearby<'_> {
+    fn get(&self, at @ [x, _, z]: Pos) -> Option<State> {
+        // Even at a chunk corner a player can straddle four columns.
+        // Parity selects a slot, never the identity of its contents.
+        let key = [x >> 4, z >> 4];
+        let slot = &self.columns[((key[0] & 1) | ((key[1] & 1) << 1)) as usize];
+        let column = match slot.get() {
+            Some((stored, sections)) if stored == key => sections,
+            _ => {
+                let sections = self.world.columns.get(&key)?.as_ref();
+                slot.set(Some((key, sections)));
+                sections
+            }
+        };
+        self.world.read(at, column)
+    }
+}
+
+impl Blocks for Grid {
+    fn get(&self, at: Pos) -> Option<State> {
+        self.index(at)
+            .map(|i| self.ids[i])
+            .filter(|&id| id != UNKNOWN)
+    }
+}
+
+impl Grid {
+    pub fn index(&self, at: Pos) -> Option<usize> {
+        let mut xyz = [0; 3];
+        for k in 0..3 {
+            xyz[k] = at[k].checked_sub(self.origin[k])? as usize;
+            if xyz[k] >= self.size[k] {
+                return None;
+            }
+        }
+        let [x, y, z] = xyz;
+        Some((y * self.size[2] + z) * self.size[0] + x)
+    }
+    pub fn local(&self, i: usize) -> Pos {
+        let [w, _, d] = self.size;
+        [(i % w) as i32, (i / (w * d)) as i32, (i / w % d) as i32]
+    }
+    pub fn pos(&self, i: usize) -> Pos {
+        let local = self.local(i);
+        std::array::from_fn(|k| self.origin[k] + local[k])
+    }
+    /// Copy an already bounded cuboid in x-z-y order.
+    pub fn crop(&self, origin: Pos, size: [usize; 3]) -> Grid {
+        let [w, h, d] = size;
+        let [x, y, z] = origin;
+        let mut ids = Vec::with_capacity(w * h * d);
+        for dy in 0..h {
+            for dz in 0..d {
+                let i = self.index([x, y + dy as i32, z + dz as i32]).unwrap();
+                ids.extend_from_slice(&self.ids[i..i + w]);
+            }
+        }
+        Grid { origin, size, ids }
+    }
+
     pub fn at(&self, x: usize, y: usize, z: usize) -> State {
         self.ids[(y * self.size[2] + z) * self.size[0] + x]
     }
@@ -386,6 +515,47 @@ mod tests {
         var(&mut v, id);
         v.extend([0, 1]);
         v
+    }
+
+    #[test]
+    fn nearby_reads_check_column_identity_and_expire_with_the_world_borrow() {
+        let mut world = World::new(34000);
+        world.reset(-64, 32).unwrap();
+        for (i, [x, z]) in [[-1, -1], [0, -1], [-1, 0], [0, 0], [2, 0], [2, 2]]
+            .into_iter()
+            .enumerate()
+        {
+            let mut data = section(i as i32 + 1);
+            data.extend(section(i as i32 + 10));
+            world.insert(x, z, Input(&data), 779, [0, 0]).unwrap();
+        }
+        let check = |world: &World| {
+            let area = world.nearby();
+            for y in [i32::MIN, -65, -64, -49, -48, -33, -32, i32::MAX] {
+                for [x, z] in [
+                    [0, 0],
+                    [0, -1],
+                    [-1, -1],
+                    [-1, 0],
+                    [32, 32],
+                    [64, 64],
+                    [32, 0],
+                    [0, 0],
+                ] {
+                    assert_eq!(area.get([x, y, z]), world.get([x, y, z]));
+                }
+            }
+        };
+        check(&world);
+        world.update([0, -64, 0], 24);
+        world.update([0, -48, 0], UNKNOWN);
+        world.unload(2, 2);
+        check(&world);
+        assert_eq!(world.nearby().get([0, -64, 0]), Some(24));
+        assert_eq!(world.nearby().get([0, -48, 0]), None);
+        assert_eq!(world.nearby().get([32, -64, 32]), None);
+        world.reset(-64, 32).unwrap();
+        assert_eq!(world.nearby().get([0, -64, 0]), None);
     }
 
     #[test]
@@ -440,6 +610,16 @@ mod tests {
         assert!(w.covers([-16, -64, 0], [16, 16, 16]));
         assert!(!w.covers([-16, -64, 0], [17, 16, 16]));
         assert!(!w.covers([-16, -64, 0], [16, 17, 16]));
+        let full = w.capture([-12, -63, 1], [9, 9, 10]);
+        let version = w.version();
+        assert!(w.agrees(&full));
+        assert_eq!(w.update([-8, -62, 3], 3), Some(3));
+        assert_eq!(version, w.version());
+        assert_eq!(w.update([-8, -62, 3], 7), Some(3));
+        assert_ne!(version, w.version());
+        assert!(!w.agrees(&full));
+        assert_eq!(w.update([-8, -62, 3], 3), Some(7));
+        assert!(w.agrees(&full));
         assert_eq!(w.update([-1, -64, 0], 4), Some(3));
         let g = w.capture([-2, -65, 0], [4, 2, 1]);
         assert_eq!(
@@ -447,7 +627,9 @@ mod tests {
             [UNKNOWN, UNKNOWN, UNKNOWN, UNKNOWN, 3, 4, UNKNOWN, UNKNOWN]
         );
         assert_eq!(g.pos(5), [-1, -64, 0]);
+        assert!(!w.agrees(&g));
         w.unload(-1, 0);
+        assert!(!w.agrees(&full));
         assert_eq!(w.update([-1, -64, 0], 5), None);
         assert_eq!(w.get([-1, -64, 0]), None);
         assert_eq!(g.at(1, 1, 0), 4);

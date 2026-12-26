@@ -2,7 +2,7 @@
 
 # Using Tickbridge
 
-For the Rust server, use [the native workflow and tool guide](native.md#work-in-verified-steps). The catalog below applies to the JS driver.
+For the Rust server, use [the native workflow](native.md#work-in-verified-steps) and [building guide](building.md). The catalog below applies to the JS driver.
 
 [First agent session](../AGENTS.md) · [Client setup](clients.md) · [Tools](#tools) · [Actions](#actions-and-limits) · [Recovery](#when-a-request-fails)
 

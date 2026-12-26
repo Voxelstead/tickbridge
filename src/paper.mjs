@@ -121,7 +121,9 @@ export class Paper {
     for(const plugin of ['Observer','LabShop','Studio']){
       const folder = join(root,'plugins',plugin)
       const jar=join(bin,plugin+'.jar'), manifest=join(bin,plugin+'.build.json')
-      const inputs=sha(JSON.stringify([environment,digest(join(folder,plugin+'.java')),digest(join(folder,'plugin.yml'))]))
+      const sources=[join(folder,plugin+'.java')]
+      if(plugin==='Studio')sources.push(join(folder,'Transfer.java'))
+      const inputs=sha(JSON.stringify([environment,...sources.map(file=>digest(file)),digest(join(folder,'plugin.yml'))]))
       if(existsSync(jar)&&existsSync(manifest)){
         let cached
         try{cached=JSON.parse(readFileSync(manifest,'utf8'))}catch{}
@@ -133,7 +135,7 @@ export class Paper {
       const dest = this.file('classes/'+randomUUID())
       mkdirSync(dest,{recursive:true})
       const opts = {...options,cwd:this.cfg.home}
-      execFileSync(jdk('javac'),['-proc:none','-encoding','UTF-8','-d',dest,'-cp',cp,join(folder,plugin+'.java')],opts)
+      execFileSync(jdk('javac'),['-proc:none','-encoding','UTF-8','-d',dest,'-cp',cp,...sources],opts)
       execFileSync(jdk('jar'),['--create','--file',jar,'--date=2026-01-01T00:00:00Z',
         '-C',dest,'.','-C',folder,'plugin.yml'],opts)
       writeFileSync(manifest,JSON.stringify({inputs,output:digest(jar)}))
@@ -172,7 +174,7 @@ export class Paper {
         const dir=join(plugins,'TickbridgeStudio')
         mkdirSync(dir,{recursive:true})
         writeFileSync(join(dir,'config.yml'),'key: "'+this.studioKey.toString('hex')+'"\nplayers: '+
-          JSON.stringify(c.players)+'\nstatic-plot: '+Boolean(c.staticPlot)+'\nblocks: '+JSON.stringify(studioBlocks())+'\n',{mode:0o600})
+          JSON.stringify(c.players)+'\nstatic-plot: '+Boolean(c.staticPlot)+'\nowned-revisions: '+Boolean(c.revisions)+'\nblocks: '+JSON.stringify(studioBlocks())+'\n',{mode:0o600})
       }
       writeFileSync(join(plugins,'AgentObserver','config.yml'),'players: '+JSON.stringify(c.players)+'\nplugins: '+JSON.stringify(tracked)+'\n')
     }

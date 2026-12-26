@@ -8,6 +8,7 @@ import { buildPack,formats,inspectModel,pngCodec } from '../src/blockbench.mjs'
 import { root } from '../src/config.mjs'
 import { sha } from '../src/core.mjs'
 import { connect } from './client.mjs'
+import {measure,sample} from '../tools/swatches.mjs'
 
 const {unzipSync}=createRequire(join(root,'drivers/blockbench/package.json'))('fflate')
 const path=join(root,'examples/lantern.bbmodel')
@@ -47,6 +48,30 @@ function check(pack,swapped){
   }
 }
 const dir=mkdtempSync(join(root,'runtime','pack-test-')),copy=join(dir,'fixture.bbmodel')
+// The same operator-authored samples can calibrate the schematic viewer.
+// Transparent texels contribute no colour. Average light, not encoded bytes.
+assert.deepEqual(sample([4,34,217,255,190,20,10,0]),{rgb:[4,34,217],noise:0})
+assert.deepEqual(sample([255,255,255,255,0,0,0,255]).rgb,[188,188,188])
+assert.throws(()=>sample([0,0,0,0]),/TRANSPARENT_SAMPLE/)
+const samples=colors.map((bytes,i)=>{
+  const name='sample_'+i+'.png'
+  writeFileSync(join(dir,name),bytes,{flag:'wx'})
+  return name
+})
+const spec=join(dir,'samples.json')
+const job=side=>writeFileSync(spec,JSON.stringify({version:'26.3',blocks:[{id:'spruce_log',side,top:samples[1]}]}))
+try{
+  job('../'+samples[0])
+  assert.throws(()=>measure(spec),/EXPECTED_PNG_BASENAME/)
+  job(samples[0])
+  const [row]=measure(spec).blocks
+  assert.deepEqual(row.side,row.bottom)
+  assert.notDeepEqual(row.side,row.top)
+  console.log('PASS custom side/top measurement and alpha masking',row)
+}finally{
+  for(const name of samples)unlinkSync(join(dir,name))
+  unlinkSync(spec)
+}
 copyFileSync(path,copy)
 const {client,call}=await connect('--profile','263','--blockbench',copy)
 const evidence={kind:'files',clientPixels:false,source:source.sourceHash,server:source.server,gates:source.validation.summary,versions:[]}

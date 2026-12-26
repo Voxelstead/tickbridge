@@ -40,6 +40,9 @@ pub struct Snapshot {
     pub grid: Arc<Grid>,
     pub time: Instant,
     pub plan: Option<Arc<crate::model::Plan>>,
+    // The first committed edit may use this ref for undo. Never recycle
+    // that capability after undo or eviction of the receipt.
+    pub edited: bool,
 }
 
 #[derive(Default)]
@@ -47,6 +50,8 @@ pub struct Metrics {
     pub rx: u64,
     pub tx: u64,
     pub packets: u64,
+    pub awards: u64,
+    pub spawn: Option<(&'static str, u64)>,
     pub chunks: u64,
     pub chunk_us: u64,
     pub block_updates: u64,
@@ -69,6 +74,7 @@ pub struct State {
     pub respawned: bool,
     pub error: Option<String>,
     pub dimensions: Vec<Option<(i32, i32)>>,
+    pub enchantments: Vec<String>,
     pub dimension: String,
     pub world: World,
     pub center: [i32; 2],
@@ -84,16 +90,24 @@ pub struct State {
     pub seq: u64,
     pub events: VecDeque<Event>,
     pub snapshots: VecDeque<Snapshot>,
+    pub templates: Vec<Snapshot>,
+    pub scenes: Vec<crate::region::Capture>,
     pub stats: Metrics,
     pub observer: Option<(String, Option<Value>)>,
     pub studio: Option<(String, Option<Value>)>,
     pub backend: Option<(String, String)>,
     pub selective: bool,
+    pub slot_proof: bool,
+    pub cursor_proof: bool,
+    pub extended: bool,
     pub sequence: i32,
     pub tick: u64,
     message_debt_until: u64,
     pub last_motion: Option<u64>,
+    pub ordered_motion: Option<u64>,
     pub flight: Option<crate::navigation::Flight>,
+    pub entity_id: Option<i32>,
+    pub motion: crate::motion::Motion,
     pub last_write: Option<u64>,
     pub teleport: u64,
     pub last_ack: Option<i32>,
@@ -113,6 +127,7 @@ impl State {
             respawned: false,
             error: None,
             dimensions: vec![],
+            enchantments: db.enchantments.clone(),
             dimension: String::new(),
             world: World::new(db.states - 1),
             center: [0; 2],
@@ -128,16 +143,24 @@ impl State {
             seq,
             events: VecDeque::new(),
             snapshots: VecDeque::new(),
+            templates: Vec::new(),
+            scenes: Vec::new(),
             stats: Metrics::default(),
             observer: None,
             studio: None,
             backend: None,
             selective: false,
+            slot_proof: false,
+            cursor_proof: false,
+            extended: false,
             sequence: 0,
             tick: 0,
             message_debt_until: 0,
             last_motion: None,
+            ordered_motion: None,
             flight: None,
+            entity_id: None,
+            motion: Default::default(),
             last_write: None,
             teleport: 0,
             last_ack: None,
@@ -145,6 +168,7 @@ impl State {
     }
 
     pub fn reset(&mut self, db: &Registry) {
+        self.entity_id = None;
         self.hud = Default::default();
         self.book = Default::default();
         self.reset_world(db);
@@ -167,14 +191,20 @@ impl State {
         self.health = None;
         self.inventory = Inventory::default();
         self.snapshots.clear();
+        self.scenes.clear();
         self.events.clear();
         self.observer = None;
         self.studio = None;
         self.selective = false;
+        self.slot_proof = false;
+        self.cursor_proof = false;
+        self.extended = false;
         self.backend = None;
         self.last_ack = None;
         self.last_motion = None;
+        self.ordered_motion = None;
         self.flight = None;
+        self.motion = Default::default();
         self.last_write = None;
         self.stats.server_tick = None;
         self.stats.truncated = false;
@@ -198,14 +228,19 @@ impl State {
     }
     pub fn metrics(&self) -> Value {
         let m = &self.stats;
-        json!({"elapsedMs":self.started.elapsed().as_millis(),"lastPacketMs":self.last_rx.elapsed().as_millis(),
+        let mut v = json!({"elapsedMs":self.started.elapsed().as_millis(),"lastPacketMs":self.last_rx.elapsed().as_millis(),
             "network":{"rxBytes":m.rx,"txBytes":m.tx,"packets":m.packets},
+            "spawn":m.spawn.map(|(trigger,ms)|json!({"ack":trigger,"waitMs":ms})),
             "chunks":{"loaded":self.world.count(),"received":m.chunks,"decodeUs":m.chunk_us},
             "blocksUpdated":m.block_updates,"inventoryErrors":m.inventory_errors,
             "teleports":self.teleport,"corrections":m.corrections,
             "entities":self.entities.len(),"entitiesTruncated":m.truncated,
             "clientTick":self.tick,"serverTick":m.server_tick,"lastBlockAck":self.last_ack,
-            "messageWaitTicks":self.message_wait_ticks()})
+            "messageWaitTicks":self.message_wait_ticks()});
+        if self.motion.physics != Default::default() {
+            v["physics"] = json!(self.motion.physics);
+        }
+        v
     }
     pub fn feet(&self) -> Option<Pos> {
         self.position.map(|p| p.map(|v| v.floor() as i32))
@@ -240,22 +275,24 @@ pub enum Guard {
         from: Point,
         to: Point,
         rotation: [f32; 2],
+        anchor: Option<Pos>,
     },
     Inventory(u64),
     Recipe(u64, u64, i32),
     Select(u64, usize),
     Close(u64),
-    Click(u64),
-    Block(Pos, u16, u64),
+    Click(u64, crate::inventory::Click),
+    Block(Pos, u16, u64, crate::aim::Contact),
     Place {
         at: Pos,
         id: u16,
         support: Pos,
         under: u16,
+        contact: crate::aim::Contact,
         inventory: u64,
         teleport: u64,
     },
-    Entity(i32, uuid::Uuid, u64),
+    Entity(i32, uuid::Uuid, u64, bool),
 }
 
 impl Guard {
@@ -264,26 +301,42 @@ impl Guard {
             Self::None => true,
             Self::Message => s.message_ready(),
             Self::Motion {
-                teleport, from, to, ..
+                teleport,
+                from,
+                to,
+                anchor,
+                ..
             } => {
                 s.teleport == *teleport
                     && s.position == Some(*from)
                     && s.last_motion != Some(s.tick)
                     && s.flight.is_none()
-                    && (from == to || crate::navigation::can_step(&s.world, db, *from, *to))
+                    && !s.motion.active()
+                    && ((from == to && anchor.is_none())
+                        || (s.motion.physics.permits_stride(*from, *to)
+                            && crate::collision::stride(
+                                &s.world.nearby(),
+                                db,
+                                *from,
+                                *to,
+                                *anchor,
+                            )))
             }
             Self::Recipe(n, rev, id) => {
                 s.inventory.changes == *n && s.book.revision == *rev && s.book.has(*id)
             }
-            Self::Inventory(n) | Self::Select(n, _) | Self::Close(n) | Self::Click(n) => {
+            Self::Inventory(n) | Self::Select(n, _) | Self::Close(n) | Self::Click(n, _) => {
                 s.inventory.changes == *n
             }
-            Self::Block(at, id, t) => s.teleport == *t && s.world.get(*at) == Some(*id),
+            Self::Block(at, id, t, hit) => {
+                s.teleport == *t && s.world.get(*at) == Some(*id) && hit.valid(s, db, *at)
+            }
             Self::Place {
                 at,
                 id,
                 support,
                 under,
+                contact,
                 inventory,
                 teleport,
             } => {
@@ -291,13 +344,17 @@ impl Guard {
                     && s.inventory.changes == *inventory
                     && s.world.get(*at) == Some(*id)
                     && s.world.get(*support) == Some(*under)
+                    && contact.valid(s, db, *support)
             }
-            Self::Entity(id, uuid, t) => {
+            Self::Entity(id, uuid, t, sight) => {
                 s.teleport == *t
                     && s.entities.get(id).is_some_and(|e| {
                         e.uuid == *uuid
-                            && s.position
-                                .is_some_and(|pos| crate::navigation::distance(pos, e.at) <= 3.)
+                            && (!*sight || crate::aim::visible_actor(s, db, e.at))
+                            && s.position.is_some_and(|pos| {
+                                crate::navigation::distance(pos, e.at)
+                                    <= s.motion.physics.entity_reach
+                            })
                     })
             }
         }
@@ -316,11 +373,11 @@ impl Guard {
             Self::Close(_) => {
                 s.inventory.closing = s.inventory.menu.take();
                 s.inventory.offers = None;
-                s.inventory.pending_click = false;
+                s.inventory.pending_click = None;
                 s.inventory.changes += 1;
             }
-            Self::Click(_) => {
-                s.inventory.pending_click = true;
+            Self::Click(_, pending) => {
+                s.inventory.pending_click = Some(pending);
                 s.inventory.changes += 1;
             }
             _ => (),
@@ -353,6 +410,8 @@ pub struct Connection {
 pub struct Player {
     pub name: String,
     pub db: Arc<Registry>,
+    pub revisions: bool,
+    pub history: Mutex<crate::studio::History>,
     pub observer: Option<(String, Option<i64>)>,
     state: Mutex<State>,
     pub signal: watch::Sender<()>,
@@ -375,6 +434,8 @@ impl Player {
         });
         Self {
             name: name.to_owned(),
+            revisions: cfg.revisions(),
+            history: Mutex::default(),
             state: Mutex::new(State::new(&db, 0, 0)),
             db,
             observer,
@@ -481,7 +542,7 @@ mod tests {
             .packet(
                 &db,
                 "set_score",
-                &mut crate::wire::Input(b"\x03Bob\x04task\x09"),
+                &mut crate::wire::Input(b"\x03Bob\x04task\x09\0\0"),
             )
             .unwrap();
         s.inventory.player.synced = true;

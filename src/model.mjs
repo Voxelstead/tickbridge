@@ -135,7 +135,7 @@ function raster(step,a,b,budget,emit){
 
 // The source is an immutable local capture. Neither air nor cut operations
 // generate a deletion in the world. The final sparse map contains solids only.
-export function compile(data,{spec,at,rotate:degrees=0,mirror=false},source=[]){
+export function compile(data,{spec,at,rotate:degrees=0,mirror=false,links='auto'},source=[]){
   const turns=degrees/90,paint=sampler(data,spec)
   const map=new Map(),variants=new Map()
   let cost=0
@@ -163,7 +163,7 @@ export function compile(data,{spec,at,rotate:degrees=0,mirror=false},source=[]){
     }
   }
   requireThat(map.size,'EMPTY_MODEL')
-  detail(data,map)
+  if(links==='auto')detail(data,map)
   const cells=Array.from(map.values()).sort((a,b)=>a.at[1]-b.at[1]||a.at[2]-b.at[2]||a.at[0]-b.at[0])
   checkBounds(bounds(cells))
   return cells

@@ -66,6 +66,7 @@ export function attachConfig(input){
   return cfg
 }
 const extras = z.object({
+  players: users.default(['LabAlice','LabBob']),
   plugins: z.array(z.object({
     name: z.string().regex(/^[A-Za-z0-9_.-]{1,64}$/),
     file: z.string().min(1), sha256: z.string().regex(/^[a-f0-9]{64}$/)
@@ -76,7 +77,8 @@ const extras = z.object({
 export function parseArgs(args,options) {
   const studio=args.includes('--studio')
   const staticPlot=args.includes('--static-plot')
-  args=args.filter(s=>s!=='--studio'&&s!=='--static-plot')
+  const revisions=args.includes('--revisions')
+  args=args.filter(s=>s!=='--studio'&&s!=='--static-plot'&&s!=='--revisions')
   const values = {}
   for (let i=0; i<args.length; i+=2) {
     const key = args[i]
@@ -89,7 +91,8 @@ export function parseArgs(args,options) {
   requireThat(!studio||cfg.managed,'NOT_MANAGED','Studio requires a local lab.')
   requireThat(!studio||!cfg.plugins.some(p=>p.name.toLowerCase()==='tickbridgestudio'),'DUPLICATE_PLUGIN')
   requireThat(!staticPlot||studio,'STUDIO_REQUIRED')
-  return {...cfg,studio,staticPlot}
+  requireThat(!revisions||(options?.native&&staticPlot&&studio&&cfg.managed),'REVISIONS_REQUIRE_STATIC_STUDIO')
+  return {...cfg,studio,staticPlot,revisions}
 }
 
 function configFile(file, schema) {
@@ -110,12 +113,14 @@ export function loadConfig(id = '263', targetPath, projectPath, {native=false}={
     ...configFile(targetPath,connection)
   }
   const extra = projectPath ? configFile(projectPath, extras) : extras.parse({})
+  requireThat(!extra.shop||extra.players.every(n=>/^Lab[A-Za-z0-9_]{1,13}$/.test(n)),
+    'SHOP_PLAYER_NAME','Use Lab-prefixed names with the sample shop or disable shop.')
   const plugins = extra.plugins.map(p => ({...p, file:resolve(dirname(resolve(projectPath)),p.file)}))
   const names=['AgentObserver',...(extra.shop?['LabShop']:[]),...plugins.map(p=>p.name)].map(n=>n.toLowerCase())
   requireThat(new Set(names).size===names.length,'DUPLICATE_PLUGIN')
   return {
     ...common, managed:true, host:'127.0.0.1', auth:'offline', observer:true, shop:extra.shop,
-    players:['LabAlice','LabBob'], plugins, allow:permissions,
+    players:extra.players, plugins, allow:permissions,
     commands:[...(extra.shop ? ['/labhome','/labshop','/labbalance'] : []),...extra.commands]
   }
 }

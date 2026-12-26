@@ -11,30 +11,44 @@ import { requireThat, sha } from '../src/core.mjs'
 // File grants stay out of the game connection parser. The operator chooses
 // these before the MCP server exists. Each export is create-only in Rust.
 export function labOptions(args) {
-  const rest=[],write=Object.create(null)
-  let design
+  const rest=[],write=Object.create(null),read=Object.create(null)
+  let design,combat=false
   for(let i=0;i<args.length;i++){
     const flag=args[i]
     if(flag==='--design'){
       const path=args[++i]
       requireThat(!design&&path&&!path.startsWith('--')&&/\.(json|schem)$/.test(path),'EXPECTED_ONE_DESIGN')
       design=resolve(path)
-    }else if(flag==='--export'){
+    }else if(flag==='--combat'){
+      requireThat(!combat,'DUPLICATE_COMBAT')
+      combat=true
+    }else if(flag==='--export'||flag==='--scene'){
       const pair=/^([A-Za-z0-9_-]{1,40})=(.+\.schem)$/.exec(args[++i]??'')
-      requireThat(pair&&!Object.hasOwn(write,pair[1]),'EXPECTED_UNIQUE_ALIAS','Use --export name=FILE.schem')
+      requireThat(pair&&!Object.hasOwn(write,pair[1])&&!Object.hasOwn(read,pair[1]),'EXPECTED_UNIQUE_ALIAS','Use '+flag+' name=FILE.schem')
       const file=resolve(pair[2])
+      if(flag==='--scene'){
+        const info=statSync(file)
+        requireThat(info.isFile()&&info.size>0&&info.size<=4*1024*1024,'SCHEMATIC_LIMIT')
+        read[pair[1]]=realpathSync(file)
+        continue
+      }
       requireThat(!Object.values(write).includes(file)&&!existsSync(file)&&statSync(dirname(file)).isDirectory(),'OUTPUT_UNAVAILABLE')
       write[pair[1]]=file
     }else rest.push(flag)
   }
   const count=Object.keys(write).length
-  requireThat(count+Number(Boolean(design))<=32,'FILE_LIMIT')
-  requireThat(!design||!write.design,'RESERVED_ALIAS')
-  return {config:parseArgs(rest,{native:true}),design,write:count?write:undefined}
+  requireThat(count+Object.keys(read).length+Number(Boolean(design))<=32,'FILE_LIMIT')
+  requireThat(!design||!(write.design||read.design),'RESERVED_ALIAS')
+  const config=parseArgs(rest,{native:true})
+  if(combat){
+    requireThat(config.managed,'COMBAT_REQUIRES_MANAGED')
+    config.allow=[...config.allow,'combat']
+  }
+  return {config,design,read,write:count?write:undefined}
 }
 
 export function stage(args) {
-  const {config:c,design,write}=labOptions(args)
+  const {config:c,design,read,write}=labOptions(args)
   requireThat(c.managed,'Use --profile 263|261|264 with optional --project FILE and --studio')
   requireThat(isAbsolute(process.env.JAVA_HOME??''),'Set JAVA_HOME to JDK 25')
   const java=realpathSync(join(process.env.JAVA_HOME,'bin',process.platform==='win32'?'java.exe':'java'))
@@ -62,10 +76,12 @@ export function stage(args) {
     const manifest={version:c.server,host,port,auth,players,marker,allow,commands,observer,observerBuild:c.build,
       lab:{profile:c.id,java,plugins:paper.artifacts,orderItem:c.shop?c.item:undefined,properties:hash('server.properties'),
         whitelist:hash('whitelist.json'),observer:hash('plugins/AgentObserver/config.yml'),
-        studio:c.studio?hash('plugins/TickbridgeStudio/config.yml'):undefined}}
-    if(bytes||write){
-      const read=bytes?{design:join(run,'design.schem')}:undefined
-      if(read)writeFileSync(read.design,bytes,{flag:'wx',mode:0o600})
+        studio:c.studio?hash('plugins/TickbridgeStudio/config.yml'):undefined,revisions:c.revisions||undefined}}
+    if(bytes||write||Object.keys(read).length){
+      if(bytes){
+        read.design=join(run,'design.schem')
+        writeFileSync(read.design,bytes,{flag:'wx',mode:0o600})
+      }
       manifest.schematics={read,write}
     }
     const file=join(run,'native.json')

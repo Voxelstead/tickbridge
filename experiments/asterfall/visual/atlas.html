@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; object-src 'none'; base-uri 'none'">
+<title>Asterfall · Vier Winde — Der Tickbridge-Praxistest</title>
+<style>@@css@@</style>
+</head>
+<body>
+<a href="#karte" class="skip">Zur interaktiven Karte</a>
+<header id="start">
+  <nav aria-label="Kapitel">
+    <a class="brand" href="#start" aria-label="Asterfall, Anfang"><svg aria-hidden="true" viewBox="0 0 42 42" width="38" height="38"><path fill="none" stroke="currentColor" stroke-width="1.5" d="M21 5a16 16 0 1 1 0 32 16 16 0 0 1 0-32Z"/><path fill="currentColor" fill-rule="evenodd" d="m21 0 5 16 16 5-16 5-5 16-5-16L0 21l16-5Zm0 14-7 7 7 7 7-7Z"/></svg>ASTERFALL</a>
+    <div><a href="#karte">Karte</a><a href="#baukunst">Baukunst</a><a href="#befunde">Befunde</a><a href="#spielen">Spielen</a></div>
+    <span class="edition">TICKBRIDGE &nbsp; / &nbsp; 26.3</span>
+  </nav>
+</header>
+<main>
+  <div class="mast">
+    <div class="cover">
+      <div>
+        <p class="over">BedWars &nbsp; / &nbsp; Vier Winde</p>
+        <h1>Asterfall</h1>
+        <p class="sub">Vier Häfen, vier Koi und ein Sonnenrad über dem Abgrund. Wie weit kommt ein KI-Agent beim Bau einer spielbaren Minecraft-Arena mit Tickbridge?</p>
+        <div class="introLinks"><a class="primary" href="#karte">Karte erkunden <span>↓</span></a><a class="textLink" href="#befunde">Zum Praxistest</a></div>
+      </div>
+      <figure><img width="2304" height="1296" src="@@hero@@" alt="Vier fliegende Häfen und vier Koi-Inseln umgeben ein Observatorium mit goldener Armillarsphäre.">
+      <figcaption><span>01 &nbsp; / &nbsp; Südwesten</span><span>Blockdaten aus Paper · eigene Darstellung</span></figcaption></figure>
+    </div>
+  </div>
+  <div class="facts"><dl>
+    <div><dt>Inseln</dt><dd>9</dd></div><div><dt>Gesetzte Blöcke</dt><dd>82.088</dd></div><div><dt>Blockarten</dt><dd>140</dd></div><div><dt>Geprüfte Zellen</dt><dd>2.588.119</dd></div>
+  </dl></div>
+  <section id="karte">
+    <div class="sectionHead"><div><p class="over">01 &nbsp; / &nbsp; Kartenatelier</p><h2>Bis zum einzelnen Block</h2></div>
+      <p>Hier kannst du die zurückgelesene Arena untersuchen. Vergleiche die Entwürfe oder blende die Brücken der Testpartie ein. Die Karte läuft offline und steuert weder Server noch Spieler.</p></div>
+    <div class="atlas">
+      <div class="viewport">
+        <div class="toolbar">
+          <div class="group" role="group" aria-label="Projektion"><button id="three" aria-pressed="true">3D</button><button id="two" aria-pressed="false">Grundriss</button></div>
+          <div class="group"><button id="flight" aria-pressed="false">Freiflug</button><button id="reset">Zurücksetzen</button></div>
+        </div>
+        <div id="field">
+          <canvas id="mesh" tabindex="0" aria-label="Drehbare Arena. Mit Pfeiltasten drehen, mit WASD verschieben, mit Eingabe die Bildmitte wählen.">WebGL2-Karte der Arena</canvas>
+          <canvas id="plan" tabindex="0" aria-label="Grundriss mit Norden oben. Mit den Pfeiltasten verschieben, mit Eingabe die Bildmitte wählen." hidden>Blockplan der Arena</canvas>
+          <div class="compass" id="compass" aria-hidden="true"><span>N</span><svg viewBox="0 0 30 30" width="30" height="30"><path fill="#ba4e32" d="M15 0 9 15h12Z"/><path fill="#244c52" d="M15 29 9 15h12Z"/></svg></div>
+          <div class="zoom"><button id="in" aria-label="Näher">+</button><button id="out" aria-label="Weiter weg">−</button></div>
+          <div id="movement" hidden><button data-move="w">Vor</button><button data-move="s">Zurück</button><button data-move="e">Hoch</button><button data-move="q">Tief</button></div>
+          <span id="loading">Karte wird aufgebaut …</span>
+        </div>
+        <div class="viewfooter"><span id="legend"></span><span id="quantity">82.088 Blöcke</span></div>
+        <p id="fallback" hidden>In diesem Browser steht nur der interaktive Grundriss zur Verfügung. Für die Raumansicht muss WebGL 2 aktiv sein.</p>
+      </div>
+      <aside class="inspector">
+        <label for="seat">Blickpunkt</label><select id="seat">
+          <option value="atlas">Alle Inseln</option><option value="docks">Nordhafen · Rot</option>
+          <option value="koi">Koi · Nordost</option><option value="sun">Observatorium</option>
+          <option value="court" data-fly>Roter Startplatz</option><option value="forge" data-fly>Markthalle</option>
+          <option value="lamp" data-fly>Leuchte am Pfeiler</option><option value="stairs" data-fly>Galerietreppe</option><option value="root" data-fly>Unter den Klippen</option>
+        </select>
+        <label for="style">Kartenzustand</label><select id="style">
+          <option value="0">Vor der Partie</option><option value="1">Änderungen im Entwurf</option><option value="3">Befestigungen korrigiert</option><option value="2">Brücken der Achterpartie</option>
+        </select><p class="small" id="modeNote"></p>
+        <div class="rangeLabel"><label for="slice">Höhenschnitt</label><output id="elevation" for="slice">Alle Ebenen</output></div>
+        <input type="range" min="67" max="145" value="145" id="slice">
+        <div class="cuts"><button data-layer="94">Fels</button><button data-layer="96">Boden</button><button data-layer="105">Dächer</button><button data-layer="145">Alles</button></div>
+        <div class="sample" aria-live="polite">
+          <div id="hint"><h3>Block prüfen</h3><p>Auf einen Block klicken oder tippen. Mit Eingabe wählst du die Bildmitte, mit F rückst du den Block ins Zentrum.</p></div>
+          <div id="sample" hidden><p id="where"></p><h3><span id="pigment"></span><span id="block"></span></h3><p id="properties"></p><p id="prior"></p><p id="colour"></p><button id="focus">Zentrieren</button></div>
+        </div>
+      </aside>
+    </div>
+    <div class="footnote"><b>Leseschlüssel</b><span>Die Karte zeigt die korrigierte Spielversion. Orange und Mint beziehen sich auf die erste Überarbeitung, Rosa auf die anschließenden Reparaturen. Die Zustände stammen aus den Rücklesungen. Farben, Beleuchtung und Formen sind angenähert. Alle Abbildungen sind schematisch. Es sind keine Aufnahmen aus dem Minecraft-Client.</span></div>
+  </section>
+  <section id="baukunst">
+    <div class="sectionHead"><div><p class="over">02 &nbsp; / &nbsp; Baukunst</p><h2>Eine Arena in drei Maßstäben</h2></div><p>Die Silhouette weist den Weg. Auf Augenhöhe zählen Deckung und Sichtlinien. Aus der Nähe erzählen gefaltete Segel, Kupfernähte und wechselnde Steinschichten, wie jede Insel gebaut ist.</p></div>
+    <div class="triptych">@@triptych@@</div>
+    <div class="gallery">
+      <figure><img id="photo" src="@@shop@@" width="1440" height="810" alt="Blick in die Schmiede mit zwei farblich unterschiedenen Ständen"><button id="expand" aria-label="Große Ansicht">Vergrößern ↗</button></figure>
+      <div class="captions"><p class="over" id="frameNr">Detail 01 / 06</p><h3 id="frameTitle">Die Markthalle</h3><p id="frameDesc"></p>
+      <div class="arrows"><button id="prev" aria-label="Vorige Ansicht">←</button><button id="next" aria-label="Nächste Ansicht">→</button></div>
+      <div id="galleryList" role="group" aria-label="Detailansichten"></div></div>
+    </div>
+    <dialog id="large"><button id="close" aria-label="Große Ansicht schließen">Schließen ×</button><img id="largeImage" alt=""><p id="largeText"></p></dialog>
+    <div class="layoutNote">
+      <h3>Vier Wege mit gleichen Kosten</h3><p>Vom Start bis zum Mittelpunkt benötigt das Modell pro Hafen mindestens <b>24&nbsp;Brückenblöcke</b> und 78 Schritte. Zum nächsten Koi sind es <b>26&nbsp;Blöcke</b> und 76 Schritte. Das gilt bei geraden Einzelschritten auf Y&nbsp;96 ohne Sprünge. Alle vier direkten und vier der seitlichen Wege wurden in derselben Partie gebaut und überquert.</p>
+      <button id="routes">Brücken im Grundriss ansehen ↗</button>
+    </div>
+  </section>
+  <section id="befunde">
+    <div class="sectionHead"><div><p class="over">03 &nbsp; / &nbsp; Tickbridge im Test</p><h2>Wo ist das Sonnenrad?</h2></div><p>Im ersten Spieltest waren am roten Startpunkt alle 32.585 Zellen des Ausschnitts bekannt. Wo das Sonnenrad hätte stehen müssen, zeigte der Blick durch das Tor nur Himmel. Verschiebe die Trennlinie und prüfe, was außerhalb lag.</p></div>
+    <div class="compare">
+      <div>
+        <div id="reveal">
+          <img width="512" height="288" src="@@joined@@" alt="Vollbild mit dem Sonnenrad, den Koi und dem gegenüberliegenden Hafen">
+          <img width="512" height="288" src="@@crop@@" id="before" alt="Nur das nahe Tor und das Bett im kleinen Ausschnitt">
+          <div id="divisor"><span>↔</span></div>
+          <input id="split" type="range" min="0" max="100" value="48" aria-label="Anteil des kleinen Ausschnitts">
+        </div>
+        <div class="compareLabel"><button data-percent="100">Ein Ausschnitt</button><button data-percent="48">Vergleichen</button><button data-percent="0">Alle Inseln</button></div>
+      </div>
+      <article><p class="over">Gleiche Kamera &nbsp; / &nbsp; 82°</p><h3>17.129 Bildpunkte mehr Geometrie</h3>
+        <p>Der Bildrand sagt nichts über die Grenze des erfassten Raums. Am Fadenkreuz sah der Agent zunächst keinen Treffer. Mit der ganzen Szene trifft der Strahl ein Kupfergitter im 156 Blöcke entfernten Gegenhafen.</p><p class="small">Native schematische Darstellung · 512 × 288 Pixel · Blick vom roten Hafen nach Süden</p>
+      </article>
+    </div>
+    <div class="bench">
+      <div><h3>Was kostet dieser Blick?</h3><p>Der Prototyp liest eine vorab freigegebene Karte nur für die Kamera. Im Versuch ergaben alle 147.456 Pixel dasselbe Bild wie die zusammengesetzten Kacheln.</p>
+      <p class="small">Je 20 Durchläufe in wechselnder Reihenfolge. Die Dateien lagen bereits vor. Der zweite Vergleich kennt sogar die 14 sichtbaren Kacheln im Voraus. Bei einem neuen Blickwinkel müsste der Agent sie erst bestimmen.</p></div>
+      <div class="metricBox"><label for="supply">Ausgangslage</label>
+        <select id="supply"><option value="0">Alle 37 Kacheln laden</option><option value="1">14 sichtbare Kacheln geladen</option></select>
+        <div><label for="metric">Messgröße</label>
+        <select id="metric"><option value="calls">MCP-Aufrufe pro Bild</option><option value="elapsed">Zeit bis zum Bild</option><option value="tokens">Argumente und Ergebnis</option><option value="media">Bilddaten</option></select></div>
+        <div id="bars" aria-live="polite"></div><p class="small" id="measureNote"></p>
+      </div>
+    </div>
+    <div class="pendants">
+      <div class="sectionHead">
+        <div><p class="over">Entscheidung am Koi</p><h3>Wie groß darf ein Wegweiser sein?</h3>
+        <div class="group" role="group" aria-label="Abstand zum Koi"><button data-pose="0" aria-pressed="true">Von der Seite</button><button data-pose="1" aria-pressed="false">Aus der Nähe</button></div></div>
+        <p>Vom Seitensteg aus misst der Diamant im Boden nur zwei Pixel. Zwei Anhänger sollten die Insel kennzeichnen. Wechsle zur Nahansicht und prüfe, was der größere Kristall vom Koi verdeckt.</p>
+      </div>
+      <div class="triptych" id="variants" aria-live="polite">@@gems@@</div>
+      <div class="footnote"><b>Entscheidung</b><span>Die Arena bleibt ohne Anhänger. Der Kristall verdeckt aus der Nähe 94 % des zuvor sichtbaren oberen Motivbereichs. Beide Varianten wurden über Tickbridge gesetzt, aus je fünf Positionen geprüft und vollständig zurückgenommen. Die Zählung bezieht sich auf den ersten Treffer pro Pixel in den markierten Räumen.</span></div>
+    </div>
+    <div class="issues"><div><h3>Was zuerst fehlt</h3><p>Priorität haben verlässliche Beobachtungen und sichere Änderungen. Erst darauf kann ein Agent räumliche Qualität beurteilen und iterativ weiterbauen.</p></div><div>@@issues@@</div></div>
+  </section>
+  <section id="spielen">
+    <div class="sectionHead"><div><p class="over">04 &nbsp; / &nbsp; Die Runde</p><h2>Vier Winde spielen</h2></div><p>2 bis 8 Personen · höchstens zwei pro Hafen · bis zu 16 Minuten. Die geskripteten Spieltests belegen die Abläufe. Menschliche Spielbalance, Bewegung unter Rückstoß und Darstellung im Spielclient brauchen eigene Tests.</p></div>
+    <div class="manual"><ol>
+      <li><h3>Hafen wählen</h3><p>Mit leerem Inventar <code>/af join</code> eingeben. Auf Wunsch mit <code>/af team red</code> den Hafen wechseln. Zur Wahl stehen red, blue, yellow und lime. Mindestens zwei Häfen müssen besetzt sein. Sobald alle <code>/af ready</code> melden, laufen fünf Sekunden Countdown.</p></li>
+      <li><h3>Ein Team versorgen</h3><p>Hinter dir liegen Eisen und Gold. Vier Eisen kaufen am türkisen Markt 16 Wolle. Diamanten von den Koi bezahlen Teamausbauten am orangefarbenen Stand. Ein Klick auf die Vorderseite des Goldblocks an der Schmiede öffnet das gemeinsame Depot.</p></li>
+      <li><h3>Die Mitte halten</h3><p>Zu jeder vollen Spielminute vor dem Zeitlimit gewinnt ein allein anwesendes Team im Zentrum zwei Smaragde für einen Spieler und zwölf Sekunden Tempo für seine aktiven Mitglieder. Verlasst euch auf das Bett für die Rückkehr nach vier Sekunden. Nach zwölf Minuten erlöschen alle Betten.</p></li>
+      <li><h3>Den letzten Hafen sichern</h3><p>Wer ohne Bett fällt, scheidet aus. Beim Zeitlimit entscheiden die Zahl der verbliebenen Spieler, dann zerstörte Betten und schließlich finale Abschüsse. Bei Gleichstand endet die Partie unentschieden. Mit <code>/af status</code> prüfst du den Stand.</p></li>
+    </ol><aside><img width="1024" height="948" src="@@sail@@" alt="Das gefaltete Segel des roten Hafens">
+    <h3>Eigener Testserver</h3><p>Nur auf einem frischen, dedizierten flachen Hauptlevel <code>asterfall</code> mit Paper 26.3 und Java 25 einsetzen. Das Plugin verwaltet die Weltregeln und setzt Teilnehmerinventare zurück. Das Spielpaket enthält die Anleitung. Tickbridge wird zum Spielen nicht benötigt.</p>
+    <a href="@@schem@@" class="textLink" download="Asterfall-26.3.schem">Karte als Sponge v3 speichern ↓</a></aside></div>
+  </section>
+</main>
+<footer><span>ASTERFALL &nbsp; / &nbsp; VIER WINDE</span><a href="#start">Zum Anfang ↑</a></footer>
+<script>
+@@mesh@@
+@@viewer@@
+@@interactions@@
+</script>
+</body>
+</html>

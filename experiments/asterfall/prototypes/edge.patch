@@ -1,0 +1,75 @@
+diff --git a/native/render.rs b/native/render.rs
+index d584b9b..224f252 100644
+--- a/native/render.rs
++++ b/native/render.rs
+@@ -303,18 +303,21 @@ impl Scene<'_> {
+                     return (shade(b.color, shade_factor), Some(pos));
+                 }
+             }
+-            face = if cross[0] <= cross[1] && cross[0] <= cross[2] {
+-                0
+-            } else if cross[1] <= cross[2] {
+-                1
+-            } else {
+-                2
+-            };
+-            if cross[face] >= exit {
++            // A ray touching only an edge or a corner has zero traversal
++            // length in the side cells. Advance tied planes together. Choose
++            // X, then Y, then Z for shading irrespective of tile origin.
++            let next = cross[0].min(cross[1]).min(cross[2]);
++            let tie = next + 1e-10;
++            if tie >= exit {
+                 return (EMPTY, None);
+             }
+-            pos[face] += step[face];
+-            cross[face] += dt[face];
++            for i in (0..3).rev() {
++                if cross[i] <= tie {
++                    face = i;
++                    pos[i] += step[i];
++                    cross[i] += dt[i];
++                }
++            }
+         }
+         (EMPTY, None)
+     }
+@@ -582,6 +585,38 @@ mod tests {
+         );
+     }
+ 
++    #[test]
++    fn corner_contacts_are_not_surfaces() {
++        let db = Registry::load("26.3").unwrap();
++        let grid = Grid {
++            origin: [0; 3],
++            size: [2, 2, 1],
++            ids: vec![0, 1, 1, 0],
++        };
++        let scene = Scene {
++            grid: &grid,
++            db: &db,
++        };
++        let eye = [0.5; 3];
++        for dy in [1., 1. - 1e-13, 1. + 1e-13] {
++            assert_eq!(scene.ray(eye, [1., dy, 0.], 2).1, None);
++        }
++        assert_eq!(scene.ray(eye, [1., 0.99999, 0.], 2).1, Some([1, 0, 0]));
++        assert_eq!(scene.ray(eye, [1., 1.00001, 0.], 2).1, Some([0, 1, 0]));
++        assert_eq!(scene.ray([1.5, 1.5, 0.5], [-1., -1., 0.], 2).1, None);
++        let mut grid = Grid {
++            origin: [0; 3],
++            size: [2; 3],
++            ids: vec![1; 8],
++        };
++        grid.ids[0] = 0;
++        grid.ids[7] = crate::world::UNKNOWN;
++        let scene = Scene {
++            grid: &grid,
++            db: &db,
++        };
++        assert_eq!(scene.ray(eye, [1.; 3], 2), (UNKNOWN, Some([1; 3])));
++    }
+     #[test]
+     fn rays_and_png() {
+         let db = Registry::load("26.4.1").unwrap();

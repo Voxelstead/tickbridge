@@ -8,7 +8,7 @@ import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
 const [profile = '263', ...rest] = process.argv.slice(2)
 const native=profile==='--native'
 if (!native && (!['263', '261'].includes(profile) || rest.length)) {
-  console.error('Usage: node tools/check-mcp.mjs [263|261] or --native (--attach FILE | --target FILE | --lab FILE) [--binary FILE]')
+  console.error('Usage: node tools/check-mcp.mjs [263|261] or --native (--attach FILE | --target FILE | --lab FILE) [--binary FILE] [--focus design|play] [--structured-only] [--swatches FILE]')
   process.exit(1)
 }
 
@@ -25,21 +25,27 @@ try {
   const { tools } = await client.listTools({}, timeout)
   const names = new Set(tools.map(tool => tool.name))
   const mode=native?config.args[0].slice(2):'lab'
-  for (const name of ['mc_status', 'mc_session', 'mc_observe', 'mc_scenario']) {
+  const focus=native&&config.args[2]==='--focus'?config.args[3]:undefined
+  const design=focus==='design'
+  for (const name of design?['mc_status','mc_model','mc_compare','mc_survey','mc_view']:['mc_status','mc_session','mc_observe','mc_scenario']) {
     if (!names.has(name)) throw new Error('Missing tool ' + name)
   }
-  if(names.has('mc_lab')!==(mode==='lab'))throw new Error('Unexpected lifecycle grants')
+  if(names.has('mc_lab')!==(mode==='lab'&&!design))throw new Error('Unexpected lifecycle grants')
   const reply = await client.callTool({ name: 'mc_status', arguments: {} }, undefined, timeout)
   const status = reply.structuredContent
   if (reply.isError || !status?.ok || status.mode!==mode)throw new Error('Unexpected mc_status response')
   if(native){
+    const lean=config.args.includes('--structured-only')
+    if(Boolean(status.swatches)!==config.args.includes('--swatches'))throw new Error('Unexpected swatch profile')
+    if(Boolean(status.structuredOnly)!==lean||reply.content.some(v=>v.type==='text')===lean)throw new Error('Unexpected content encoding')
     if(status.driver!=='native'||!Number.isInteger(status.protocol)||!status.players?.length||
-      status.players.some(p=>p.connected)||names.has('mc_snapshot')!==(mode!=='attach')||
-      (mode==='lab'&&status.lab?.phase!=='stopped'))throw new Error('Unexpected native readiness or grants')
+      status.players.some(p=>p.connected)||names.has('mc_snapshot')!==(mode!=='attach'&&!design)||
+      status.focus!==focus||names.has('mc_model')!==(focus!=='play')||
+      (design&&names.has('mc_session'))||(mode==='lab'&&!design&&status.lab?.phase!=='stopped'))throw new Error('Unexpected native readiness or grants')
     const resource=await client.readResource({uri:'tickbridge://status'},timeout)
     if(JSON.parse(resource.contents[0].text).mode!==mode)throw new Error('Unexpected status resource')
     console.log(JSON.stringify({stdio:'pass',driver:status.driver,mode,version:status.version,protocol:status.protocol,
-      tools:names.size,players:status.players.length,labPhase:status.lab?.phase}))
+      tools:names.size,focus,swatches:status.swatches,structuredOnly:status.structuredOnly,players:status.players.length,labPhase:status.lab?.phase}))
   }else{
     if (status.project !== 'voxelstead/tickbridge' || status.profile !== profile || typeof status.paper?.prepared !== 'boolean') {
       throw new Error('Unexpected mc_status response for profile ' + profile)

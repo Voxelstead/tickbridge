@@ -11,7 +11,7 @@ use crate::{
 use serde::Deserialize;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
-use std::{fmt::Write, time::Duration};
+use std::time::Duration;
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -68,10 +68,7 @@ pub async fn purchase(p: &Player, item: &str, args: Value) -> Outcome {
     if !identifier(&order, 72) {
         return Err("INVALID_ORDER_ID".into());
     }
-    let mut key = String::with_capacity(64);
-    for byte in Sha256::digest(order.as_bytes()) {
-        write!(&mut key, "{byte:02x}").expect("writing to String");
-    }
+    let key = crate::wire::hex(&Sha256::digest(order.as_bytes()));
     let g = p.state().generation;
     let before = query(p, g, &key).await?;
     let count = |v: &Value| {
@@ -85,10 +82,7 @@ pub async fn purchase(p: &Player, item: &str, args: Value) -> Outcome {
         let seq = {
             let s = p.state();
             s.check(g)?;
-            if s.inventory.menu.is_some()
-                || s.inventory.cursor.is_some()
-                || s.inventory.pending_click
-            {
+            if !s.inventory.confirmed_closed() || s.inventory.player.cursor.is_some() {
                 return Err("MENU_ALREADY_OPEN".into());
             }
             if before.balance < 20 {
@@ -116,7 +110,7 @@ pub async fn purchase(p: &Player, item: &str, args: Value) -> Outcome {
         {
             let s = p.state();
             let w = s.inventory.menu.as_ref().ok_or("STALE_WINDOW")?;
-            if w.slots.len() != 45 || s.inventory.cursor.is_some() {
+            if w.slots.len() != 45 || w.cursor.is_some() {
                 return Err("WRONG_MENU".into());
             }
         }
@@ -141,7 +135,7 @@ pub async fn purchase(p: &Player, item: &str, args: Value) -> Outcome {
             s.check(g)?;
             let inv = &s.inventory;
             Ok((inv.player.synced
-                && !inv.pending_click
+                && !inv.pending()
                 && inv.player.count(&p.db, item) as u64 == units)
                 .then_some(()))
         })

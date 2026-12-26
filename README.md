@@ -2,12 +2,11 @@
   <img src="docs/assets/readme/tickbridge.webp" width="100%" alt="Tickbridge — a lantern-lit bridge across a river in a moonlit block world">
 </p>
 
-<h3 align="center">Give your AI agent a player in Minecraft Java Edition.</h3>
+<h3 align="center">Design Minecraft worlds and playtest them with AI agents.</h3>
 
 <p align="center">
-  Explore worlds, plan builds and test multiplayer interactions through a local
-  <a href="https://modelcontextprotocol.io/">MCP</a> server.<br>
-  One Rust process runs up to eight players. Each sees the world from its own position.
+  Tickbridge is a local <a href="https://modelcontextprotocol.io/">MCP</a> server for Minecraft Java Edition.<br>
+  Build offline, check sight lines at player height and run up to eight players in one Rust process.
 </p>
 
 <p align="center">
@@ -16,35 +15,31 @@
 </p>
 
 <p align="center">
+  <a href="#design-an-island-offline">Map building</a> ·
   <a href="#connect-to-a-world">Servers</a> ·
-  <a href="#example-requests">Examples</a> ·
+  <a href="#example-requests">Prompts</a> ·
   <a href="#native-quick-start">Setup</a> ·
-  <a href="#compatibility">Versions</a>
+  <a href="#compatibility">Versions</a> ·
+  <a href="#field-tests">Field tests</a>
 </p>
 
 ## <a name="paste-this-into-your-agent"></a><img src="docs/assets/readme/lantern.svg" width="35" height="28" alt="" align="absmiddle">Quick start
 
-**1. Connect your agent.** Paste this into a coding agent with terminal access. No Minecraft install required.
+**1. Connect your agent.** Paste this into a coding agent with terminal access. The first preview needs no Minecraft installation, account or running game server. For manual setup, [build the Rust executable](#native-quick-start).
 
 ```text
-Clone or reuse the GitHub repo
-Voxelstead/tickbridge. Follow
-AGENTS.md for native MCP setup.
-Copy examples/native-attach.json
-to attach.local.json if missing.
-Use the copy. Keep other settings.
-Call mc_status without joining.
+Clone https://github.com/Voxelstead/tickbridge or reuse my checkout.
+Follow AGENTS.md to set up the native MCP server in this client.
+Use a private copy of examples/native-attach.json. Keep existing settings.
+Call mc_status and confirm that both players are disconnected.
 ```
 
 **2. Preview a build.** Reload the client if needed. Open the repo and try the [Lantern Bridge](docs/examples/lantern-bridge.json).
 
 ```text
-Pass the contents of
-docs/examples/lantern-bridge.json
-to mc_model. Show its ref with
-mc_view in iso mode and as a
-slice at z=10. Count the blocks.
-Stay offline.
+Stay offline. Pass docs/examples/lantern-bridge.json to mc_model as JSON.
+Use the returned ref with mc_view for an isometric view and a slice at z=10.
+Show both images and tell me how many blocks the bridge contains.
 ```
 
 <table>
@@ -56,7 +51,7 @@ Stay offline.
 
 <p align="center">
   <strong>Lantern Bridge</strong> &nbsp;·&nbsp; 2,903 blocks &nbsp;·&nbsp; 33 × 18 × 17<br>
-  <sub>Isometric view, camera view and cross section from <code>mc_view</code>. All three use the same offline model.</sub>
+  <sub>Isometric view, camera view and cross section from <code>mc_view</code>. These are schematic previews of one offline model.</sub>
 </p>
 
 <details>
@@ -84,6 +79,8 @@ Stay offline.
 Expect **26 stone blocks** around one empty cell. Use an MCP client with image support to see the preview.
 
 </details>
+
+**3. Pick your next task.** [Design an island](#design-an-island-offline) offline, [join a server](#connect-to-a-world) you control or [test a plugin](#optional-paper-lab) in an isolated lab.
 
 ## <img src="docs/assets/readme/compass.svg" width="35" height="28" alt="" align="absmiddle">Connect to a world
 
@@ -138,15 +135,52 @@ move, use items or run commands.
 | Task | Ask your agent |
 | --- | --- |
 | **Scout** | Survey a 16 × 8 × 16 area around LabAlice. Show a height map and flag unloaded cells before recommending a building site. |
-| **Navigate** | Find a route to the entrance using loaded terrain. Show the waypoints and wait before moving. |
-| **Multiplayer** | Join LabAlice and LabBob together. Check that both reached the Overworld, compare what they see at spawn and disconnect both. |
+| **Navigate** | Compare routes to all four gates in one request. Flag blocked stairs and low ceilings. Show the shortest reachable route without moving. |
+| **Multiplayer** | Join LabAlice and LabBob. Check that both reached the Overworld, compare what they see at spawn and disconnect both. |
 | **Compare** | Compare this wall with the previous survey. Separate missing blocks, changed blocks and unknown cells. |
 | **Menus** | Show the open menu. Find the buy button by item and description. Report the slot without clicking. |
 
 For a repeatable test, group steps with `mc_scenario`, wait for a condition with `mc_wait` and compare captures with `mc_compare`. Ask for the observation that proves each change. [See verified workflows →](docs/native.md#work-in-verified-steps)
 
+### Design an island offline
+
+<p align="center">
+  <a href="docs/building.md"><img src="docs/assets/studio/silkport-day-hd.png" width="92%" alt="Tickbridge isometric preview of a domed market with four airships and four bridges"></a><br>
+  <strong>Silkport</strong> &nbsp;·&nbsp; 56,507 blocks &nbsp;·&nbsp; 30 placements &nbsp;·&nbsp; 29 named features
+</p>
+
+Start with [one reusable airship](examples/silkport.mjs). Rotate it around its anchor, change its colours and place it at four docks. Named landmarks keep the cameras in the same positions as the model changes.
+
+**Render it yourself.** From the repository root, use the [release build](#native-quick-start) and Node.js 24. Choose a new output filename. The preview client starts Tickbridge in design mode and stays offline.
+
+```sh
+npm ci --ignore-scripts
+node examples/preview.mjs silkport port.png
+```
+
+<table>
+  <tr>
+    <td width="38%" align="center"><a href="examples/headland.mjs"><img src="docs/assets/studio/headland-day-hd.png" width="100%" alt="A lighthouse above terraced cliffs with a stairway to a jetty"></a></td>
+    <td width="62%" align="center"><a href="examples/whale.mjs"><img src="docs/assets/studio/whale-day-hd.png" width="100%" alt="A curved blue whale with swept flippers and a raised tail"></a><br><a href="examples/compass.mjs"><img src="docs/assets/studio/compass-day-hd.png" width="100%" alt="Front and side views of a compass rose projected onto a curved shield"></a></td>
+  </tr>
+</table>
+
+Swap `silkport` for `headland`, `whale` or `compass`. Select an image to open its source. For a night view, try `node examples/preview.mjs headland beacon.png night`.
+
+### Edit a build from a player's view
+
+> Turn the red balloon panels gold where both approaches can see them. Keep the rear view unchanged. Show me the selected blocks before applying the edit.
+
+![Gold panels visible on approach and the unchanged red panels from the rear](docs/assets/studio/silkport-after.png)
+
+In the [airship test](docs/building.md#choose-an-edit-from-the-view), the camera selected **91 blocks**. It excluded 30 visible from behind and left three uncertain blocks alone. A second player verified the edit and its reversal. To preserve the view as a player walks across the deck, protect the whole viewing area.
+
+Offline edits change the model. Replacing existing world blocks requires a separate [Studio lab with revisions enabled](docs/building.md#edit-and-recover) on an isolated, static plot. Tickbridge checks the original blocks and can resume an interrupted edit.
+
+[Reuse parts](docs/building.md#build-a-library) · [Project an emblem](docs/building.md#project-a-motif-onto-a-curved-wall) · [Change an existing structure](docs/building.md#change-an-existing-build) · [Test the route](docs/building.md#test-the-route)
+
 <details>
-<summary><strong>Explore a larger build</strong> · the 1,596-block alpine lodge</summary>
+<summary><strong>Build a smaller example on Paper</strong> · the 1,596-block alpine lodge</summary>
 
 <p align="center">
   <img src="docs/assets/native-iso.png" width="41%" alt="Isometric view of the alpine lodge">
@@ -234,7 +268,9 @@ For clients using `mcpServers`, such as Claude Desktop or Cursor, use this struc
 
 </details>
 
-Reload your client and ask it to call `mc_status`. Then [preview the bridge](#quick-start) or [connect to a world](#connect-to-a-world).
+Reload your client and call `mc_status`. The default tool list covers all permitted tasks. For a smaller list, append [`--focus design` or `--focus play`](docs/native.md#tune-the-session) to the arguments. Design mode omits joining and game actions. Play mode keeps gameplay tools and omits model editing.
+
+**Upgrading an existing checkout?** Rebuild the executable and restart your MCP client. For new Studio and Observer features, [stage a fresh lab](docs/native.md#run-a-paper-development-cycle). Keep existing worlds with their original manifests.
 
 ## <img src="docs/assets/readme/book.svg" width="35" height="28" alt="" align="absmiddle">Compatibility
 
@@ -297,9 +333,27 @@ Wait for coverage with `waitMs` or move closer if authorized. Unknown cells are 
 
 </details>
 
-### Development
+## Field tests
 
-In [40 local process launches](docs/native-performance.md#startup-and-one-complete-trip), median time through tool discovery and status was **23 ms** with Rust and **535 ms** with Tickbridge 2.0.0. An independent Paper snapshot still took about one server tick. The report includes workloads, hardware and tradeoffs.
+[Asterfall](experiments/asterfall/README.md) is a four-team arena built to test Tickbridge. Eight players had to buy equipment, build bridges, fight, reconnect and reset the arena. All eight scripted matches restored the same **2,588,119 cells**, including air.
+
+| Same task, different workflow | Individual calls | Combined calls |
+| --- | ---: | ---: |
+| Apply a 225-block emblem to a curved surface | 43 | **2** |
+| Find routes to 16 destinations | 16 | **1** |
+| Run a full eight-player match with checks | 318 | **139** |
+
+These are MCP tool calls in the same Rust build. The match used about **52% fewer estimated tokens** with compact scenarios and reusable player markers. The estimate counts arguments and one structured result per call. It excludes the tool list, images and model billing.
+
+Recheck the [measurements](docs/evidence/field-trials.json) with Node.js 24 from the repository root. No server or npm install required.
+
+```sh
+node experiments/validation/check.mjs
+```
+
+[Test matrix across 21 Java releases](docs/native-verification.md) · [Repeat the experiments](experiments/validation/README.md) · [Summary (DE)](docs/field-summary.md) · [Full study (DE)](docs/field-study.md)
+
+### Development
 
 [Architecture](docs/redesign.md) · [Benchmarks](docs/native-performance.md) · [Test commands](docs/native-verification.md) · [Agent skills](docs/agent-skills.md) · [Security](SECURITY.md) · [Credits](THIRD_PARTY.md) · [Contributing](CONTRIBUTING.md) · [Changelog](CHANGELOG.md)
 
